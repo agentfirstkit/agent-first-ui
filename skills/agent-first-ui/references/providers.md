@@ -62,9 +62,9 @@ keeps the wording. The handler receives `live`, `reconnecting`, and `closed`;
 
 Use the primitive table below before hand-writing what is in it; a few
 lines look cheaper than a lookup right up until the copy stops tracking what it
-copied. `afui.status(element)` is the one this keeps happening to — a status
-line is `textContent` plus `data-state`, and writing those two by hand is how a
-page ends up with its own slightly different idea of what clearing means.
+copied. `afui.status(element)` is the easiest to copy badly — a status line is
+`textContent` plus `data-state`, and writing those two by hand is how a page
+ends up with its own slightly different idea of what clearing means.
 Use `afui.inFlight(elements)` whenever controls must stay inactive while a call
 is pending: it sets native `disabled` and `aria-disabled` while the operation
 runs, then restores their previous values. For non-native controls,

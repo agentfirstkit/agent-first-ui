@@ -3,14 +3,14 @@
 //! A Provider that tests its UI end to end has to arrange the world AFUI reads
 //! from: a frontend on disk, trusted, under a config directory that is not the
 //! developer's own; a browser that does not open; an attention policy; a
-//! registry it can wait on; and a client for AFUI's real live runtime. Each of
-//! those was otherwise reimplemented per Provider, including the WebSocket
+//! registry it can wait on; and a client for AFUI's real live runtime. Without
+//! these, each Provider would reimplement them, including the WebSocket
 //! framing and AFUI envelope a test should never need to know.
 //!
 //! A reimplemented fingerprint has a specific failure: it agrees with AFUI
 //! today, so the test passes, and it goes on agreeing right up until AFUI's
-//! own algorithm changes, at which point four consumer test suites fail for a
-//! reason none of them is about. Keeping AFUI honest about *not* drifting is
+//! own algorithm changes, at which point every Provider test suite holding such
+//! a copy fails for a reason none of them is about. Keeping AFUI honest about *not* drifting is
 //! AFUI's own job, pinned by its own tests; a consumer's job is to prove its
 //! UI works, and it should be able to do that without knowing how a
 //! fingerprint or AFUI request identity is computed.
@@ -637,8 +637,6 @@ pub struct InstalledFrontend {
 /// A frontend that is on disk, and knows where it went.
 pub struct FrontendOnDisk {
     root: PathBuf,
-    provider_id: String,
-    ui_kind: String,
 }
 
 impl InstalledFrontend {
@@ -701,30 +699,17 @@ impl InstalledFrontend {
             }
             std::fs::write(file, contents).map_err(Error::Io)?;
         }
-        Ok(FrontendOnDisk {
-            root,
-            provider_id: self.provider_id,
-            ui_kind: self.ui_kind,
-        })
+        Ok(FrontendOnDisk { root })
     }
 }
 
 impl FrontendOnDisk {
     /// A frontend already on disk, for a test that wrote the files itself.
     ///
-    /// The trust store is keyed by `provider_id` and `ui_kind`, so both are
-    /// needed even though the root already contains them: the key is AFUI's
-    /// format, not a path.
-    pub fn at(
-        root: impl Into<PathBuf>,
-        provider_id: impl Into<String>,
-        ui_kind: impl Into<String>,
-    ) -> Self {
-        Self {
-            root: root.into(),
-            provider_id: provider_id.into(),
-            ui_kind: ui_kind.into(),
-        }
+    /// The root is all trust needs: the store is keyed by the frontend's own
+    /// resolved directory.
+    pub fn at(root: impl Into<PathBuf>) -> Self {
+        Self { root: root.into() }
     }
 
     /// Where the files went, for a test that wants to edit one afterwards.
@@ -743,10 +728,10 @@ impl FrontendOnDisk {
     /// Naming the directory rather than reading `AFUI_CONFIG_DIR`: a test
     /// binary runs its tests on several threads, so pointing a process-wide
     /// variable at one test's tree points it at every concurrent test's tree
-    /// too. A consumer doing exactly that — set, trust, restore, with a
-    /// comment asserting the suite was single-threaded — had two frontend
-    /// tests writing each other's trust store, which reads as "my override
-    /// did not serve" in whichever one lost.
+    /// too. Set, trust, restore is unsafe even beside a comment claiming the
+    /// suite is single-threaded: two frontend tests then write each other's
+    /// trust store, which reads as "my override did not serve" in whichever
+    /// one lost.
     pub fn trust_in(&self, config_dir: impl AsRef<Path>) -> Result<&Self> {
         self.write_trust(config_dir.as_ref().join("trust.json"))
     }
@@ -766,7 +751,7 @@ impl FrontendOnDisk {
             Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|_| serde_json::json!({})),
             Err(_) => serde_json::json!({}),
         };
-        let key = format!("workspace:{}:{}", self.provider_id, self.ui_kind);
+        let key = crate::workspace_trust_key(&self.root)?;
         let entry = serde_json::json!({ "fingerprint": frontend_fingerprint(&self.root)? });
         if let Some(object) = store.as_object_mut() {
             let frontends = object

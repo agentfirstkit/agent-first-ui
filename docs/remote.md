@@ -65,8 +65,8 @@ attendance rules with the shared page, but has a terminal entry lifetime.
 
 What this bounds is how long an unattended *view* lasts, not who may open one.
 Whoever holds the shared page's URL can return and explicitly reopen sessions.
-AFUI-owned controls follow the browser language (English or Simplified Chinese,
-with English fallback); Provider content keeps its original language.
+AFUI-owned controls follow the browser language (English, Simplified Chinese or
+Traditional Chinese, with English fallback); Provider content keeps its original language.
 
 How tall each card is, is yours: one control cycles **Short / Tall / Full**, and
 the choice is remembered per Provider and UI kind, so a new session of the same
@@ -104,9 +104,13 @@ what a remote framebuffer needs and what nothing above it can see anyway.
 Each jar holds at most 256 cookie names. Updating or deleting an existing name
 still works at capacity, and a cookie lives at most 400 days whatever its
 `Max-Age` asks.
-Proxy connection, handshake, and response-header waits have finite budgets and
-return the existing 502 response on timeout. Streaming bodies have no total
-duration limit; the remote view's attention and revocation rules still apply.
+
+Reaching the Provider — the connection and the HTTP handshake — has a five-second
+budget, after which the page gets `502`. Once the request is delivered there is
+no clock: a route that takes a minute to answer works remotely as it does in a
+window, and a streaming body has no total duration limit. The wait ends when the
+browser stops waiting, which closes the connection to the Provider too, or when
+the remote view's attention and revocation rules end the session.
 
 Every proxied response carries `Referrer-Policy: no-referrer`, so a Provider
 page that loads something from elsewhere does not tell that site which session

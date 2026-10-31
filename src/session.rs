@@ -40,7 +40,7 @@ impl<T> Outcome<T> {
     /// A Provider almost always has a richer word of its own for the completed
     /// case — what the person actually decided — and should use it. What this
     /// is for is the other two, which carry no domain meaning at all and which
-    /// every Provider was otherwise spelling for itself: whether a person
+    /// every Provider would otherwise spell for itself: whether a person
     /// closing a window reads back as `closed`, `window_closed`, or
     /// `cancelled` is not a decision anyone benefits from making twice.
     #[must_use]
@@ -648,6 +648,15 @@ impl<T> Drop for ActiveUiSession<T> {
     fn drop(&mut self) {
         // `_registration` removes the session from its host right after this.
         self.access_token.revoke();
+        // Nobody is left to receive an outcome, so a handler still holding a
+        // `UiCompletion` must be told it lost rather than that it won. A
+        // `complete` holding the lock right now got there first and keeps
+        // the slot.
+        if let Ok(mut slot) = self.completion.state.outcome.try_lock()
+            && matches!(*slot, TerminalSlot::Pending)
+        {
+            *slot = TerminalSlot::Taken;
+        }
         if let Some(runtime) = &self.runtime_closer {
             runtime.close();
         }
@@ -741,6 +750,27 @@ mod tests {
             "a retained completion must not be able to answer a finished session"
         );
         assert!(!completion.complete(10).await);
+    }
+
+    #[tokio::test]
+    async fn a_dropped_session_cannot_be_completed() {
+        // A caller that wraps `wait` in its own timeout drops the session
+        // without waiting it out. A handler still holding a completion used to
+        // be told it won, for an answer nobody would ever read.
+        let session = UiSession::<u32>::new("reviewer", "case_review").unwrap();
+        let active = session
+            .serve(
+                Router::new(),
+                UiUrlDelivery::new(UiExpiry::After(Duration::from_secs(900))),
+            )
+            .await
+            .unwrap();
+        let completion = active.completion();
+        drop(active);
+        assert!(
+            !completion.complete(5).await,
+            "an answer to a dropped session must report that it lost"
+        );
     }
 
     #[tokio::test]

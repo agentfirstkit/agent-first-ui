@@ -70,7 +70,7 @@ pub(super) async fn respond(
             "text/html; charset=utf-8",
             state
                 .shell
-                .page(super::locale::chinese(
+                .page(super::locale::language(
                     request
                         .headers()
                         .get("accept-language")
@@ -189,11 +189,11 @@ async fn end(state: &Arc<ServeState>, session_id: &str) -> Response<Body> {
         &end_path,
         request,
     );
-    // The budget is asked first. The proxy bounds each of its own steps by the
-    // same five seconds and answers `502` when one runs out, so a Provider that
-    // takes the request and never answers ends both clocks on the same tick;
-    // asked second, this one would lose that tie and report a timeout as a
-    // refusal.
+    // The proxy waits for a Provider's answer as long as its caller does, so
+    // this is what bounds an end the Provider takes and never answers. It is
+    // asked first so that a Provider still unreachable when it runs out — the
+    // proxy's own connect budget is the same five seconds — is reported as a
+    // timeout rather than a refusal.
     let budget = tokio::time::sleep(std::time::Duration::from_secs(5));
     tokio::select! {
         biased;

@@ -126,14 +126,13 @@ afui frontend dev <PROVIDER_ID> <UI_KIND> [--scope <workspace|global>] [--safe-m
 Compare workspace and global frontend files.
 
 ```
-afui frontend diff <PROVIDER_ID> <UI_KIND> [--scope <workspace|global>]
+afui frontend diff <PROVIDER_ID> <UI_KIND>
 ```
 
 | Argument | Meaning |
 |---|---|
 | `PROVIDER_ID` | Stable Provider identifier |
 | `UI_KIND` | Stable UI kind identifier |
-| `--scope` | Frontend scope |
 
 ### `afui frontend disable`
 
@@ -248,7 +247,7 @@ When neither override is supplied, AFUI reads `attention.idle_timeout_s` (defaul
 
 The serving progress event reports the resolved values as `idle_timeout_s` and `grace_period_s`; `idle_timeout_s` is `null` when expiry is disabled.
 
-The shared entry URL stays valid until this process exits. Unattended revokes all mounts and streams while the current session list remains available. Heartbeat resumes attendance; lapsed cards need Reopen. Direct links retain terminal Expired delivery. AFUI-owned controls follow Accept-Language (English or Simplified Chinese, English fallback).
+The shared entry URL stays valid until this process exits. Unattended revokes all mounts and streams while the current session list remains available. Heartbeat resumes attendance; lapsed cards need Reopen. Direct links retain terminal Expired delivery. AFUI-owned controls follow Accept-Language (English, Simplified or Traditional Chinese, English fallback).
 
 ### `afui skill install`
 

@@ -366,14 +366,20 @@ mod tests {
 
     #[test]
     fn https_is_direct_window_only() {
-        let upstream = UiUpstream::new("remote", "takeover", "https://example.test/p").unwrap();
-        let error = match upstream.announce_for_delivery(crate::UiDeliveryMode::Session) {
-            Err(error) => error,
-            Ok(_) => panic!("Session delivery must not publish an HTTPS upstream"),
-        };
-        assert!(matches!(
-            error,
-            Error::UpstreamDeliveryRequiresHttp { mode: "session" }
-        ));
+        // Both deliveries that proxy the page refuse it, each by its own name.
+        for (mode, name) in [
+            (crate::UiDeliveryMode::Session, "session"),
+            (crate::UiDeliveryMode::Link, "link"),
+        ] {
+            let upstream = UiUpstream::new("remote", "takeover", "https://example.test/p").unwrap();
+            let error = match upstream.announce_for_delivery(mode) {
+                Err(error) => error,
+                Ok(_) => panic!("{name} delivery must not publish an HTTPS upstream"),
+            };
+            assert!(
+                matches!(error, Error::UpstreamDeliveryRequiresHttp { mode } if mode == name),
+                "{error}"
+            );
+        }
     }
 }

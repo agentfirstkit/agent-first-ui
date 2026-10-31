@@ -15,6 +15,15 @@ pub enum Error {
         field: &'static str,
         value: String,
     },
+    /// A decision declaration, route or attribute the runtime refuses.
+    ///
+    /// Each carries the rule it broke: the identifier grammar a Provider id
+    /// follows is not the one a route or an attribute name does.
+    InvalidDecision {
+        field: &'static str,
+        value: String,
+        rule: &'static str,
+    },
     InvalidBaseUrl {
         value: String,
     },
@@ -164,6 +173,9 @@ impl fmt::Display for Error {
                     formatter,
                     "{field} `{value}` must match [a-z][a-z0-9_-]{{0,63}}"
                 )
+            }
+            Self::InvalidDecision { field, value, rule } => {
+                write!(formatter, "{field} `{value}` {rule}")
             }
             Self::InvalidBaseUrl { value } => write!(
                 formatter,
@@ -495,6 +507,7 @@ impl Error {
         match self {
             Self::InvalidAsk { .. }
             | Self::InvalidIdentifier { .. }
+            | Self::InvalidDecision { .. }
             | Self::InvalidBaseUrl { .. }
             | Self::InvalidUpstreamUrl
             | Self::InvalidSessionOriginHost { .. }
@@ -583,6 +596,7 @@ impl std::error::Error for Error {
             Self::LinkAddressUnavailable(error) => Some(error),
             Self::InvalidAsk { .. }
             | Self::InvalidIdentifier { .. }
+            | Self::InvalidDecision { .. }
             | Self::InvalidBaseUrl { .. }
             | Self::InvalidUpstreamUrl
             | Self::UpstreamDeliveryRequiresHttp { .. }

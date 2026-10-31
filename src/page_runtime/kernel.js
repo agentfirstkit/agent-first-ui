@@ -552,7 +552,8 @@ const afui = (function () {
     const delay = settings.delayMs || 600;
     let timer = null;
     let baseHash = settings.baseHash || '';
-    let inFlight = null;
+    /* Whether a save is on the wire. */
+    let inFlight = false;
     /* The newest value waiting for the save in flight, and everyone waiting
      * for it to land. */
     let queued = null;
@@ -563,8 +564,12 @@ const afui = (function () {
         queued = {value, waiters};
         return new Promise(resolve => waiters.push(resolve));
       }
-      inFlight = send(value);
-      return inFlight;
+      /* Marked before `send` runs, not with the promise it returns: a `save`
+       * that throws before returning a promise runs the `finally` below
+       * before `send` returns, and an assignment after it would leave a
+       * settled save marked as on the wire for good. */
+      inFlight = true;
+      return send(value);
     }
 
     async function send(value) {
@@ -586,7 +591,7 @@ const afui = (function () {
           settings.onError(failure);
         }
       } finally {
-        inFlight = null;
+        inFlight = false;
         const waiting = queued;
         queued = null;
         if (waiting) {
@@ -620,7 +625,7 @@ const afui = (function () {
       /* Anything not yet saved: waiting on the debounce, on the wire, or
        * queued behind the save on the wire. */
       pending() {
-        return timer !== null || inFlight !== null || queued !== null;
+        return timer !== null || inFlight || queued !== null;
       },
     };
   }

@@ -1,6 +1,21 @@
 (() => {
-  const zh = (navigator.language || '').toLowerCase().startsWith('zh');
-  const words = zh ? {
+  const tag = (navigator.language || '').toLowerCase();
+  const parts = tag.split('-').slice(1);
+  const zh = tag === 'zh' || tag.startsWith('zh-');
+  const hant = zh && (parts.includes('hant') ||
+    (!parts.includes('hans') && parts.some(part => ['tw', 'hk', 'mo'].includes(part))));
+  const words = hant ? {
+    title: '請回答', custom: '自行輸入', answer: '你的回答', note: '補充說明（選填）',
+    multiple: '可複選', recommended: '推薦',
+    cancel: '取消', submit: '送出回答', connecting: '正在連線…',
+    live: '請選擇，或寫下你自己的回答。', closedChoice: '請選擇。',
+    reconnecting: '連線已中斷，正在重新連線；草稿會保留。',
+    closed: '工作階段已結束。', sending: '正在送出…', finished: '已送出。', cancelled: '已取消。',
+    empty: '每個問題都需要選擇一項，或寫下你的回答。', tooLong: '文字不能超過 16384 位元組。',
+    loadFailed: '無法載入問題，正在重試…',
+    invalidOption: '請從提供的選項中選擇。', customDisabled: '這個問題不能填寫自己的回答。',
+    failed: '送出失敗，請再試一次。'
+  } : zh ? {
     title: '请回答', custom: '自己输入', answer: '你的回答', note: '补充说明（可选）',
     multiple: '可多选', recommended: '推荐',
     cancel: '取消', submit: '提交回答', connecting: '正在连接…',
@@ -25,7 +40,7 @@
     customDisabled: 'This question does not take a written answer.',
     failed: 'Could not submit. Please try again.'
   };
-  document.documentElement.lang = zh ? 'zh-CN' : 'en';
+  document.documentElement.lang = hant ? 'zh-Hant' : zh ? 'zh-CN' : 'en';
   document.title = words.title;
   const byId = id => document.getElementById(id);
   const form = byId('answer-form'), container = byId('questions'), contextSection = byId('context');

@@ -128,8 +128,8 @@ Submit stays disabled until every question has a choice or written answer, so
 selection is reviewable before submission. Cancel precedes Submit in source and
 focus order. The page uses native form controls, AFUI's baseline stylesheet and
 theme variables, responsive layout, visible focus, and live connection/error
-status. All request strings are rendered as text, never HTML. English and
-Simplified Chinese page controls follow the browser language; supplied content
+status. All request strings are rendered as text, never HTML. English,
+Simplified Chinese and Traditional Chinese page controls follow the browser language; supplied content
 is unchanged. When framed, the page participates in `afui.frame` header
 negotiation.
 

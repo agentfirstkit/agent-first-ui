@@ -256,7 +256,7 @@ impl AskRequest {
                 return reject("supply at most 32 options per question");
             }
             if question.options.is_empty() && !question.allow_custom {
-                return reject("a question without options requires allow_custom=true");
+                return reject("a question without options must allow a written answer");
             }
             let mut option_ids = BTreeSet::new();
             for option in &question.options {
@@ -829,6 +829,65 @@ mod tests {
         let partial = submit(&[("first", &[("stop", None)], None)]);
         assert_eq!(code(request.answer(&partial)), "ask_answer_missing");
     }
+    /// Each refusal is reached with a file that exists, so it is the format
+    /// rule that refuses it rather than a missing path.
+    #[test]
+    fn images_are_admitted_by_content_and_extension_together() {
+        let directory = tempfile::tempdir().unwrap();
+        let png = b"\x89PNG\r\n\x1a\n".to_vec();
+        let mut webp = b"RIFF\0\0\0\0WEBP".to_vec();
+        webp.extend_from_slice(b"VP8 ");
+        let image = |name: &str, bytes: &[u8]| {
+            let path = directory.path().join(name);
+            std::fs::write(&path, bytes).unwrap();
+            AskBlock::Image {
+                path,
+                title: "A".into(),
+            }
+        };
+        let validate = |blocks: Vec<AskBlock>| {
+            let mut asked = request();
+            asked.context = blocks;
+            asked.validate()
+        };
+        let refused = |blocks: Vec<AskBlock>, reason: &str| {
+            let error = validate(blocks).unwrap_err();
+            assert!(
+                matches!(&error, Error::InvalidAsk { reason: actual } if *actual == reason),
+                "{error}"
+            );
+        };
+        let format_reason = "image must be a local PNG, JPEG or WebP file of at most 8 MiB";
+
+        // An SVG is markup, whatever it is called and however valid it is.
+        refused(
+            vec![image(
+                "drawing.svg",
+                b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+            )],
+            format_reason,
+        );
+        // The bytes and the name have to agree.
+        refused(vec![image("photo.jpg", &png)], format_reason);
+        // A file named like a URL is still read as a file, never fetched.
+        // Windows refuses `:` in a file name, so it cannot be set up there.
+        if cfg!(unix) {
+            refused(vec![image("https:", &png)], format_reason);
+        }
+
+        assert!(validate(vec![image("photo.JPEG", b"\xff\xd8\xff\xe0")]).is_ok());
+        assert!(validate(vec![image("photo.webp", &webp)]).is_ok());
+
+        // Every image within the per-file limit, too many bytes together.
+        let mut large = png.clone();
+        large.resize(7 * 1024 * 1024, 0);
+        let one = image("large.png", &large);
+        refused(
+            vec![one; 5],
+            "supply at most 16 images totalling at most 32 MiB",
+        );
+    }
+
     #[test]
     fn context_validation_rejects_unsafe_images_and_nonrectangular_tables() {
         let directory = tempfile::tempdir().unwrap();

@@ -32,6 +32,7 @@
 use minijinja::{AutoEscape, Environment, UndefinedBehavior};
 use serde::Serialize;
 
+use super::locale::Language;
 use crate::frontend::{SAFE_MODE_HINT, UiFrontend};
 use crate::frontend_script::{reject_frontend_script, reject_rendered_script};
 use crate::{Error, Result, UiAppIcon};
@@ -232,15 +233,15 @@ struct ShellDocument {
     action_attribute: &'static str,
 }
 
-fn shell_document(chinese: bool) -> ShellDocument {
-    let words = super::locale::words(chinese);
+fn shell_document(language: super::locale::Language) -> ShellDocument {
+    let words = super::locale::words(language);
     let actions = ACTIONS.map(|mut action| {
         action.label = words[action.name];
         action
     });
     ShellDocument {
         ui_api_version: UI_API_VERSION,
-        lang: if chinese { "zh-CN" } else { "en" },
+        lang: language.tag(),
         title: "Agent-First UI",
         heading: "Agent-First UI",
         slot_heading: words["slot_heading"],
@@ -263,7 +264,8 @@ fn shell_document(chinese: bool) -> ShellDocument {
 /// nothing.
 pub(super) struct ShellUi {
     page: String,
-    page_zh: String,
+    page_simplified: String,
+    page_traditional: String,
     stylesheet: Vec<u8>,
     app_icon: UiAppIcon,
     frontend: UiFrontend,
@@ -276,19 +278,25 @@ impl ShellUi {
             .file("style.css")?
             .unwrap_or_else(|| BUILTIN_STYLE.as_bytes().to_vec());
         let app_icon = frontend.app_icon(BUILTIN_APP_ICON)?;
-        let page = render(&frontend, false)?;
-        let page_zh = render(&frontend, true)?;
+        let page = render(&frontend, Language::English)?;
+        let page_simplified = render(&frontend, Language::Simplified)?;
+        let page_traditional = render(&frontend, Language::Traditional)?;
         Ok(Self {
             page,
-            page_zh,
+            page_simplified,
+            page_traditional,
             stylesheet,
             app_icon,
             frontend,
         })
     }
 
-    pub(super) fn page(&self, chinese: bool) -> &str {
-        if chinese { &self.page_zh } else { &self.page }
+    pub(super) fn page(&self, language: Language) -> &str {
+        match language {
+            Language::English => &self.page,
+            Language::Simplified => &self.page_simplified,
+            Language::Traditional => &self.page_traditional,
+        }
     }
 
     pub(super) fn stylesheet(&self) -> &[u8] {
@@ -315,7 +323,7 @@ impl ShellUi {
     }
 }
 
-fn render(frontend: &UiFrontend, chinese: bool) -> Result<String> {
+fn render(frontend: &UiFrontend, language: Language) -> Result<String> {
     let source = match frontend.text(&format!("templates/{ENTRY_TEMPLATE}"))? {
         Some(text) => {
             reject_frontend_script(ENTRY_TEMPLATE, &text)?;
@@ -323,7 +331,7 @@ fn render(frontend: &UiFrontend, chinese: bool) -> Result<String> {
         }
         None => BUILTIN_PAGE.to_owned(),
     };
-    render_source_localized(&source, frontend.frontend_id(), chinese)
+    render_source_localized(&source, frontend.frontend_id(), language)
 }
 
 /// The checks, over whatever source was resolved.
@@ -333,13 +341,13 @@ fn render(frontend: &UiFrontend, chinese: bool) -> Result<String> {
 /// happens to satisfy it.
 #[cfg(test)]
 fn render_source(source: &str, frontend_id: Option<&str>) -> Result<String> {
-    render_source_localized(source, frontend_id, false)
+    render_source_localized(source, frontend_id, Language::English)
 }
 
 fn render_source_localized(
     source: &str,
     frontend_id: Option<&str>,
-    chinese: bool,
+    language: Language,
 ) -> Result<String> {
     let source = source.to_owned();
     let mut environment = Environment::new();
@@ -354,7 +362,7 @@ fn render_source_localized(
         .map_err(|error| broken(frontend_id, &error.to_string()))?;
     let page = template
         .render(minijinja::context! {
-            document => minijinja::Value::from(minijinja::value::Serde(shell_document(chinese))),
+            document => minijinja::Value::from(minijinja::value::Serde(shell_document(language))),
         })
         .map_err(|error| broken(frontend_id, &error.to_string()))?;
 
@@ -410,7 +418,7 @@ fn render_source_localized(
             ));
         }
     }
-    let words = serde_json::to_string(&super::locale::words(chinese))
+    let words = serde_json::to_string(&super::locale::words(language))
         .map_err(Error::SessionRuntimeEncode)?;
     let words = words
         .replace('&', "&amp;")
@@ -446,12 +454,12 @@ mod tests {
     fn the_built_in_page_meets_every_rule_a_frontend_is_held_to() {
         let ui = ShellUi::resolve(std::path::Path::new("/nonexistent")).unwrap();
         assert!(ui.frontend_id().is_none());
-        assert!(!ui.page(false).contains(TRUSTED_RUNTIME_MARKER));
-        assert!(ui.page(false).contains("src=\"shell.js\""));
+        assert!(!ui.page(Language::English).contains(TRUSTED_RUNTIME_MARKER));
+        assert!(ui.page(Language::English).contains("src=\"shell.js\""));
         assert!(!ui.stylesheet().is_empty());
         for action in ACTIONS {
             assert!(
-                ui.page(false)
+                ui.page(Language::English)
                     .contains(&format!("data-act=\"{}\"", action.name)),
                 "the page never offers `{}`",
                 action.name
@@ -474,9 +482,10 @@ mod tests {
         // interface inside it are the one place where two palettes would be
         // visible side by side.
         assert!(
-            ui.page(false).contains("href=\"__afui/base.css\""),
+            ui.page(Language::English)
+                .contains("href=\"__afui/base.css\""),
             "{}",
-            ui.page(false)
+            ui.page(Language::English)
         );
         assert!(
             crate::page_style::BASE_STYLE.contains("color-scheme: light dark"),
@@ -485,29 +494,29 @@ mod tests {
         assert!(style.contains(".card-notice[data-state=\"dead\"]"));
         assert!(style.contains("@media (pointer: coarse)"));
         assert!(
-            ui.page(false).contains("card-action-status"),
+            ui.page(Language::English).contains("card-action-status"),
             "{}",
-            ui.page(false)
+            ui.page(Language::English)
         );
         // The head takes the one thing it cannot know, so an interface that
         // trusts it with all three stops drawing a second head underneath.
         assert!(
-            ui.page(false).contains("card-page-status"),
+            ui.page(Language::English).contains("card-page-status"),
             "{}",
-            ui.page(false)
+            ui.page(Language::English)
         );
         // Removing a card and ending the session behind it stay words, behind
         // the overflow control: they are the two nobody should reach for by
         // recognising a picture.
         assert!(
-            ui.page(false).contains(">Hide</button>"),
+            ui.page(Language::English).contains(">Hide</button>"),
             "{}",
-            ui.page(false)
+            ui.page(Language::English)
         );
         assert!(
-            ui.page(false).contains(">End session</button>"),
+            ui.page(Language::English).contains(">End session</button>"),
             "{}",
-            ui.page(false)
+            ui.page(Language::English)
         );
         // A control drawn as a glyph still has to say what it is. The name is
         // the label, on the control itself, with the picture hidden from
@@ -520,17 +529,17 @@ mod tests {
             "aria-label=\"Open in a new tab\"",
         ] {
             assert!(
-                ui.page(false).contains(named),
+                ui.page(Language::English).contains(named),
                 "{named} is missing: {}",
-                ui.page(false)
+                ui.page(Language::English)
             );
         }
         for glyph in ["←", "↕", "↗", "⋮"] {
             assert!(
-                ui.page(false)
+                ui.page(Language::English)
                     .contains(&format!("aria-hidden=\"true\">{glyph}<")),
                 "the glyph {glyph} must be hidden from a reader that has the name: {}",
-                ui.page(false)
+                ui.page(Language::English)
             );
         }
         assert!(style.contains(".card:has(.act-menu[open])"), "{style}");
@@ -539,9 +548,9 @@ mod tests {
             "network actions need immediate feedback"
         );
         assert!(
-            ui.page(false).contains("Open interfaces"),
+            ui.page(Language::English).contains("Open interfaces"),
             "{}",
-            ui.page(false)
+            ui.page(Language::English)
         );
     }
 

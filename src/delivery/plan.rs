@@ -441,6 +441,21 @@ async fn start_link(
 mod tests {
     use super::*;
 
+    /// A Provider that logs its delivery with `{:?}` must not log the link.
+    #[test]
+    fn debug_output_withholds_the_link() {
+        let facts = UiDeliveryFacts {
+            mode: UiDeliveryMode::Link,
+            session_id: "0123".to_owned(),
+            link_url_secret: Some("http://192.168.1.4:8787/canary-credential/".to_owned()),
+            idle_timeout_s: Some(900),
+            grace_period_s: Some(300),
+        };
+        let printed = format!("{facts:?}");
+        assert!(!printed.contains("canary-credential"), "{printed}");
+        assert!(printed.contains("***"), "{printed}");
+    }
+
     use crate::ENV_LOCK as TEST_LOCK;
 
     fn set_env(value: &str) {

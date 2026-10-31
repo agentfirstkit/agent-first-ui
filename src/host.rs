@@ -279,9 +279,12 @@ impl UiMount {
         if authority.is_empty() || path.contains('?') || path.contains('#') {
             return Err(invalid());
         }
+        // A browser sends the name in lowercase whatever the link said, and
+        // the `Host` and `Origin` checks compare against this exact string.
+        let authority = authority.to_ascii_lowercase();
         Ok(Self {
             base_url: format!("http://{authority}{}/", path.trim_end_matches('/')),
-            authority: authority.to_owned(),
+            authority,
             sessions: Arc::new(Mutex::new(HashMap::new())),
         })
     }
@@ -742,7 +745,9 @@ impl UiHost {
     /// the bound one.
     #[must_use]
     pub fn with_advertised_host(mut self, host: impl Into<String>) -> Self {
-        let host = host.into();
+        // Lowercase for the same reason `UiMount::new` does: it is what a
+        // browser puts in `Host`.
+        let host = host.into().to_ascii_lowercase();
         let authority = crate::lan::authority_with_port(&host, self.local_addr.port());
         self.mount.base_url = format!("http://{authority}/");
         self.mount.authority = authority;
@@ -1062,6 +1067,18 @@ fn with_headers(mut response: Response<Body>, policy: &UiSecurityPolicy) -> Resp
 mod tests {
     use super::*;
 
+    /// Both fields are the credential, so `{:?}` prints neither.
+    #[test]
+    fn debug_output_withholds_a_mount_credential() {
+        let credential = UiMountCredential {
+            secret: "canary-credential".to_owned(),
+            access_url: "http://127.0.0.1:8080/canary-credential/".to_owned(),
+        };
+        let printed = format!("{credential:?}");
+        assert!(!printed.contains("canary-credential"), "{printed}");
+        assert!(printed.contains("***"), "{printed}");
+    }
+
     #[tokio::test]
     async fn cancelling_shutdown_does_not_detach_the_server_task() {
         let host = Arc::new(UiHost {
@@ -1146,6 +1163,24 @@ mod tests {
             host.mount.base_url(),
             format!("http://192.168.1.4:{}/", host.local_addr().port())
         );
+    }
+
+    #[tokio::test]
+    async fn an_advertised_host_is_the_spelling_a_browser_sends() {
+        // A browser lowercases the name in `Host` and `Origin`, so a host
+        // advertised with capitals would refuse every request made to it.
+        let host = UiHost::bind_local()
+            .await
+            .unwrap()
+            .with_advertised_host("Reviewer-Box.local");
+        assert_eq!(
+            host.authority(),
+            format!("reviewer-box.local:{}", host.local_addr().port())
+        );
+        let mount = UiMount::new("http://Reviewer-Box.local:8080/UI").unwrap();
+        assert_eq!(mount.authority(), "reviewer-box.local:8080");
+        // Only the authority: the path is case-sensitive and stays as given.
+        assert_eq!(mount.base_url(), "http://reviewer-box.local:8080/UI/");
     }
 
     #[test]

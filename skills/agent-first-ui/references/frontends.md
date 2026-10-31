@@ -11,7 +11,9 @@ Enable only when the person has explicitly authorized that change; editing or
 checking a replacement does not authorize enabling it. Trust is pinned
 to an exact content fingerprint for workspace overrides: workspace code stays ignored until someone
 enables that fingerprint, and any later edit revokes it until it is enabled
-again. A session that is already running keeps serving the bytes that were
+again. Trust belongs to that workspace's own directory: another checkout of the
+same frontend, or this one moved elsewhere, is untrusted until it is enabled
+there. A session that is already running keeps serving the bytes that were
 trusted when it started — editing a file does not change what is on screen, and
 it does not sneak past the gate either.
 Workspace resolution verifies the retained snapshot's fingerprint, including
@@ -63,7 +65,7 @@ language packs keep serving. Replacing a whole tree instead is how a one-page
 customisation silently deletes localisation.
 
 `assets/app-icon.svg` is part of that same overlay. It identifies the Provider
-frontend being shown, so it follows the page into its browser favicon and Dock
+frontend being shown, so it follows the page into its browser favicon and window
 icon. Do not replace it with an AFUI-wide icon: only AFUI's own `afui sessions`
 frontend uses the AFUI icon. If you customise the asset, its bytes participate
 in the same trusted fingerprint as every other frontend file.

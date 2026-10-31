@@ -200,8 +200,8 @@ forbids same-origin connections is rejected before the page opens.
 
 ## Delivery: `window`, `link`, or `session`
 
-A session reaches a person one of three ways. `UiDeliveryPlan` resolves all
-three through one plan:
+A session reaches a person as a `window`, a `link`, or a `session`.
+`UiDeliveryPlan` resolves each of them through one plan:
 
 | Mode | Delivered as | Expires |
 | --- | --- | --- |
@@ -429,7 +429,9 @@ second list by hand.
 Trusted Provider code may use `extend_environment` to add plain-value filters
 and globals. The extension receives only `UiPageEnvironment`: it cannot add a
 loader, change escaping or undefined-value behaviour, restore the reserved
-`safe` filter, or replace the `document` global. Filter/global values also
+`safe` or `tojson` filters, or replace the `document` global. `tojson` is
+removed with `safe` because its output skips escaping and keeps a string's own
+quotes, which in an attribute is enough to write new attributes. Filter/global values also
 cannot be raw MiniJinja `Value`s, so an extension cannot smuggle the engine's
 “already safe” bit back to a frontend under another name. Those invariants
 stay owned by `UiPage`, including when a page needs locale-aware formatting or
@@ -478,7 +480,7 @@ It is deliberately not `#[non_exhaustive]`, for that reason. `Display` and
 
 | `kind()` | `as_str()` | Raised by |
 | --- | --- | --- |
-| `InvalidArgument` | `invalid_argument` | an identifier, URL, TTL, or icon AFUI cannot accept |
+| `InvalidArgument` | `invalid_argument` | an identifier, URL, TTL, icon, or decision declaration, route or attribute AFUI cannot accept |
 | `DeliveryModeInvalid` | `delivery_mode_invalid` | `--mode` or `AFUI_DELIVERY` named something other than the three words |
 | `DeliveryModeNotOffered` | `delivery_mode_not_offered` | the resolved delivery is one this Provider did not offer |
 | `UpstreamNotProxyable` | `upstream_not_proxyable` | an `https://` upstream behind a delivery that proxies plain HTTP |
@@ -522,12 +524,13 @@ reserved `afui` global:
 <link rel="icon" href="{{ afui.app_icon_path }}" type="image/svg+xml">
 ```
 
-`app_icon_path` and `end_path` are relative to the session root, which makes
-them resolve under the session's own credential in every delivery. `afui` is
+`app_icon_path`, `base_style_path` and `end_path` are relative to the session
+root, which makes them resolve under the session's own credential in every
+delivery. `afui` is
 reserved exactly the way `document` is: an extension that registered that name
 is refused, because a replaceable layer may not redirect AFUI-owned behavior.
-From Rust they are `APP_ICON_PATH` and `SESSION_END_PATH`, available without the
-`session` feature.
+From Rust they are `APP_ICON_PATH`, `BASE_STYLE_PATH` and `SESSION_END_PATH`,
+available without the `session` feature.
 
 The runtime and blob paths are deliberately absent from the template global.
 Trusted JavaScript uses `afui.connect()` and its blob methods; Provider code

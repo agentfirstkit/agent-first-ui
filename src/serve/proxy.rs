@@ -53,7 +53,12 @@ use tokio::sync::watch;
 
 use super::attention::{AttentionClock, UiAttentionPolicy};
 
-const UPSTREAM_STEP_TIMEOUT: Duration = Duration::from_secs(5);
+/// How long reaching the Provider may take: the connection and the HTTP
+/// handshake. What it then does with the request — answer at once, or think
+/// for a minute first — is its own business, so the wait for response headers
+/// has no clock; it ends when the viewer stops waiting or the session's
+/// attention and revocation rules close it.
+const UPSTREAM_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_COOKIE_NAMES: usize = 256;
 /// The longest lifetime a cookie is kept for, whatever `Max-Age` asks: the
 /// 400 days RFC 6265bis lets a user agent cap it at. Without a cap, whether a
@@ -592,7 +597,7 @@ pub(super) async fn forward(
     let connected = tokio::select! {
         biased;
         () = &mut unavailable => return super::not_found(),
-        result = tokio::time::timeout(UPSTREAM_STEP_TIMEOUT, TcpStream::connect(&upstream.authority)) => result,
+        result = tokio::time::timeout(UPSTREAM_CONNECT_TIMEOUT, TcpStream::connect(&upstream.authority)) => result,
     };
     let Ok(Ok(stream)) = connected else {
         return bad_gateway();
@@ -600,7 +605,7 @@ pub(super) async fn forward(
     let handshaken = tokio::select! {
         biased;
         () = &mut unavailable => return super::not_found(),
-        result = tokio::time::timeout(UPSTREAM_STEP_TIMEOUT, hyper::client::conn::http1::handshake(TokioIo::new(stream))) => result,
+        result = tokio::time::timeout(UPSTREAM_CONNECT_TIMEOUT, hyper::client::conn::http1::handshake(TokioIo::new(stream))) => result,
     };
     let Ok(Ok((mut sender, connection))) = handshaken else {
         return bad_gateway();
@@ -624,9 +629,9 @@ pub(super) async fn forward(
     let answered = tokio::select! {
         biased;
         () = &mut unavailable => return super::not_found(),
-        result = tokio::time::timeout(UPSTREAM_STEP_TIMEOUT, sender.send_request(outbound)) => result,
+        result = sender.send_request(outbound) => result,
     };
-    let Ok(Ok(mut response)) = answered else {
+    let Ok(mut response) = answered else {
         return bad_gateway();
     };
     for directive in response.headers().get_all(SET_COOKIE) {
@@ -744,6 +749,10 @@ fn relocate(headers: &mut HeaderMap, upstream: &Upstream, mounted_at: &str) {
         // Resolved against the address the browser is already at, which is
         // this session's.
         None if !names_an_authority(location) => location.to_owned(),
+        // Elsewhere on the upstream's own address is left where it points —
+        // a window on this machine can still follow it — but not with the
+        // announced query, which would put the credential in the address bar.
+        None if same_origin(location, &upstream.authority) => location.to_owned(),
         None => return,
     };
     let rewritten = match &upstream.base_query {
@@ -766,6 +775,18 @@ fn has_dot_segment(path: &str) -> bool {
         let segment = segment.to_ascii_lowercase().replace("%2e", ".");
         segment == "." || segment == ".."
     })
+}
+
+/// Whether `location` is an absolute `http://` URL on `authority`.
+fn same_origin(location: &str, authority: &str) -> bool {
+    let origin = format!("http://{authority}");
+    location
+        .get(..origin.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(&origin))
+        && location[origin.len()..]
+            .chars()
+            .next()
+            .is_none_or(|next| matches!(next, '/' | '?' | '#'))
 }
 
 /// Whether a URL reference names a host of its own: `scheme:` or `//host`.
@@ -867,8 +888,20 @@ fn allow_reading(headers: &mut HeaderMap, origin: Option<&HeaderValue>) {
 }
 
 fn copy_response_headers(from: &HeaderMap, to: &mut HeaderMap, framing: Framing<'_>) {
+    // A header the upstream names in `Connection` is about its connection to
+    // this proxy, which ends here, as much as the fixed list is.
+    let connection_scoped: Vec<HeaderName> = from
+        .get_all(CONNECTION)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .filter_map(|token| HeaderName::from_bytes(token.trim().as_bytes()).ok())
+        .collect();
     for (name, value) in from {
-        if REWRITTEN_RESPONSE_HEADERS.contains(name) || HOP_BY_HOP_HEADERS.contains(name) {
+        if REWRITTEN_RESPONSE_HEADERS.contains(name)
+            || HOP_BY_HOP_HEADERS.contains(name)
+            || connection_scoped.contains(name)
+        {
             continue;
         }
         // Framing was decoded on the way in and is re-encoded on the way out;
@@ -1089,6 +1122,24 @@ mod tests {
         let policies: Vec<_> = headers.get_all(CONTENT_SECURITY_POLICY).iter().collect();
         assert_eq!(policies[0], "frame-ancestors 'self'");
         assert!(!headers.contains_key(X_FRAME_OPTIONS));
+
+        // A header the upstream scopes to its own connection stops here with
+        // that connection.
+        let mut upstream = HeaderMap::new();
+        upstream.insert(
+            CONNECTION,
+            HeaderValue::from_static("close, X-Upstream-Debug"),
+        );
+        upstream.insert(
+            HeaderName::from_static("x-upstream-debug"),
+            HeaderValue::from_static("internal"),
+        );
+        upstream.insert(CONTENT_TYPE, HeaderValue::from_static("text/html"));
+        let mut headers = HeaderMap::new();
+        copy_response_headers(&upstream, &mut headers, framing);
+        assert!(!headers.contains_key("x-upstream-debug"));
+        assert!(!headers.contains_key(CONNECTION));
+        assert_eq!(headers[CONTENT_TYPE], "text/html");
 
         // Every policy a Provider sent survives, report-only ones included.
         let mut upstream = HeaderMap::new();
@@ -1439,6 +1490,21 @@ mod tests {
             (
                 "vnc.html?handoff_secret=X&autoconnect=1",
                 "vnc.html?autoconnect=1",
+            ),
+            // Outside the base path but on the upstream's own address: still
+            // where it points, but without the secret.
+            (
+                "http://127.0.0.1:9222/takeover/login?handoff_secret=X",
+                "http://127.0.0.1:9222/takeover/login",
+            ),
+            (
+                "HTTP://127.0.0.1:9222/takeover/login?handoff_secret=X&next=1",
+                "HTTP://127.0.0.1:9222/takeover/login?next=1",
+            ),
+            // Another port is another origin.
+            (
+                "http://127.0.0.1:92220/?handoff_secret=X",
+                "http://127.0.0.1:92220/?handoff_secret=X",
             ),
             // A parameter that only shares the name is the page's own.
             ("vnc.html?handoff_secret=Y", "vnc.html?handoff_secret=Y"),

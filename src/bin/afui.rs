@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io;
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -14,7 +14,7 @@ use agent_first_data::{
 };
 use agent_first_ui::{
     FrontendManifest, FrontendScope, SAFE_MODE_ENV, UiWindow, UiWindowConfig, frontend_root,
-    global_afui_root, load_frontend, validate_frontend_identifier,
+    global_afui_root, load_frontend, validate_frontend_identifier, workspace_trust_key,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -178,7 +178,7 @@ fn cli_spec() -> Result<BuiltCliSpec, CliSpecError> {
                      revokes all mounts and streams while the current session list remains \
                      available. Heartbeat resumes attendance; lapsed cards need Reopen. \
                      Direct links retain terminal Expired delivery. AFUI-owned controls \
-                     follow Accept-Language (English or Simplified Chinese, English fallback).",
+                     follow Accept-Language (English, Simplified or Traditional Chinese, English fallback).",
                 )
                 .arg(
                     ArgSpec::option("--listen", "ADDRESS")
@@ -263,19 +263,24 @@ fn base_frontend_command(path: &str, about: &str) -> CommandSpec {
     } else {
         &["workspace", "global"]
     };
-    CommandSpec::new(["frontend", path])
+    let command = CommandSpec::new(["frontend", path])
         .about(about)
         .arg(
             ArgSpec::positional("provider_id", 0, "PROVIDER_ID")
                 .about("Stable Provider identifier"),
         )
-        .arg(ArgSpec::positional("ui_kind", 1, "UI_KIND").about("Stable UI kind identifier"))
-        .arg(
-            ArgSpec::option_enum("--scope", scopes.iter().copied())
-                .value_name("SCOPE")
-                .default("workspace")
-                .about("Frontend scope"),
-        )
+        .arg(ArgSpec::positional("ui_kind", 1, "UI_KIND").about("Stable UI kind identifier"));
+    // `diff` always compares the two scopes against each other, so a scope
+    // flag there would be accepted and then ignored.
+    if path == "diff" {
+        return command;
+    }
+    command.arg(
+        ArgSpec::option_enum("--scope", scopes.iter().copied())
+            .value_name("SCOPE")
+            .default("workspace")
+            .about("Frontend scope"),
+    )
 }
 
 fn init_command() -> CommandSpec {
@@ -300,7 +305,11 @@ fn init_command() -> CommandSpec {
 
 fn frontend_command(name: &str, about: &str) -> CommandSpec {
     let mut command = base_frontend_command(name, about);
-    let mut optional = vec!["scope"];
+    let mut optional = if name == "diff" {
+        vec![]
+    } else {
+        vec!["scope"]
+    };
     if matches!(name, "check" | "dev" | "preview") {
         command = command.arg(
             ArgSpec::flag("--safe-mode")
@@ -497,14 +506,15 @@ fn run_enable(invocation: &ResolvedInvocation) -> ExitCode {
         let location = load_frontend(context.scope, context.root.clone())
             .map_err(|error| error.to_string())?;
         let fingerprint = fingerprint(&context.root)?;
-        let mut trust = load_trust()?;
-        trust.frontends.insert(
-            trust_key(&context),
-            TrustEntry {
-                fingerprint: fingerprint.clone(),
-            },
-        );
-        save_trust(&trust)?;
+        let key = trust_key(&context)?;
+        update_trust(|trust| {
+            trust.frontends.insert(
+                key,
+                TrustEntry {
+                    fingerprint: fingerprint.clone(),
+                },
+            );
+        })?;
         Ok(json!({
             "code": "frontend_enable",
             "fingerprint": fingerprint,
@@ -521,9 +531,8 @@ fn run_enable(invocation: &ResolvedInvocation) -> ExitCode {
 fn run_disable(invocation: &ResolvedInvocation) -> ExitCode {
     run_domain(invocation, "frontend_error", || {
         let context = context(invocation)?;
-        let mut trust = load_trust()?;
-        let disabled = trust.frontends.remove(&trust_key(&context)).is_some();
-        save_trust(&trust)?;
+        let key = trust_key(&context)?;
+        let disabled = update_trust(|trust| trust.frontends.remove(&key).is_some())?;
         Ok(json!({
             "code": "frontend_disable",
             "disabled": disabled,
@@ -605,7 +614,7 @@ fn inspect(invocation: &ResolvedInvocation, code: &str) -> Result<Value, String>
         FrontendScope::Global => true,
         FrontendScope::Workspace => load_trust()?
             .frontends
-            .get(&trust_key(&context))
+            .get(&trust_key(&context)?)
             .is_some_and(|entry| entry.fingerprint == current_fingerprint),
     };
     Ok(json!({
@@ -676,22 +685,40 @@ fn load_trust() -> Result<TrustStore, String> {
     serde_json::from_slice(&bytes).map_err(|error| format!("invalid trust.json: {error}"))
 }
 
-fn save_trust(trust: &TrustStore) -> Result<(), String> {
+/// Read, change and replace the trust store as one step.
+///
+/// Two `enable`s run side by side would otherwise each read the old store and
+/// the last rename would drop the other's entry, after both had reported
+/// `trusted: true`. The lock lives in a file of its own because the store
+/// itself is replaced by a rename, and a lock on a replaced file guards
+/// nothing.
+fn update_trust<T>(change: impl FnOnce(&mut TrustStore) -> T) -> Result<T, String> {
     let path = trust_path()?;
     let parent = path
         .parent()
         .ok_or_else(|| "trust path has no parent directory".to_owned())?;
     fs::create_dir_all(parent).map_err(io_error)?;
-    let temporary = path.with_extension("json.tmp");
-    write_json(&temporary, trust)?;
-    fs::rename(temporary, path).map_err(io_error)
+    let lock = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(parent.join("trust.lock"))
+        .map_err(io_error)?;
+    lock.lock().map_err(io_error)?;
+    let mut trust = load_trust()?;
+    let changed = change(&mut trust);
+    let mut bytes = serde_json::to_vec_pretty(&trust).map_err(|error| error.to_string())?;
+    bytes.push(b'\n');
+    let mut temporary = tempfile::NamedTempFile::new_in(parent).map_err(io_error)?;
+    temporary.write_all(&bytes).map_err(io_error)?;
+    temporary
+        .persist(&path)
+        .map_err(|error| io_error(error.error))?;
+    Ok(changed)
 }
 
-fn trust_key(context: &Context) -> String {
-    format!(
-        "{}:{}:{}",
-        context.scope_name, context.provider_id, context.ui_kind
-    )
+fn trust_key(context: &Context) -> Result<String, String> {
+    workspace_trust_key(&context.root).map_err(|error| error.to_string())
 }
 
 fn fingerprint(root: &Path) -> Result<String, String> {

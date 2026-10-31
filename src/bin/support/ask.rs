@@ -458,15 +458,37 @@ fn take_result(path: &std::path::Path) -> std::io::Result<Option<Value>> {
     let mut marker = path.as_os_str().to_owned();
     marker.push(".claim");
     let marker = std::path::PathBuf::from(marker);
-    match std::fs::OpenOptions::new()
+    //
+    // The claimant holds a lock on its marker for as long as it works. A
+    // collector killed mid-claim — a caller's timeout is the usual way — leaves
+    // its marker behind but not its lock, and a marker nobody holds is taken
+    // over rather than read as "someone else has this" forever. Whoever holds
+    // the lock re-reads the result, so a claimant that finished first leaves
+    // nothing to take twice.
+    let _claim = match std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&marker)
     {
-        Ok(_claim) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => return Ok(None),
+        Ok(claim) => {
+            claim.lock()?;
+            claim
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            let claim = match std::fs::OpenOptions::new().write(true).open(&marker) {
+                Ok(claim) => claim,
+                // Released between the two opens: the claimant finished.
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+                Err(error) => return Err(error),
+            };
+            match claim.try_lock() {
+                Ok(()) => claim,
+                Err(std::fs::TryLockError::WouldBlock) => return Ok(None),
+                Err(std::fs::TryLockError::Error(error)) => return Err(error),
+            }
+        }
         Err(error) => return Err(error),
-    }
+    };
     let taken = (|| {
         let bytes = match std::fs::read(path) {
             Ok(bytes) => bytes,
@@ -632,13 +654,40 @@ mod tests {
     }
 
     #[test]
+    fn a_claim_left_by_a_killed_collector_does_not_strand_the_answer() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("question.json");
+        let marker = directory.path().join("question.json.claim");
+        std::fs::write(&path, r#"{"result":{"code":"ask_answered"}}"#).unwrap();
+
+        // A claimant still working holds its marker, and keeps the answer.
+        let held = std::fs::File::create_new(&marker).unwrap();
+        held.lock().unwrap();
+        assert_eq!(take_result(&path).unwrap(), None);
+        assert!(path.exists());
+
+        // One that was killed left the marker but not the lock.
+        drop(held);
+        assert_eq!(
+            take_result(&path).unwrap(),
+            Some(json!({"result": {"code": "ask_answered"}}))
+        );
+        assert!(!path.exists());
+        assert!(!marker.exists());
+    }
+
+    #[test]
     fn only_an_answered_question_carries_answers() {
-        for outcome in [
-            Outcome::Completed(AskResponse::Cancelled),
-            Outcome::Closed,
-            Outcome::Expired,
+        // Each ending has its own code: an agent decides differently on a
+        // person who declined, closed the window, or never came back.
+        for (outcome, code) in [
+            (Outcome::Completed(AskResponse::Cancelled), "ask_cancelled"),
+            (Outcome::Closed, "ask_closed"),
+            (Outcome::Expired, "ask_expired"),
         ] {
-            assert!(result(outcome).get("answers").is_none());
+            let result = result(outcome);
+            assert_eq!(result["code"], code);
+            assert!(result.get("answers").is_none());
         }
         let answers = vec![AskAnswer {
             question_id: "question".into(),

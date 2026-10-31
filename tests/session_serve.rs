@@ -533,6 +533,37 @@ async fn established_event_stream(framed: &Framed, sender: &EventSender) -> BufR
 struct Seen(Arc<Mutex<Vec<String>>>);
 
 in_both_shapes! {
+    /// A browser resolves `.` and `..` before it asks, so only a hand-written
+    /// request carries one, and the Provider must never see it: joined onto
+    /// an announced base, it would climb out of that base with the session's
+    /// query attached.
+    async fn a_dot_segment_is_refused_before_it_reaches_the_provider(shape: Shape) {
+        let seen = Seen::default();
+        let session = provider_session(
+            Router::new()
+                .fallback(|State(seen): State<Seen>, request: Request| async move {
+                    if let Ok(mut recorded) = seen.0.lock() {
+                        recorded.push(request.uri().to_string());
+                    }
+                    "reached"
+                })
+                .with_state(seen.clone()),
+        )
+        .await;
+        let shell = serving(shape).await;
+        let framed = shell.framed(&session).await;
+        for suffix in ["../x", "%2e%2E/x", "a/..", "a/./b", "a\\..\\b"] {
+            let reply = framed.request(suffix, &[], None).await;
+            assert_eq!(reply.status, 404, "{suffix}: {}", reply.body);
+        }
+        assert_eq!(framed.request("a/b", &[], None).await.status, 200);
+        let recorded = seen.0.lock().map(|recorded| recorded.clone()).unwrap_or_default();
+        assert_eq!(recorded.len(), 1, "only the plain path is forwarded: {recorded:?}");
+        shell.handle.abort();
+    }
+}
+
+in_both_shapes! {
     async fn nothing_the_person_authenticated_with_is_forwarded_to_a_provider(shape: Shape) {
         let seen = Seen::default();
         let session = provider_session(
@@ -1457,7 +1488,7 @@ in_both_shapes! {
 }
 
 in_both_shapes! {
-    async fn an_upstream_that_withholds_response_headers_times_out_and_loses_its_connection(shape: Shape) {
+    async fn a_slow_answer_is_waited_for_and_an_abandoned_one_releases_the_provider(shape: Shape) {
         use agent_first_ui::UiUpstream;
 
         registry_root();
@@ -1469,16 +1500,28 @@ in_both_shapes! {
                 let closed = closed.clone();
                 tokio::spawn(async move {
                     let mut reader = BufReader::new(stream);
+                    let mut request_line = String::new();
                     loop {
                         let mut line = String::new();
                         match reader.read_line(&mut line).await {
                             Ok(0) | Err(_) => return, // registry liveness probe
                             Ok(_) if line == "\r\n" => break,
+                            Ok(_) if request_line.is_empty() => request_line = line,
                             Ok(_) => {}
                         }
                     }
-                    // A real request arrived, but this Provider never answers
-                    // its headers. After the proxy's 502 its driver must close.
+                    if request_line.contains(" /slow ") {
+                        // Longer than the proxy's connect budget, so a clock on
+                        // the whole exchange would have answered 502 by now.
+                        tokio::time::sleep(Duration::from_secs(6)).await;
+                        let _ignored = reader
+                            .get_mut()
+                            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nlate")
+                            .await;
+                        return;
+                    }
+                    // This one is never answered. Once the viewer gives up,
+                    // the proxy must let go of the connection.
                     let mut byte = [0];
                     let ended = !matches!(reader.read(&mut byte).await, Ok(1..));
                     let _ignored = closed.send(ended).await;
@@ -1489,11 +1532,21 @@ in_both_shapes! {
             .expect("upstream").announce().expect("announce");
         let shell = serving(shape).await;
         let framed = shell.framed_id(announced.metadata().session_id.as_str()).await;
-        let reply = tokio::time::timeout(Duration::from_secs(8), framed.request("", &[], None))
-            .await.expect("response headers have a finite proxy budget");
-        assert_eq!(reply.status, 502, "{}", reply.body);
-        assert!(tokio::time::timeout(Duration::from_secs(3), closed_connections.recv())
-            .await.expect("the timed-out driver closes its socket").expect("closed connection"));
+
+        let reply = tokio::time::timeout(Duration::from_secs(15), framed.request("slow", &[], None))
+            .await.expect("the slow answer arrives");
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        assert_eq!(reply.body, "late");
+
+        let mut stream = TcpStream::connect(&framed.wire).await.expect("connect");
+        stream
+            .write_all(format!("GET {}never HTTP/1.1\r\nHost: {}\r\n\r\n", framed.path, framed.host).as_bytes())
+            .await
+            .expect("write");
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        drop(stream);
+        assert!(tokio::time::timeout(Duration::from_secs(5), closed_connections.recv())
+            .await.expect("an abandoned request closes its Provider connection").expect("closed connection"));
 
         drop(announced);
         upstream.abort();
@@ -1878,6 +1931,15 @@ in_both_shapes! {
         for text in ["lang=\"zh-CN\"", "已打开的界面", "更多操作", "重新打开", "正在连接", "data-words="] {
             assert!(chinese.body.contains(text), "missing {text}");
         }
+        for tag in ["zh-TW", "zh-HK", "zh-Hant"] {
+            let traditional = shell.page("", &[("Accept-Language", tag)], None).await;
+            assert_eq!(traditional.status, 200);
+            for text in ["lang=\"zh-Hant\"", "已開啟的介面", "更多操作", "重新開啟", "正在連線", "data-words="] {
+                assert!(traditional.body.contains(text), "{tag}: missing {text}");
+            }
+        }
+        let hans_hk = shell.page("", &[("Accept-Language", "zh-Hans-HK")], None).await;
+        assert!(hans_hk.body.contains("lang=\"zh-CN\""));
         let english = shell.page("", &[("Accept-Language", "fr-FR")], None).await;
         assert!(english.body.contains("lang=\"en\""));
         assert!(english.body.contains("More actions"));

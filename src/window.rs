@@ -116,7 +116,12 @@ function reopen() {
 }
 
 function idle() {
-    if (uiWindow === null || !uiWindow.visible) {
+    // A minimised window, or every window of a hidden app, is not visible
+    // either, but the person set it aside rather than closing it.
+    const setAside =
+        uiWindow !== null &&
+        (uiWindow.miniaturized || $.NSApplication.sharedApplication.hidden);
+    if (uiWindow === null || (!uiWindow.visible && !setAside)) {
         $.NSApplication.sharedApplication.terminate(null);
         return 0;
     }
@@ -125,8 +130,9 @@ function idle() {
     // through JavaScript for Automation. The WebKit value is an Objective-C
     // object delivered over WebKit IPC; polling it from a stay-open applet can
     // race a frame-state update and crash the applet inside AtomString decode.
-    // Window visibility is an AppKit scalar and is the only value this idle
-    // handler needs in order to notice that the person closed the window.
+    // Window visibility, minimisation and the app's hidden state are AppKit
+    // scalars, and are all this idle handler needs in order to notice that
+    // the person closed the window.
     return 0.25;
 }
 
@@ -770,6 +776,71 @@ run = function() {{
         assert_eq!(
             std::fs::read_to_string(result_path).unwrap(),
             "Command+W posted"
+        );
+    }
+
+    /// A minimised window is not visible to AppKit, and the applet used to
+    /// read that as the person closing it: Command-M ended the question.
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    #[ignore = "requires a desktop; run scripts/test.sh window-shortcuts"]
+    async fn macos_window_minimise_is_not_a_close() {
+        let resources = tempfile::tempdir().unwrap();
+        let result_path = resources.path().join("minimise-result.txt");
+        let result_literal = serde_json::to_string(&result_path).unwrap();
+        let source = format!(
+            r#"
+const AFUI_WINDOW_URL = "data:text/html,<p>minimise</p>";
+const AFUI_APP_ICON_URL = "file:///dev/null";
+{MACOS_WINDOW_SCRIPT}
+let probeStep = 0;
+ObjC.registerSubclass({{
+    name: "AFUIMinimiseProbe",
+    superclass: "NSObject",
+    methods: {{
+        "probe:": {{
+            types: ["void", ["id"]],
+            implementation: function(timer) {{
+                // Several idle ticks pass between minimising and the check.
+                if (probeStep === 0) uiWindow.miniaturize(null);
+                probeStep++;
+                if (probeStep < 4) return;
+                timer.invalidate;
+                $.NSString.alloc.initWithUTF8String(
+                    uiWindow.miniaturized ? "still open while minimised" : "not minimised"
+                ).writeToFileAtomicallyEncodingError(
+                    {result_literal}, true, $.NSUTF8StringEncoding, null
+                );
+                uiWindow.close;
+            }}
+        }}
+    }}
+}});
+const originalRun = run;
+let minimiseProbe = null;
+run = function() {{
+    originalRun();
+    minimiseProbe = $.AFUIMinimiseProbe.alloc.init;
+    $.NSTimer.scheduledTimerWithTimeIntervalTargetSelectorUserInfoRepeats(
+        0.5, minimiseProbe, $.NSSelectorFromString("probe:"), null, true
+    );
+}};
+"#
+        );
+        let child = launch_macos_window_script(&source, resources.path()).unwrap();
+        let mut window = UiWindow {
+            arrived: None,
+            child,
+            _resources_dir: resources,
+        };
+        tokio::time::timeout(Duration::from_secs(10), window.wait_closed())
+            .await
+            .expect("applet exits once the window is closed")
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(result_path).unwrap_or_default(),
+            "still open while minimised",
+            "the applet must outlive a minimise and exit only on the close"
         );
     }
 

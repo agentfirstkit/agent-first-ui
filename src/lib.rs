@@ -128,7 +128,7 @@ pub use error::{Error, Result, UiErrorKind};
 pub use frontend::{
     CONFIG_DIR_ENV, FrontendLocation, FrontendManifest, FrontendScope, SAFE_MODE_ENV,
     SAFE_MODE_HINT, UiFrontend, discover_frontend, frontend_root, global_afui_root, load_frontend,
-    safe_mode_from_env, validate_frontend_identifier,
+    safe_mode_from_env, validate_frontend_identifier, workspace_trust_key,
 };
 pub use frontend_script::{reject_frontend_script, reject_rendered_script};
 pub use lan::primary_lan_ipv4;

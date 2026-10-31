@@ -302,6 +302,8 @@ run_window_shortcuts() {
     Darwin)
       afdata_run --quiet cargo test --lib window::tests::macos_window_close_shortcut \
         -- --ignored --exact
+      afdata_run --quiet cargo test --lib window::tests::macos_window_minimise_is_not_a_close \
+        -- --ignored --exact
       ;;
     Linux)
       if [ -z "${DISPLAY:-}" ] || ! command -v xdotool >/dev/null 2>&1; then

@@ -438,6 +438,29 @@ function sandbox(overrides = {}) {
   assert.equal(saver.baseHash, 'h0', 'a failed save leaves the base where it was');
 }
 
+/* A `save` that throws before it returns a promise is a failed save like any
+ * other. It used to leave the saver believing one was still on the wire, so
+ * every later value queued behind it forever and `pending()` never cleared. */
+{
+  const {afui} = sandbox();
+  const errors = [];
+  const saves = [];
+  const saver = afui.autosave({
+    save: value => {
+      saves.push(value);
+      if (value === 'broken') throw new Error('built a bad request');
+      return Promise.resolve('h1');
+    },
+    onError: failure => errors.push(failure.message),
+  });
+  await saver.flush('broken');
+  same(errors, ['built a bad request']);
+  assert.equal(saver.pending(), false, 'a save that threw is no longer pending');
+  await saver.flush('next');
+  same(saves, ['broken', 'next'], 'the next value still goes out');
+  assert.equal(saver.baseHash, 'h1');
+}
+
 // ── polling only while somebody is looking ───────────────────────────────
 {
   let runs = 0;

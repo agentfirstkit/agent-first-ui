@@ -203,8 +203,9 @@ pub struct UiPageEnvironment<'a> {
 }
 
 impl UiPageEnvironment<'_> {
-    /// Add a trusted Rust filter.  The reserved `safe` name is refused even
-    /// though the page reasserts its policy after all extensions run.
+    /// Add a trusted Rust filter.  The reserved `safe` and `tojson` names are
+    /// refused even though the page reasserts its policy after all extensions
+    /// run.
     pub fn add_filter<F, Rv, Args>(&mut self, name: impl Into<String>, filter: F) -> Result<()>
     where
         F: Function<Rv, Args>,
@@ -212,10 +213,10 @@ impl UiPageEnvironment<'_> {
         Args: for<'value> FunctionArgs<'value>,
     {
         let name = name.into();
-        if name == "safe" {
+        if UNESCAPED_FILTERS.contains(&name.as_str()) {
             return Err(incomplete(
                 self.frontend,
-                "a UiPage extension may not register the reserved `safe` filter",
+                &format!("a UiPage extension may not register the reserved `{name}` filter"),
             ));
         }
         self.environment.add_filter(name, filter);
@@ -360,19 +361,21 @@ impl<'a> UiPageBuilder<'a> {
         Ok(self)
     }
 
-    /// Every element id the Provider's own runtime binds to. A rendered page
+    /// Element ids the Provider's own runtime binds to. A rendered page
     /// missing one is reported by name rather than opened as a page that
-    /// silently does nothing.
+    /// silently does nothing. Adds to the ids already required, as every
+    /// other `requires_*` call does.
     #[must_use]
     pub fn requires_elements(mut self, ids: &'static [&'static str]) -> Self {
-        self.required_elements = ids.iter().map(|id| (*id).to_owned()).collect();
+        self.required_elements
+            .extend(ids.iter().map(|id| (*id).to_owned()));
         self
     }
 
     /// Take required element ids from a flat serializable object whose values
     /// are strings.  This lets one typed document object be both the template
     /// input and the runtime contract, without maintaining a second list that
-    /// can drift from it.
+    /// can drift from it. Adds to the ids already required.
     pub fn requires_element_map(mut self, ids: &impl Serialize) -> Result<Self> {
         let value = serde_json::to_value(ids).map_err(|error| {
             incomplete(
@@ -403,7 +406,7 @@ impl<'a> UiPageBuilder<'a> {
             }
             required.push(id.to_owned());
         }
-        self.required_elements = required;
+        self.required_elements.extend(required);
         Ok(self)
     }
 
@@ -565,11 +568,14 @@ impl<'a> UiPageBuilder<'a> {
         // 3: the one escaping policy every Provider page renders under.
         // Removing the `safe` filter is what stops a template from turning
         // itself back off; without it the strict/auto-escape pair above would
-        // be one filter call away from doing nothing.
+        // be one filter call away from doing nothing. `tojson` goes with it: its
+        // output is marked safe and keeps a string's own `"`, so a value
+        // printed through it inside an attribute closes the attribute and
+        // writes new ones.
         let mut environment = Environment::new();
         environment.set_undefined_behavior(UndefinedBehavior::SemiStrict);
         environment.set_auto_escape_callback(|_| AutoEscape::Html);
-        environment.remove_filter("safe");
+        remove_unescaped_filters(&mut environment);
 
         for extension in self.extensions {
             extension(&mut UiPageEnvironment {
@@ -581,7 +587,7 @@ impl<'a> UiPageBuilder<'a> {
         // invariants here as defense in depth around future registrar growth.
         environment.set_undefined_behavior(UndefinedBehavior::SemiStrict);
         environment.set_auto_escape_callback(|_| AutoEscape::Html);
-        environment.remove_filter("safe");
+        remove_unescaped_filters(&mut environment);
         // Registered after the extensions rather than before, so this wins
         // outright even if a future registrar stopped refusing the name. Every
         // path is relative to the session root the page was served from, which
@@ -718,6 +724,15 @@ fn resolve_source(frontend: &UiFrontend, name: &str, fallback: Option<&str>) -> 
 /// rendered page, would recognise as the route they wrote. The invariant this
 /// does not touch is the one that matters: no *document* field and no
 /// *frontend* byte becomes markup, ever.
+/// The built-in filters whose output skips HTML escaping.
+const UNESCAPED_FILTERS: [&str; 2] = ["safe", "tojson"];
+
+fn remove_unescaped_filters(environment: &mut Environment<'static>) {
+    for name in UNESCAPED_FILTERS {
+        environment.remove_filter(name);
+    }
+}
+
 fn afui_paths() -> Value {
     Value::from(
         [
@@ -1027,6 +1042,31 @@ mod tests {
         assert!(page.contains("id=\"decision\""));
     }
 
+    /// Each `requires_*` call adds to the contract. A list followed by a map
+    /// used to keep only the map, so a page missing a listed id opened anyway.
+    #[test]
+    fn required_element_calls_add_to_one_another() {
+        let frontend = builtin_frontend();
+        let ids = ElementMap {
+            status: "status",
+            decision: "decision",
+        };
+        let error = UiPage::builder(&frontend)
+            .entry("page.html.j2")
+            .fallback(
+                "<main><p id=\"status\"></p><button id=\"decision\"></button><!-- marker --></main>",
+            )
+            .requires_elements(&["tree"])
+            .requires_element_map(&ids)
+            .unwrap()
+            .runtime_marker("<!-- marker -->")
+            .runtime(None)
+            .render(&EmptyDocument {})
+            .unwrap_err();
+        assert!(matches!(error, Error::PageIncomplete { .. }), "{error}");
+        assert!(error.to_string().contains("tree"), "{error}");
+    }
+
     /// A page that dropped one of its decide controls opens as a question
     /// nobody can answer, so it is refused and the missing declaration named.
     #[test]
@@ -1245,6 +1285,32 @@ mod tests {
             error.to_string().to_ascii_lowercase().contains("safe"),
             "{error}"
         );
+    }
+
+    /// `tojson` is marked safe and keeps a string's own quotes, so a value
+    /// printed through it into an attribute could write attributes of its own.
+    #[test]
+    fn a_template_reaching_for_tojson_fails_to_render() {
+        let frontend = builtin_frontend();
+        let error = UiPage::builder(&frontend)
+            .entry("page.html.j2")
+            .fallback("<p data-x=\"{{ document|tojson }}\"></p><!-- marker -->")
+            .runtime_marker("<!-- marker -->")
+            .runtime(None)
+            .render(&EmptyDocument {})
+            .unwrap_err();
+        assert!(matches!(error, Error::PageRender { .. }), "{error}");
+        assert!(error.to_string().contains("tojson"), "{error}");
+
+        let error = UiPage::builder(&frontend)
+            .entry("page.html.j2")
+            .fallback("<!-- marker -->")
+            .extend_environment(|environment| environment.add_filter("tojson", |v: String| v))
+            .runtime_marker("<!-- marker -->")
+            .runtime(None)
+            .render(&EmptyDocument {})
+            .unwrap_err();
+        assert!(matches!(error, Error::PageIncomplete { .. }), "{error}");
     }
 
     /// A template references AFUI's own routes through AFUI, so moving one is

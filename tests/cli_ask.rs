@@ -204,6 +204,13 @@ async fn externally_ending_the_session_returns_closed_without_an_answer() {
         .await
         .unwrap();
     assert!(output.status.success(), "{output:?}");
+    let closed: Value = serde_json::from_slice(&output.stdout).unwrap();
+    agent_first_data::assert_strict_event(&closed).unwrap();
+    assert_eq!(closed["result"]["code"], "session_close_requested");
+    assert_eq!(
+        closed["result"]["session_id"],
+        question.entry.session_id.as_str()
+    );
     let result = question.result().await;
     assert_eq!(result["code"], "ask_closed");
     assert!(result.get("answers").is_none());
@@ -312,6 +319,53 @@ async fn several_questions_answer_together_with_choices_and_notes() {
     );
 }
 
+/// The background worker is handed the question on stdin, so its text never
+/// sits in a process listing, and it leaves the caller's process group, so a
+/// caller that kills its own group on a timeout does not take the question
+/// with it.
+#[cfg(unix)]
+#[test]
+fn a_detached_worker_keeps_the_question_out_of_argv_and_leaves_the_callers_group() {
+    let config = tempfile::tempdir().unwrap();
+    let started = std::process::Command::new(env!("CARGO_BIN_EXE_afui"))
+        .args([
+            "ask",
+            "--question",
+            "canary-question-text",
+            "--options",
+            OPTIONS,
+        ])
+        .arg("--detach")
+        .env("AFUI_CONFIG_DIR", config.path())
+        .env("AFUI_DELIVERY", "session")
+        .output()
+        .unwrap();
+    assert!(started.status.success(), "{started:?}");
+    let started: Value = serde_json::from_slice(&started.stdout).unwrap();
+    let id = started["result"]["session_id"].as_str().unwrap().to_owned();
+    let owner = agent_first_ui_entry(config.path(), &id).owner_pid;
+    let _background = BackgroundOwner(owner);
+
+    let ps = |field: &str, pid: u32| {
+        let output = std::process::Command::new("ps")
+            .args(["-o", &format!("{field}="), "-p", &pid.to_string()])
+            .output()
+            .unwrap();
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    };
+    let arguments = ps("args", owner);
+    assert!(!arguments.is_empty(), "the worker is running");
+    assert!(
+        !arguments.contains("canary-question-text"),
+        "the question must not be in the worker's arguments: {arguments}"
+    );
+    assert_ne!(
+        ps("pgid", owner),
+        ps("pgid", std::process::id()),
+        "the worker must not share the caller's process group"
+    );
+}
+
 #[tokio::test]
 async fn a_detached_question_is_collected_later_exactly_once() {
     let config = tempfile::tempdir().unwrap();
@@ -393,6 +447,62 @@ fn a_session_delivery_without_a_registry_is_refused_rather_than_unreachable() {
     assert!(!config.path().join("sessions").exists());
 }
 
+/// A `session` delivery is reachable only through its registry entry. When
+/// that entry cannot be written the question fails at once, rather than
+/// waiting for an answer nobody can find a way to give.
+#[test]
+fn a_session_delivery_whose_listing_cannot_be_written_fails_instead_of_waiting() {
+    let config = tempfile::tempdir().unwrap();
+    // A file where the config directory should be: nothing can be created
+    // under it, on every platform.
+    let not_a_directory = config.path().join("not-a-directory");
+    std::fs::write(&not_a_directory, "").unwrap();
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_afui"))
+        .args(["ask", "--question", "Question", "--options", OPTIONS])
+        .args(["--mode", "session"])
+        .env("AFUI_CONFIG_DIR", &not_a_directory)
+        .env_remove("AFUI_NO_REGISTRY")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while child.try_wait().unwrap().is_none() {
+        if std::time::Instant::now() > deadline {
+            let _killed = child.kill();
+            panic!("a session nobody can reach must fail, not wait");
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert!(output.stdout.is_empty());
+    let event: Value = serde_json::from_slice(&output.stderr).unwrap();
+    agent_first_data::assert_strict_event(&event).unwrap();
+    assert_eq!(event["error"]["code"], "ask_io");
+}
+
+/// A detached question is collected through the registry, so without one
+/// there is nothing `ask wait` could ever find. Refused before anything starts.
+#[test]
+fn detaching_without_a_registry_is_refused_before_anything_starts() {
+    let config = tempfile::tempdir().unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_afui"))
+        .args(["ask", "--question", "Question", "--options", OPTIONS])
+        .args(["--mode", "window", "--detach"])
+        .env("AFUI_CONFIG_DIR", config.path())
+        .env("AFUI_NO_REGISTRY", "1")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert!(output.stdout.is_empty());
+    let event: Value = serde_json::from_slice(&output.stderr).unwrap();
+    agent_first_data::assert_strict_event(&event).unwrap();
+    assert_eq!(event["error"]["code"], "ask_detach_unavailable");
+    assert!(!config.path().join("asks").exists());
+    assert!(!config.path().join("sessions").exists());
+}
+
 #[test]
 fn negative_wait_timeout_is_rejected_before_reading_or_collecting_an_answer() {
     let config = tempfile::tempdir().unwrap();
@@ -450,6 +560,48 @@ fn a_detached_result_handoff_survives_the_session_leaving_the_registry() {
     assert_eq!(collected.status.code(), Some(1));
     let collected: Value = serde_json::from_slice(&collected.stderr).unwrap();
     assert_eq!(collected["error"]["code"], "ask_not_found");
+}
+
+/// `--timeout-s 0` is spelled the same as no timeout: wait until the
+/// question ends, rather than return at once as a zero-second wait would.
+#[test]
+fn a_zero_wait_timeout_waits_until_the_question_ends() {
+    let config = tempfile::tempdir().unwrap();
+    let directory = config.path().join("asks");
+    std::fs::create_dir(&directory).unwrap();
+    let id = "abcdef0123456789";
+    let marker = std::fs::File::create_new(directory.join(format!("{id}.pending"))).unwrap();
+    marker.lock().unwrap();
+    let mut wait = std::process::Command::new(env!("CARGO_BIN_EXE_afui"))
+        .args(["ask", "wait", id, "--timeout-s", "0"])
+        .env("AFUI_CONFIG_DIR", config.path())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(1500));
+    assert!(
+        wait.try_wait().unwrap().is_none(),
+        "a zero timeout must keep waiting while the question is open"
+    );
+    std::fs::write(
+        directory.join(format!("{id}.json")),
+        r#"{"result":{"code":"ask_cancelled"}}"#,
+    )
+    .unwrap();
+    drop(marker);
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while wait.try_wait().unwrap().is_none() {
+        if std::time::Instant::now() > deadline {
+            let _killed = wait.kill();
+            panic!("the wait must end once the question has");
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let output = wait.wait_with_output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let collected: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(collected["result"]["code"], "ask_cancelled");
 }
 
 fn agent_first_ui_entry(config: &std::path::Path, id: &str) -> UiSessionEntry {

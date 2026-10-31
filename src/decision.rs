@@ -118,13 +118,14 @@ impl UiDecisionRuntime {
     /// the same moment in two domains, and a library that guessed between them
     /// would be writing someone else's product copy.
     pub fn with_pending_text(mut self, declared: &str, text: impl Into<String>) -> Result<Self> {
-        let decision =
-            self.decisions
-                .get_mut(declared)
-                .ok_or_else(|| Error::InvalidIdentifier {
-                    field: "decision",
-                    value: declared.to_owned(),
-                })?;
+        let decision = self
+            .decisions
+            .get_mut(declared)
+            .ok_or_else(|| Error::InvalidDecision {
+                field: "decision",
+                value: declared.to_owned(),
+                rule: "was never declared with `with_decision`",
+            })?;
         decision.pending_text = Some(text.into());
         Ok(self)
     }
@@ -263,9 +264,11 @@ fn validate_attribute_name(field: &'static str, value: &str) -> Result<()> {
     if acceptable {
         Ok(())
     } else {
-        Err(Error::InvalidIdentifier {
+        Err(Error::InvalidDecision {
             field,
             value: value.to_owned(),
+            rule: "must be lowercase ASCII letters, digits and `-`, starting with a letter and \
+                   not ending in `-`",
         })
     }
 }
@@ -280,9 +283,10 @@ fn validate_declaration(value: &str) -> Result<()> {
     if acceptable {
         Ok(())
     } else {
-        Err(Error::InvalidIdentifier {
+        Err(Error::InvalidDecision {
             field: "decision",
             value: value.to_owned(),
+            rule: "must be non-empty ASCII letters, digits, `-` and `_`",
         })
     }
 }
@@ -307,9 +311,11 @@ fn validate_route(value: &str) -> Result<()> {
     if acceptable {
         Ok(())
     } else {
-        Err(Error::InvalidIdentifier {
+        Err(Error::InvalidDecision {
             field: "decision route",
             value: value.to_owned(),
+            rule: "must be a relative route with no leading `/`, scheme, `//`, `\\`, `.` or `..` \
+                   segment, whitespace or quote",
         })
     }
 }
@@ -418,7 +424,10 @@ mod tests {
             .unwrap()
             .with_pending_text("approv", "typo")
             .unwrap_err();
-        assert!(matches!(error, Error::InvalidIdentifier { .. }), "{error}");
+        assert!(matches!(error, Error::InvalidDecision { .. }), "{error}");
+        // The message names the rule that was broken, not the identifier
+        // grammar `approv` already satisfies.
+        assert!(error.to_string().contains("never declared"), "{error}");
     }
 
     #[test]

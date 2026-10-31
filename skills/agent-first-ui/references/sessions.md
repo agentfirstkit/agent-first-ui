@@ -71,8 +71,8 @@ The URL it prints carries the credential for everything running on that machine.
 Give it to the person and nowhere else: not into a file, not into a commit
 message, not into a chat transcript you do not control.
 
-The shared page warns after fifteen minutes without attention and becomes
-Unattended five minutes later. Its original URL remains valid for the lifetime
+By default the shared page warns after fifteen minutes without attention and
+becomes Unattended five minutes later. Its original URL remains valid for the lifetime
 of `session serve`, including for questions created while the person was away.
 Unattended revokes all mounts and closes their streams; new sessions are listed
 without a proxy address. Heartbeat starts a new Live clock but does not revive

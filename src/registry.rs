@@ -257,17 +257,24 @@ pub fn list_sessions() -> Result<Vec<UiSessionEntry>> {
         if path.extension().is_none_or(|extension| extension != "json") {
             continue;
         }
-        match read_entry(&path) {
-            // A Provider that crashed never removed its file, so the entry is
-            // not evidence of anything. What makes a session real is that it is
-            // still being served *and* that whoever announced it still exists.
-            Some(entry) if entry.is_live() => entries.push(entry),
-            Some(_) => {
+        // An unreadable or malformed record does not establish that its
+        // session ended. Leave it in place for a later read or repair.
+        let Some(entry) = read_entry(&path) else {
+            continue;
+        };
+        // A Provider that crashed never removed its file, so the entry is not
+        // evidence of anything. What makes a session real is that it is still
+        // being served *and* that whoever announced it still exists.
+        match entry.liveness() {
+            Liveness::Live => entries.push(entry),
+            // One slow or unresolvable probe is not proof of anything while
+            // its owner is still running, and the entry is written once:
+            // deleting it here would hide a live session from every later
+            // listing. Leave it out of this one only.
+            Liveness::Unreachable => {}
+            Liveness::Ended => {
                 let _ignored = fs::remove_file(&path);
             }
-            // An unreadable or malformed record does not establish that its
-            // session ended. Leave it in place for a later read or repair.
-            None => {}
         }
     }
     // The order things happened, which is the order a person remembers them
@@ -342,6 +349,18 @@ fn restrict_to_owner(_path: &Path, _mode: u32) -> Result<()> {
     Ok(())
 }
 
+/// What a listing does with one entry.
+enum Liveness {
+    Live,
+    /// The owner is running but its host did not answer this probe.
+    Unreachable,
+    /// The owner is gone, so the file is removed.
+    Ended,
+}
+
+/// Whether [`UiSessionEntry::owner_is_alive`] can actually answer "no".
+const OWNER_CHECK_IS_REAL: bool = cfg!(unix);
+
 /// How long to wait for a session's host to accept a connection.
 ///
 /// Every session is on this machine, so a host that has not accepted in this
@@ -364,8 +383,20 @@ impl UiSessionEntry {
     /// Asking both costs a served session nothing (its host cannot answer once
     /// its process is gone) and is exactly what §4.6's third criterion asks
     /// for: no session outlives the process that supplies it.
-    fn is_live(&self) -> bool {
-        self.owner_is_alive() && self.is_reachable()
+    fn liveness(&self) -> Liveness {
+        if !self.owner_is_alive() {
+            return Liveness::Ended;
+        }
+        if self.is_reachable() {
+            return Liveness::Live;
+        }
+        // Without an owner check, an unanswering host is the only evidence a
+        // crashed announcer ever leaves, so it still has to retire the entry.
+        if OWNER_CHECK_IS_REAL {
+            Liveness::Unreachable
+        } else {
+            Liveness::Ended
+        }
     }
 
     /// Whether the process that announced this session still exists.
@@ -424,6 +455,25 @@ impl UiSessionEntry {
 mod tests {
     use super::*;
     use crate::UiSessionId;
+
+    /// An entry carries the session's access URL, which is its credential.
+    #[test]
+    fn debug_output_withholds_the_access_and_window_urls() {
+        let entry = UiSessionEntry {
+            session_id: "0123".to_owned(),
+            provider_id: "reviewer".to_owned(),
+            ui_kind: "case_review".to_owned(),
+            subject: None,
+            waits_for_decision: false,
+            access_url_secret: "http://127.0.0.1:8080/canary-access/".to_owned(),
+            window_url_secret: Some("http://127.0.0.1:8080/canary-window/".to_owned()),
+            announced_at_epoch_ms: 0,
+            owner_pid: 1,
+        };
+        let printed = format!("{entry:?}");
+        assert!(!printed.contains("canary"), "{printed}");
+        assert!(printed.contains("reviewer"), "{printed}");
+    }
 
     fn metadata(provider: &str, kind: &str) -> UiSessionMetadata {
         UiSessionMetadata {
@@ -639,13 +689,13 @@ mod tests {
     }
 
     #[test]
-    fn an_entry_whose_host_stopped_is_pruned_rather_than_offered() {
+    fn an_entry_whose_host_stopped_is_hidden_and_removed_once_its_owner_is_gone() {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
         let _root = isolated_root();
         let metadata = metadata("reviewer", "case_review");
         let (host, url) = listening();
-        // Leak the handle so nothing cleans up on drop: this is a Provider
-        // that died, leaving its file behind with nothing on its port.
+        // Leak the handle so nothing cleans up on drop: the file outlives the
+        // host, the way it does when a host stops answering.
         std::mem::forget(publish(&metadata, None, false, &url, None));
         assert!(
             find_session(metadata.session_id.as_str())
@@ -663,9 +713,27 @@ mod tests {
         let path = sessions_directory()
             .unwrap()
             .join(format!("{}.json", metadata.session_id.as_str()));
+        #[cfg(unix)]
+        {
+            // Its owner is this process, still running: one failed probe is
+            // not proof the session ended, and the entry is written only once.
+            assert!(
+                path.exists(),
+                "a live owner's entry must survive a failed probe"
+            );
+            let mut entry: UiSessionEntry =
+                serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+            entry.owner_pid = departed_pid();
+            fs::write(&path, serde_json::to_vec(&entry).unwrap()).unwrap();
+            assert!(
+                find_session(metadata.session_id.as_str())
+                    .unwrap()
+                    .is_none()
+            );
+        }
         assert!(
             !path.exists(),
-            "a stale entry must be removed, not merely hidden"
+            "an entry whose owner is gone must be removed, not merely hidden"
         );
     }
 

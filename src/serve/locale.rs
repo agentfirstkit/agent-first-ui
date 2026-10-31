@@ -1,196 +1,176 @@
 //! One vocabulary for AFUI's sessions document and its runtime controls.
 use std::collections::BTreeMap;
 
-pub(super) fn words(chinese: bool) -> BTreeMap<&'static str, &'static str> {
+/// The language an AFUI-owned control is written in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Language {
+    English,
+    Simplified,
+    Traditional,
+}
+
+impl Language {
+    fn pick(
+        self,
+        english: &'static str,
+        simplified: &'static str,
+        traditional: &'static str,
+    ) -> &'static str {
+        match self {
+            Self::English => english,
+            Self::Simplified => simplified,
+            Self::Traditional => traditional,
+        }
+    }
+
+    /// The `lang` attribute of a document written in this language.
+    pub(super) fn tag(self) -> &'static str {
+        self.pick("en", "zh-CN", "zh-Hant")
+    }
+}
+
+pub(super) fn words(language: Language) -> BTreeMap<&'static str, &'static str> {
     [
-        ("back", if chinese { "返回" } else { "Back" }),
-        ("size", if chinese { "卡片高度" } else { "Card size" }),
-        ("renew", if chinese { "保持打开" } else { "Keep open" }),
-        ("reopen", if chinese { "重新打开" } else { "Reopen" }),
-        ("fold", if chinese { "折叠" } else { "Fold" }),
-        ("unfold", if chinese { "展开" } else { "Unfold" }),
-        ("drop", if chinese { "隐藏" } else { "Hide" }),
+        ("back", language.pick("Back", "返回", "返回")),
+        ("size", language.pick("Card size", "卡片高度", "卡片高度")),
+        ("renew", language.pick("Keep open", "保持打开", "保持開啟")),
+        ("reopen", language.pick("Reopen", "重新打开", "重新開啟")),
+        ("fold", language.pick("Fold", "折叠", "摺疊")),
+        ("unfold", language.pick("Unfold", "展开", "展開")),
+        ("drop", language.pick("Hide", "隐藏", "隱藏")),
         (
             "end",
-            if chinese {
-                "结束会话"
-            } else {
-                "End session"
-            },
+            language.pick("End session", "结束会话", "結束工作階段"),
         ),
         (
             "slot_heading",
-            if chinese {
-                "已打开的界面"
-            } else {
-                "Open interfaces"
-            },
+            language.pick("Open interfaces", "已打开的界面", "已開啟的介面"),
         ),
         (
             "empty",
-            if chinese {
-                "当前没有打开的界面。"
-            } else {
-                "Nothing is open."
-            },
+            language.pick(
+                "Nothing is open.",
+                "当前没有打开的界面。",
+                "目前沒有開啟的介面。",
+            ),
         ),
         (
             "open",
-            if chinese {
-                "在新标签页打开"
-            } else {
-                "Open in a new tab"
-            },
+            language.pick("Open in a new tab", "在新标签页打开", "在新分頁開啟"),
         ),
         (
             "more",
-            if chinese {
-                "更多操作"
-            } else {
-                "More actions"
-            },
+            language.pick("More actions", "更多操作", "更多操作"),
         ),
-        ("open_count", if chinese { "个界面" } else { "open" }),
+        ("open_count", language.pick("open", "个界面", "個介面")),
         (
             "connecting",
-            if chinese {
-                "正在连接"
-            } else {
-                "connecting"
-            },
+            language.pick("connecting", "正在连接", "正在連線"),
         ),
-        ("live", if chinese { "已连接" } else { "live" }),
+        ("live", language.pick("live", "已连接", "已連線")),
         (
             "unavailable",
-            if chinese {
-                "连接无响应"
-            } else {
-                "not answering"
-            },
+            language.pick("not answering", "连接无响应", "連線無回應"),
         ),
-        ("expired", if chinese { "已过期" } else { "expired" }),
-        ("short", if chinese { "矮卡片" } else { "Short card" }),
-        ("tall", if chinese { "高卡片" } else { "Tall card" }),
-        ("full", if chinese { "全高卡片" } else { "Full card" }),
+        ("expired", language.pick("expired", "已过期", "已過期")),
+        ("short", language.pick("Short card", "矮卡片", "矮卡片")),
+        ("tall", language.pick("Tall card", "高卡片", "高卡片")),
+        ("full", language.pick("Full card", "全高卡片", "全高卡片")),
         (
             "open_page",
-            if chinese {
-                "在单独页面打开 {label}"
-            } else {
-                "Open {label} in its own page"
-            },
+            language.pick(
+                "Open {label} in its own page",
+                "在单独页面打开 {label}",
+                "在獨立頁面開啟 {label}",
+            ),
         ),
         (
             "view_warning",
-            if chinese {
-                "此视图将在 {time} 后停止，请选择保持打开。"
-            } else {
-                "This view stops in {time} unless you keep it open."
-            },
+            language.pick(
+                "This view stops in {time} unless you keep it open.",
+                "此视图将在 {time} 后停止，请选择保持打开。",
+                "此檢視將在 {time} 後停止，請選擇保持開啟。",
+            ),
         ),
         (
             "view_expired",
-            if chinese {
-                "此视图已无人值守。重新打开可查看仍在运行的会话。"
-            } else {
-                "This view is unattended. Reopen to view the running session."
-            },
+            language.pick(
+                "This view is unattended. Reopen to view the running session.",
+                "此视图已无人值守。重新打开可查看仍在运行的会话。",
+                "此檢視已無人看管。重新開啟即可查看仍在執行的工作階段。",
+            ),
         ),
         (
             "page_warning",
-            if chinese {
-                "此页面将在 {time} 后进入无人值守状态，请选择保持打开。"
-            } else {
-                "This page becomes unattended in {time} unless you keep it open."
-            },
+            language.pick(
+                "This page becomes unattended in {time} unless you keep it open.",
+                "此页面将在 {time} 后进入无人值守状态，请选择保持打开。",
+                "此頁面將在 {time} 後進入無人看管狀態，請選擇保持開啟。",
+            ),
         ),
         (
             "page_unattended",
-            if chinese {
-                "此页面已无人值守。请逐一重新打开需要查看的会话。"
-            } else {
-                "This page is unattended. Reopen each session you want to view."
-            },
+            language.pick(
+                "This page is unattended. Reopen each session you want to view.",
+                "此页面已无人值守。请逐一重新打开需要查看的会话。",
+                "此頁面已無人看管。請逐一重新開啟需要查看的工作階段。",
+            ),
         ),
         (
             "keeping",
-            if chinese {
-                "正在保持打开…"
-            } else {
-                "Keeping open…"
-            },
+            language.pick("Keeping open…", "正在保持打开…", "正在保持開啟…"),
         ),
         (
             "kept",
-            if chinese {
-                "已保持打开"
-            } else {
-                "Kept open"
-            },
+            language.pick("Kept open", "已保持打开", "已保持開啟"),
         ),
         (
             "keep_failed",
-            if chinese {
-                "无法保持打开，请重试。"
-            } else {
-                "Couldn’t keep this open. Try again."
-            },
+            language.pick(
+                "Couldn’t keep this open. Try again.",
+                "无法保持打开，请重试。",
+                "無法保持開啟，請再試一次。",
+            ),
         ),
         (
             "reopening",
-            if chinese {
-                "正在重新打开…"
-            } else {
-                "Reopening…"
-            },
+            language.pick("Reopening…", "正在重新打开…", "正在重新開啟…"),
         ),
         (
             "reopen_failed",
-            if chinese {
-                "无法重新打开，请重试。"
-            } else {
-                "Couldn’t reopen. Try again."
-            },
+            language.pick(
+                "Couldn’t reopen. Try again.",
+                "无法重新打开，请重试。",
+                "無法重新開啟，請再試一次。",
+            ),
         ),
         (
             "reopened",
-            if chinese {
-                "已重新打开"
-            } else {
-                "Reopened"
-            },
+            language.pick("Reopened", "已重新打开", "已重新開啟"),
         ),
         (
             "ending",
-            if chinese {
-                "正在结束会话…"
-            } else {
-                "Ending session…"
-            },
+            language.pick("Ending session…", "正在结束会话…", "正在結束工作階段…"),
         ),
         (
             "end_failed",
-            if chinese {
-                "无法结束会话，请重试。"
-            } else {
-                "Couldn’t end the session. Try again."
-            },
+            language.pick(
+                "Couldn’t end the session. Try again.",
+                "无法结束会话，请重试。",
+                "無法結束工作階段，請再試一次。",
+            ),
         ),
         (
             "ended",
-            if chinese {
-                "已请求结束"
-            } else {
-                "End requested"
-            },
+            language.pick("End requested", "已请求结束", "已要求結束"),
         ),
         (
             "page_expired",
-            if chinese {
-                "此链接已过期，本次交付已结束。"
-            } else {
-                "This link expired. This delivery has ended."
-            },
+            language.pick(
+                "This link expired. This delivery has ended.",
+                "此链接已过期，本次交付已结束。",
+                "此連結已過期，本次交付已結束。",
+            ),
         ),
     ]
     .into_iter()
@@ -199,27 +179,108 @@ pub(super) fn words(chinese: bool) -> BTreeMap<&'static str, &'static str> {
 
 /// Select the first supported, non-excluded language in the preference list.
 /// Unsupported preferences fall through to English.
-pub(super) fn chinese(header: Option<&str>) -> bool {
+pub(super) fn language(header: Option<&str>) -> Language {
     let mut preferences: Vec<_> = header
         .unwrap_or_default()
         .split(',')
         .filter_map(|part| {
             let mut pieces = part.trim().split(';');
             let language = pieces.next()?.trim().to_ascii_lowercase();
+            // The weight's name is case-insensitive: `Q=0` excludes as much
+            // as `q=0` does.
             let quality = pieces
-                .find_map(|value| value.trim().strip_prefix("q="))
-                .map_or(1.0, |value| value.parse::<f32>().unwrap_or(0.0));
+                .find_map(|value| {
+                    let value = value.trim();
+                    value
+                        .get(..2)
+                        .filter(|name| name.eq_ignore_ascii_case("q="))
+                        .map(|_| &value[2..])
+                })
+                .map_or(1.0, |value| value.trim().parse::<f32>().unwrap_or(0.0));
             (quality > 0.0).then_some((language, quality))
         })
         .collect();
     preferences.sort_by(|a, b| b.1.total_cmp(&a.1));
     for (language, _) in preferences {
         if language == "zh" || language.starts_with("zh-") {
-            return true;
+            return if traditional(&language) {
+                Language::Traditional
+            } else {
+                Language::Simplified
+            };
         }
         if language == "en" || language.starts_with("en-") || language == "*" {
-            return false;
+            return Language::English;
         }
     }
-    false
+    Language::English
+}
+
+/// Whether a Chinese tag names the traditional script: an explicit `hant`
+/// subtag, or a region that writes it by default. An explicit `hans` wins over
+/// the region (`zh-Hans-HK` is simplified).
+fn traditional(tag: &str) -> bool {
+    let subtags: Vec<_> = tag.split('-').skip(1).collect();
+    if subtags.contains(&"hant") {
+        return true;
+    }
+    !subtags.contains(&"hans") && subtags.iter().any(|part| ["tw", "hk", "mo"].contains(part))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Language, language};
+
+    const EN: Language = Language::English;
+    const SC: Language = Language::Simplified;
+    const TC: Language = Language::Traditional;
+
+    #[test]
+    fn the_most_preferred_supported_language_wins() {
+        assert_eq!(language(Some("zh-CN,zh;q=0.9,en;q=0.8")), SC);
+        assert_eq!(language(Some("en;q=0.5, zh-TW;q=0.9")), TC);
+        assert_eq!(language(Some("en-US,zh;q=0.5")), EN);
+        assert_eq!(language(Some("fr, de")), EN);
+        assert_eq!(language(None), EN);
+    }
+
+    #[test]
+    fn a_zero_weight_excludes_whatever_case_it_is_written_in() {
+        assert_eq!(language(Some("zh;q=0")), EN);
+        assert_eq!(language(Some("zh;Q=0")), EN);
+        assert_eq!(language(Some("en;Q=0.1, zh;Q=0.9")), SC);
+    }
+
+    #[test]
+    fn traditional_follows_script_or_region() {
+        for tag in [
+            "zh-TW",
+            "zh-HK",
+            "zh-MO",
+            "zh-Hant",
+            "zh-Hant-TW",
+            "ZH-hant-cn",
+            "zh-Hant-HK",
+        ] {
+            assert_eq!(language(Some(tag)), TC, "{tag}");
+        }
+        for tag in [
+            "zh",
+            "zh-CN",
+            "zh-SG",
+            "zh-Hans",
+            "zh-Hans-CN",
+            "zh-Hans-HK",
+            "zh-Hans-TW",
+        ] {
+            assert_eq!(language(Some(tag)), SC, "{tag}");
+        }
+    }
+
+    #[test]
+    fn the_html_lang_names_the_script() {
+        assert_eq!(EN.tag(), "en");
+        assert_eq!(SC.tag(), "zh-CN");
+        assert_eq!(TC.tag(), "zh-Hant");
+    }
 }

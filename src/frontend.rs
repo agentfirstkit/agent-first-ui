@@ -89,22 +89,54 @@ fn discover_frontend_in_scope(
 ) -> Result<Option<FrontendLocation>> {
     let root = frontend_root(scope, workspace_root, provider_id, ui_kind)?;
     if !root.join("frontend.json").is_file()
-        || (scope == FrontendScope::Workspace
-            && !workspace_frontend_is_enabled(&root, provider_id, ui_kind)?)
+        || (scope == FrontendScope::Workspace && !workspace_frontend_is_enabled(&root)?)
     {
         return Ok(None);
     }
     load_frontend(scope, root).map(Some)
 }
 
-fn workspace_frontend_is_enabled(root: &Path, provider_id: &str, ui_kind: &str) -> Result<bool> {
-    let Some(expected) = workspace_trusted_fingerprint(provider_id, ui_kind)? else {
+fn workspace_frontend_is_enabled(root: &Path) -> Result<bool> {
+    let Some(expected) = workspace_trusted_fingerprint(root)? else {
         return Ok(false);
     };
     Ok(expected == frontend_fingerprint(root)?)
 }
 
-fn workspace_trusted_fingerprint(provider_id: &str, ui_kind: &str) -> Result<Option<String>> {
+/// The key `trust.json` records a workspace frontend's trust under.
+///
+/// The frontend's own resolved directory, because the same provider and UI
+/// kind exist once per workspace: a key of just those two would let enabling
+/// one checkout's frontend silently revoke another's, and `disable` in one
+/// revoke both.
+///
+/// A frontend that has since been deleted still has a key, resolved through
+/// the deepest directory that remains, so its trust can be withdrawn rather
+/// than waiting for the same files to reappear at that path.
+pub fn workspace_trust_key(frontend_root: &Path) -> Result<String> {
+    let mut existing = frontend_root;
+    let mut missing = Vec::new();
+    let resolved = loop {
+        match fs::canonicalize(existing) {
+            Ok(resolved) => break resolved,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let (Some(parent), Some(name)) = (existing.parent(), existing.file_name()) else {
+                    return Err(Error::Io(error));
+                };
+                missing.push(name);
+                existing = parent;
+            }
+            Err(error) => return Err(Error::Io(error)),
+        }
+    };
+    let resolved = missing
+        .into_iter()
+        .rev()
+        .fold(resolved, |path, name| path.join(name));
+    Ok(format!("workspace:{}", resolved.to_string_lossy()))
+}
+
+fn workspace_trusted_fingerprint(frontend_root: &Path) -> Result<Option<String>> {
     #[derive(Deserialize)]
     struct TrustStore {
         #[serde(default)]
@@ -123,7 +155,7 @@ fn workspace_trusted_fingerprint(provider_id: &str, ui_kind: &str) -> Result<Opt
         serde_json::from_slice(&bytes).map_err(|error| Error::FrontendManifest {
             message: format!("invalid trust.json: {error}"),
         })?;
-    let key = format!("workspace:{provider_id}:{ui_kind}");
+    let key = workspace_trust_key(frontend_root)?;
     Ok(trust
         .frontends
         .get(&key)
@@ -299,8 +331,8 @@ impl FrontendSnapshot {
         )
     }
 
-    fn is_workspace_trusted(&self, provider_id: &str, ui_kind: &str) -> Result<bool> {
-        Ok(workspace_trusted_fingerprint(provider_id, ui_kind)?
+    fn is_workspace_trusted(&self, root: &Path) -> Result<bool> {
+        Ok(workspace_trusted_fingerprint(root)?
             .is_some_and(|expected| expected == self.fingerprint()))
     }
 
@@ -419,7 +451,7 @@ impl UiFrontend {
                 // The earlier directory hash was only discovery. Trust must
                 // authorize the retained bytes, including this manifest.
                 if scope == FrontendScope::Workspace
-                    && !snapshot.is_workspace_trusted(provider_id, ui_kind)?
+                    && !snapshot.is_workspace_trusted(&location.root)?
                 {
                     continue;
                 }
@@ -886,7 +918,9 @@ mod tests {
         fs::write(
             config.join("trust.json"),
             serde_json::json!({
-                "frontends": {"workspace:reviewer:console": {"fingerprint": fingerprint}}
+                "frontends": {
+                    workspace_trust_key(&directory).unwrap(): {"fingerprint": fingerprint}
+                }
             })
             .to_string(),
         )
@@ -899,21 +933,13 @@ mod tests {
                 .unwrap();
         let approved = FrontendSnapshot::read(&discovered.root).unwrap();
         assert_eq!(approved.fingerprint(), fingerprint);
-        assert!(
-            approved
-                .is_workspace_trusted("reviewer", "console")
-                .unwrap()
-        );
+        assert!(approved.is_workspace_trusted(&directory).unwrap());
 
         // This edit occurs after discovery's hash check and before capture.
         fs::write(directory.join("style.css"), "changed before capture").unwrap();
         let changed = FrontendSnapshot::read(&discovered.root).unwrap();
-        assert!(!changed.is_workspace_trusted("reviewer", "console").unwrap());
-        assert!(
-            approved
-                .is_workspace_trusted("reviewer", "console")
-                .unwrap()
-        );
+        assert!(!changed.is_workspace_trusted(&directory).unwrap());
+        assert!(approved.is_workspace_trusted(&directory).unwrap());
         let global = global_frontend(&config, "reviewer", "console", "1");
         fs::write(global.join("style.css"), "global fallback").unwrap();
         let frontend =
