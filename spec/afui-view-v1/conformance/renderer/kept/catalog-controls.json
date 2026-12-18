@@ -1,0 +1,491 @@
+{
+  "id": "catalog-controls",
+  "title": "Button, TextField, CheckBox, ChoicePicker, Slider and DateTimeInput are drawn with every property the catalog gives them, and what a person enters reaches the data model.",
+  "wire": "afui-view",
+  "covers": [
+    "R-CATALOG-1",
+    "R-BUTTON-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "name": "",
+                  "bio": "",
+                  "temperature": 20,
+                  "agree": false,
+                  "tags": [],
+                  "one": "",
+                  "level": 3,
+                  "when": "2026-06-01T12:00:00Z"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "name",
+                      "bio",
+                      "temperature",
+                      "agree",
+                      "pick",
+                      "chips",
+                      "level",
+                      "when",
+                      "go",
+                      "plain",
+                      "quiet",
+                      "refresh"
+                    ],
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "root",
+                      "description": "root described"
+                    },
+                    "title": "Content"
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/name"
+                    },
+                    "placeholder": "Ada",
+                    "description": "Your name",
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "required",
+                          "args": {
+                            "value": {
+                              "@path": "/name"
+                            }
+                          }
+                        },
+                        "message": "Required"
+                      }
+                    ],
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "name",
+                      "description": "name described"
+                    }
+                  },
+                  {
+                    "id": "bio",
+                    "component": "TextInput",
+                    "label": "About",
+                    "value": {
+                      "@path": "/bio"
+                    },
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "bio",
+                      "description": "bio described"
+                    },
+                    "multiline": true
+                  },
+                  {
+                    "id": "temperature",
+                    "component": "NumberInput",
+                    "label": "Temperature",
+                    "value": {
+                      "@path": "/temperature"
+                    },
+                    "unit": "celsius",
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "temperature",
+                      "description": "temperature described"
+                    },
+                    "placeholder": "Enter a value"
+                  },
+                  {
+                    "id": "agree",
+                    "component": "BooleanInput",
+                    "label": "Agree",
+                    "value": {
+                      "@path": "/agree"
+                    },
+                    "description": "Needed to go on",
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@path": "/agree"
+                        },
+                        "message": "Agree first"
+                      }
+                    ],
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "agree",
+                      "description": "agree described"
+                    }
+                  },
+                  {
+                    "id": "pick",
+                    "component": "ChoiceInput",
+                    "label": "Tags",
+                    "filterable": true,
+                    "options": [
+                      {
+                        "label": "A",
+                        "value": "a"
+                      },
+                      {
+                        "label": "B",
+                        "value": "b"
+                      }
+                    ],
+                    "value": {
+                      "@path": "/tags"
+                    },
+                    "description": "Pick some",
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "required",
+                          "args": {
+                            "value": {
+                              "@path": "/tags"
+                            }
+                          }
+                        },
+                        "message": "Pick one"
+                      }
+                    ],
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "pick",
+                      "description": "pick described"
+                    },
+                    "multiple": true
+                  },
+                  {
+                    "id": "chips",
+                    "component": "ChoiceInput",
+                    "label": "One",
+                    "options": [
+                      {
+                        "label": "A",
+                        "value": "a"
+                      },
+                      {
+                        "label": "B",
+                        "value": "b"
+                      }
+                    ],
+                    "value": {
+                      "@path": "/one"
+                    },
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "chips",
+                      "description": "chips described"
+                    }
+                  },
+                  {
+                    "id": "level",
+                    "component": "NumberInput",
+                    "label": "Level",
+                    "min": 0,
+                    "max": 10,
+                    "value": {
+                      "@path": "/level"
+                    },
+                    "unit": "percent",
+                    "description": "How much",
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "numeric",
+                          "args": {
+                            "value": {
+                              "@path": "/level"
+                            },
+                            "min": 1
+                          }
+                        },
+                        "message": "At least 1"
+                      }
+                    ],
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "level",
+                      "description": "level described"
+                    },
+                    "step": 2,
+                    "placeholder": "Enter a value"
+                  },
+                  {
+                    "id": "when",
+                    "component": "DateTimeInput",
+                    "label": "When",
+                    "value": {
+                      "@path": "/when"
+                    },
+                    "min": "2026-01-01T00:00:00Z",
+                    "max": "2027-01-01T00:00:00Z",
+                    "description": "Pick a moment",
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "required",
+                          "args": {
+                            "value": {
+                              "@path": "/when"
+                            }
+                          }
+                        },
+                        "message": "Pick a moment"
+                      }
+                    ],
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "when",
+                      "description": "when described"
+                    },
+                    "kind": "date_time"
+                  },
+                  {
+                    "id": "go",
+                    "component": "Button",
+                    "action": {
+                      "event": {
+                        "name": "go",
+                        "context": {
+                          "name": {
+                            "@path": "/name"
+                          }
+                        }
+                      }
+                    },
+                    "variant": "primary",
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "go",
+                      "description": "go described"
+                    },
+                    "label": "Go"
+                  },
+                  {
+                    "id": "plain",
+                    "component": "Button",
+                    "action": {
+                      "event": {
+                        "name": "plain"
+                      }
+                    },
+                    "variant": "default",
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "plain",
+                      "description": "plain described"
+                    },
+                    "label": "Plain"
+                  },
+                  {
+                    "id": "quiet",
+                    "component": "Button",
+                    "action": {
+                      "event": {
+                        "name": "quiet"
+                      }
+                    },
+                    "variant": "borderless",
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "quiet",
+                      "description": "quiet described"
+                    },
+                    "label": "Quiet"
+                  },
+                  {
+                    "id": "refresh",
+                    "component": "Button",
+                    "label": "Refresh",
+                    "icon": "refresh",
+                    "action": {
+                      "event": {
+                        "name": "refresh"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": false,
+        "reports": [],
+        "model": [
+          {
+            "path": "/temperature",
+            "value": 20
+          }
+        ],
+        "text": [
+          {
+            "component": "go",
+            "text": "Go"
+          },
+          {
+            "component": "refresh",
+            "text": "Refresh"
+          }
+        ],
+        "accessible_names": [
+          {
+            "component": "go",
+            "name": "go"
+          },
+          {
+            "component": "refresh",
+            "name": "Refresh"
+          }
+        ],
+        "displayed": true
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/name",
+      "value": "Ada",
+      "expect": {
+        "model": [
+          {
+            "path": "/name",
+            "value": "Ada"
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/agree",
+      "value": true,
+      "expect": {
+        "model": [
+          {
+            "path": "/agree",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/tags",
+      "value": [
+        "b"
+      ],
+      "expect": {
+        "model": [
+          {
+            "path": "/tags",
+            "value": [
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/one",
+      "value": "a",
+      "expect": {
+        "model": [
+          {
+            "path": "/one",
+            "value": "a"
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/level",
+      "value": 4,
+      "expect": {
+        "model": [
+          {
+            "path": "/level",
+            "value": 4
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "go",
+      "expect": {
+        "actions_sent": 1,
+        "last_action": {
+          "name": "go",
+          "source_component": "go",
+          "context": {
+            "name": "Ada"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+{
+  "id": "file-input-takes-part-in-the-checks-of-its-form",
+  "title": "The @checks of a FileInput are shown below it and are part of the joint check of the Form it is in.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FILE-5"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "files": []
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Form",
+                    "primary_action": "send",
+                    "children": [
+                      "files"
+                    ]
+                  },
+                  {
+                    "id": "files",
+                    "component": "FileInput",
+                    "label": "Photos",
+                    "value": {
+                      "@path": "/files"
+                    },
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "required",
+                          "args": {
+                            "value": {
+                              "@path": "/files"
+                            }
+                          }
+                        },
+                        "message": "Choose a file"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "send",
+                    "component": "Button",
+                    "label": "Send",
+                    "action": {
+                      "event": {
+                        "name": "send",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "activate",
+      "component": "send",
+      "expect": {
+        "actions_sent": 0,
+        "check_messages": [
+          {
+            "component": "files",
+            "messages": [
+              "Choose a file"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "choose-files",
+      "component": "files",
+      "files": [
+        {
+          "name": "p.png",
+          "media_type": "image/png",
+          "content": "p"
+        }
+      ],
+      "expect": {
+        "check_messages": [
+          {
+            "component": "files",
+            "messages": []
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "send",
+      "expect": {
+        "actions_sent": 1,
+        "last_action": {
+          "name": "send",
+          "source_component": "send"
+        }
+      }
+    }
+  ]
+}

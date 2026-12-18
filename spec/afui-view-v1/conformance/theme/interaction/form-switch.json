@@ -1,0 +1,225 @@
+{
+  "covers": [
+    "R-THEME-5"
+  ],
+  "id": "form-keeps-editing-across-a-theme-switch",
+  "title": "Switching to a theme that crosses form.wide_threshold_pt re-lays out a long form without losing the draft, the caret, the focus or the editing position, and without submitting.",
+  "viewport": {
+    "width": 800,
+    "height": 420
+  },
+  "theme_before": "themes/empty.json",
+  "theme_after": "themes/full.json",
+  "messages": [
+    {
+      "update_data_model": {
+        "value": {
+          "f": {
+            "f0": "Value 1",
+            "f1": "Value 2",
+            "f2": "Value 3",
+            "f3": "Value 4",
+            "f4": "Value 5",
+            "f5": "Value 6",
+            "f6": "Value 7",
+            "f7": "Value 8",
+            "f8": "Hello world",
+            "f9": "Value 10",
+            "f10": "Value 11",
+            "f11": "Value 12",
+            "f12": "Value 13",
+            "f13": "Value 14"
+          }
+        }
+      }
+    },
+    {
+      "update_components": {
+        "components": [
+          {
+            "id": "root",
+            "component": "Form",
+            "primary_action": "submit",
+            "children": [
+              "f0",
+              "f1",
+              "f2",
+              "f3",
+              "f4",
+              "f5",
+              "f6",
+              "f7",
+              "f8",
+              "f9",
+              "f10",
+              "f11",
+              "f12",
+              "f13"
+            ]
+          },
+          {
+            "id": "f0",
+            "component": "TextInput",
+            "label": "Field 1",
+            "value": {
+              "@path": "/f/f0"
+            }
+          },
+          {
+            "id": "f1",
+            "component": "TextInput",
+            "label": "Field 2",
+            "value": {
+              "@path": "/f/f1"
+            }
+          },
+          {
+            "id": "f2",
+            "component": "TextInput",
+            "label": "Field 3",
+            "value": {
+              "@path": "/f/f2"
+            }
+          },
+          {
+            "id": "f3",
+            "component": "TextInput",
+            "label": "Field 4",
+            "value": {
+              "@path": "/f/f3"
+            }
+          },
+          {
+            "id": "f4",
+            "component": "TextInput",
+            "label": "Field 5",
+            "value": {
+              "@path": "/f/f4"
+            }
+          },
+          {
+            "id": "f5",
+            "component": "TextInput",
+            "label": "Field 6",
+            "value": {
+              "@path": "/f/f5"
+            }
+          },
+          {
+            "id": "f6",
+            "component": "TextInput",
+            "label": "Field 7",
+            "value": {
+              "@path": "/f/f6"
+            }
+          },
+          {
+            "id": "f7",
+            "component": "TextInput",
+            "label": "Field 8",
+            "value": {
+              "@path": "/f/f7"
+            }
+          },
+          {
+            "id": "f8",
+            "component": "TextInput",
+            "label": "Field 9",
+            "value": {
+              "@path": "/f/f8"
+            }
+          },
+          {
+            "id": "f9",
+            "component": "TextInput",
+            "label": "Field 10",
+            "value": {
+              "@path": "/f/f9"
+            }
+          },
+          {
+            "id": "f10",
+            "component": "TextInput",
+            "label": "Field 11",
+            "value": {
+              "@path": "/f/f10"
+            }
+          },
+          {
+            "id": "f11",
+            "component": "TextInput",
+            "label": "Field 12",
+            "value": {
+              "@path": "/f/f11"
+            }
+          },
+          {
+            "id": "f12",
+            "component": "TextInput",
+            "label": "Field 13",
+            "value": {
+              "@path": "/f/f12"
+            }
+          },
+          {
+            "id": "f13",
+            "component": "TextInput",
+            "label": "Field 14",
+            "value": {
+              "@path": "/f/f13"
+            }
+          },
+          {
+            "id": "submit",
+            "component": "Button",
+            "label": "Submit",
+            "variant": "primary",
+            "action": {
+              "event": {
+                "name": "submit",
+                "context": {}
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "update_view": {
+        "content": [
+          "root"
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "op": "focus",
+      "component": "f8",
+      "caret": 5
+    },
+    {
+      "op": "type",
+      "text": " there"
+    },
+    {
+      "op": "switch-theme"
+    },
+    {
+      "op": "type",
+      "text": ","
+    },
+    {
+      "op": "submit"
+    }
+  ],
+  "expect": {
+    "component": "f8",
+    "text": "Hello there, world",
+    "focused": "f8",
+    "submissions": 1,
+    "caret_visible": true,
+    "layout_before": "wide",
+    "layout_after": "narrow"
+  }
+}

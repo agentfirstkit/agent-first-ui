@@ -1,0 +1,14 @@
+[
+  {
+    "hello": {
+      "bytes": {},
+      "instance_id": "instance-1",
+      "kind": "bytes",
+      "participant_id": "reviewer",
+      "protocol": {
+        "version": "2.0"
+      }
+    },
+    "kind": "hello"
+  }
+]

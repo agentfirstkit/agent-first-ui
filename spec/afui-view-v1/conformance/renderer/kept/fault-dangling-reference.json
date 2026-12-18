@@ -1,0 +1,108 @@
+{
+  "id": "fault-dangling-reference",
+  "title": "A batch that makes a component refer to one that does not exist is a fatal fault: no view is shown afterwards, not even the one that was current, and later messages are ignored.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FAULT-1",
+    "R-FAULT-2",
+    "R-FAULT-3"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "OK"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": false,
+        "displayed": true
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Section",
+              "children": [
+                "missing"
+              ],
+              "title": "Content"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal"
+          }
+        ],
+        "displayed": false
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Text",
+              "text": "Changed"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "reports": [],
+        "displayed": false
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Text",
+              "text": "Later"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "reports": [],
+        "displayed": false
+      }
+    }
+  ]
+}

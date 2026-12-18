@@ -1,28 +1,35 @@
 //! Scope declarations must match the frontend trust gate they control.
-#![cfg(feature = "session")]
+#![cfg(all(feature = "web", feature = "template", feature = "cli"))]
 #![allow(clippy::unwrap_used)]
 
+#[path = "support/launch.rs"]
+mod launch;
+
+/// Trust is a workspace pack's alone, so `enable` and `disable` take no scope
+/// for any kind.
 #[test]
-fn global_frontends_do_not_offer_a_workspace_enable_or_disable_gate() {
+fn enable_and_disable_take_no_scope_for_any_kind() {
     let config = tempfile::tempdir().unwrap();
-    for verb in ["enable", "disable"] {
+    for (noun, address) in [
+        ("frontend", &["reviewer", "case_review"][..]),
+        ("template", &["mine"][..]),
+    ]
+    .into_iter()
+    .flat_map(|kind| ["enable", "disable"].map(|verb| (kind, verb)))
+    .map(|((noun, address), verb)| ([noun, verb], address))
+    {
         let output = std::process::Command::new(env!("CARGO_BIN_EXE_afui"))
-            .args([
-                "frontend",
-                verb,
-                "reviewer",
-                "case_review",
-                "--scope",
-                "global",
-            ])
-            .env("AFUI_CONFIG_DIR", config.path())
+            .args(noun)
+            .args(address)
+            .args(["--scope", "global"])
+            .env("AFUI_LAUNCH_FILE", launch::configuration(config.path()))
             .output()
             .unwrap();
         assert_eq!(output.status.code(), Some(2), "{output:?}");
         assert!(output.stdout.is_empty());
         let event: serde_json::Value = serde_json::from_slice(&output.stderr).unwrap();
         agent_first_data::assert_strict_event(&event).unwrap();
-        assert_eq!(event["error"]["code"], "cli_invalid_argument_value");
+        assert_eq!(event["error"]["code"], "cli_unknown_argument");
     }
     assert!(!config.path().join("trust.json").exists());
 }
@@ -44,7 +51,7 @@ fn global_frontend_check_reports_the_trust_used_by_resolution() {
             command.args(["--frontend-id", "custom"]);
         }
         let output = command
-            .env("AFUI_CONFIG_DIR", config.path())
+            .env("AFUI_LAUNCH_FILE", launch::configuration(config.path()))
             .output()
             .unwrap();
         assert!(output.status.success(), "{output:?}");
@@ -68,7 +75,7 @@ fn a_frontend_with_a_symlink_is_never_reported_ready_or_trusted() {
         std::process::Command::new(env!("CARGO_BIN_EXE_afui"))
             .args(args)
             .current_dir(workspace.path())
-            .env("AFUI_CONFIG_DIR", config.path())
+            .env("AFUI_LAUNCH_FILE", launch::configuration(config.path()))
             .output()
             .unwrap()
     };
@@ -114,7 +121,7 @@ fn trusting_a_frontend_in_one_workspace_leaves_another_workspace_alone() {
         let output = std::process::Command::new(env!("CARGO_BIN_EXE_afui"))
             .args(args)
             .current_dir(workspace)
-            .env("AFUI_CONFIG_DIR", config.path())
+            .env("AFUI_LAUNCH_FILE", launch::configuration(config.path()))
             .output()
             .unwrap();
         assert!(output.status.success(), "{args:?}: {output:?}");
@@ -168,7 +175,7 @@ fn frontend_diff_does_not_accept_a_scope() {
             "--scope",
             "global",
         ])
-        .env("AFUI_CONFIG_DIR", config.path())
+        .env("AFUI_LAUNCH_FILE", launch::configuration(config.path()))
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(2), "{output:?}");
@@ -185,7 +192,7 @@ fn concurrent_enables_keep_every_entry() {
         std::process::Command::new(env!("CARGO_BIN_EXE_afui"))
             .args(args)
             .current_dir(workspace.path())
-            .env("AFUI_CONFIG_DIR", config.path())
+            .env("AFUI_LAUNCH_FILE", launch::configuration(config.path()))
             .output()
             .unwrap()
     };
@@ -206,7 +213,7 @@ fn concurrent_enables_keep_every_entry() {
             std::process::Command::new(env!("CARGO_BIN_EXE_afui"))
                 .args(["frontend", "enable", "reviewer", kind])
                 .current_dir(workspace.path())
-                .env("AFUI_CONFIG_DIR", config.path())
+                .env("AFUI_LAUNCH_FILE", launch::configuration(config.path()))
                 .stdout(std::process::Stdio::null())
                 .spawn()
                 .unwrap()
@@ -233,7 +240,7 @@ fn trust_for_a_deleted_frontend_can_still_be_withdrawn() {
         let output = std::process::Command::new(env!("CARGO_BIN_EXE_afui"))
             .args(args)
             .current_dir(workspace.path())
-            .env("AFUI_CONFIG_DIR", config.path())
+            .env("AFUI_LAUNCH_FILE", launch::configuration(config.path()))
             .output()
             .unwrap();
         assert!(output.status.success(), "{args:?}: {output:?}");

@@ -1,0 +1,212 @@
+{
+  "covers": [
+    "R-THEME-1",
+    "R-THEME-2",
+    "R-THEME-3",
+    "R-FORM-4"
+  ],
+  "viewport": {
+    "width": 800,
+    "height": 900
+  },
+  "messages": [
+    {
+      "update_data_model": {
+        "value": {
+          "f": {
+            "name": "Ada Lovelace",
+            "count": "3",
+            "notes": ""
+          }
+        }
+      }
+    },
+    {
+      "update_components": {
+        "components": [
+          {
+            "id": "root",
+            "component": "Form",
+            "primary_action": "save",
+            "actions": [
+              "reset"
+            ],
+            "children": [
+              "details",
+              "name",
+              "notes"
+            ]
+          },
+          {
+            "id": "details",
+            "component": "Section",
+            "title": "Details",
+            "description": "Who this is about.",
+            "children": [
+              "count"
+            ]
+          },
+          {
+            "id": "count",
+            "component": "TextInput",
+            "label": "Count",
+            "value": {
+              "@path": "/f/count"
+            }
+          },
+          {
+            "id": "name",
+            "component": "TextInput",
+            "label": "Name",
+            "value": {
+              "@path": "/f/name"
+            }
+          },
+          {
+            "id": "notes",
+            "component": "TextInput",
+            "label": "Notes",
+            "value": {
+              "@path": "/f/notes"
+            },
+            "multiline": true
+          },
+          {
+            "id": "save",
+            "component": "Button",
+            "label": "Save",
+            "variant": "primary",
+            "action": {
+              "event": {
+                "name": "save",
+                "context": {}
+              }
+            }
+          },
+          {
+            "id": "reset",
+            "component": "Button",
+            "label": "Reset",
+            "action": {
+              "event": {
+                "name": "reset",
+                "context": {}
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "update_view": {
+        "content": [
+          "root"
+        ]
+      }
+    }
+  ],
+  "measure": [
+    {
+      "component": "save",
+      "part": "button",
+      "measure": "height",
+      "param": "control.regular.height_pt"
+    },
+    {
+      "component": "save",
+      "part": "button",
+      "measure": "padding_x",
+      "param": "control.regular.padding_x_pt"
+    },
+    {
+      "component": "save",
+      "part": "button",
+      "measure": "min_width",
+      "param": "control.regular.min_width_pt"
+    },
+    {
+      "component": "save",
+      "part": "button",
+      "measure": "font_size",
+      "param": "control.regular.text"
+    },
+    {
+      "component": "save",
+      "part": "button",
+      "measure": "line_height",
+      "param": "control.regular.text"
+    },
+    {
+      "component": "name",
+      "part": "[data-part=control]",
+      "measure": "height",
+      "param": "control.regular.height_pt"
+    },
+    {
+      "component": "name",
+      "part": "[data-part=control]",
+      "measure": "padding_x",
+      "param": "control.regular.padding_x_pt"
+    },
+    {
+      "component": "name",
+      "part": "[data-part=control]",
+      "measure": "radius",
+      "param": "radius.field_pt"
+    },
+    {
+      "component": "name",
+      "part": "form > label > span",
+      "measure": "font_size",
+      "param": "text.label.size_pt"
+    },
+    {
+      "component": "name",
+      "part": "form > label > span",
+      "measure": "line_height",
+      "param": "text.label.line_height_ratio"
+    },
+    {
+      "component": "name",
+      "part": "form > label",
+      "measure": "gap",
+      "param": "space.label_pt"
+    },
+    {
+      "component": "root",
+      "part": "[data-part=body]",
+      "measure": "gap",
+      "param": "space.section_pt"
+    },
+    {
+      "component": "details",
+      "part": "",
+      "measure": "radius",
+      "param": "radius.tile_pt"
+    },
+    {
+      "component": "details",
+      "part": "",
+      "measure": "padding_x",
+      "param": "space.section_pt"
+    },
+    {
+      "component": "details",
+      "part": "[data-part=title]",
+      "measure": "font_size",
+      "param": "text.headline.size_pt"
+    },
+    {
+      "component": "details",
+      "part": "[data-part=description]",
+      "measure": "font_size",
+      "param": "text.callout.size_pt"
+    },
+    {
+      "component": "details",
+      "part": "[data-part=body]",
+      "measure": "gap",
+      "param": "space.field_pt"
+    }
+  ]
+}

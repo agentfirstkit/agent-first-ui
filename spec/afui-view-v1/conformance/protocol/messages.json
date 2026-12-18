@@ -1,0 +1,180 @@
+{
+  "authored": {
+    "accepted": [
+      {"update_components": {"components": [{"id": "title", "component": "Text", "text": "Hello"}]}},
+      {"update_components": {"components": [{"id": "01890cf1-7c38-7e32-af6f-93bfb3990001", "component": "Text", "text": "Hello"}]}},
+      {"update_view": {"content": ["9Card/审阅:Note"]}},
+      {"update_components": {"remove": ["title"]}},
+      {"update_data_model": {"path": "/form/name", "value": null}},
+      {"update_data_model": {"remove": ["/rows/0"], "path": "/removed_by", "value": "Ada"}},
+      {"update_view": {"content": ["title"], "primary_action": "save"}},
+      {"update_view": {"remove": ["primary_action"]}},
+      {"replace": {"messages": []}},
+      {"replace": {"messages": [{"update_data_model": {"value": {"title": "Hello"}}}, {"update_view": {"content": ["title"]}}]}},
+      {"update_data_model": {"value": {}}, "future_field": 1}
+    ],
+    "refused": [
+      {"message": {"edits_refused": {"refused": []}}, "code": "view_message_invalid", "path": ""},
+      {"message": {"edit": {"path": "/a", "value": 1, "revision": 0, "number": 1}}, "code": "view_message_invalid", "path": ""},
+      {"message": {"update_view": {"content": ["title"]}, "replace": {"messages": []}}, "code": "view_message_invalid", "path": ""},
+      {"message": {"replace": {"messages": [{"replace": {"messages": []}}]}}, "code": "view_message_invalid", "path": "/replace/messages/0"},
+      {"message": {"replace": {}}, "code": "view_property_missing", "path": "/replace/messages"},
+      {"message": {"update_data_model": {"path": "/a"}}, "code": "view_property_missing", "path": "/update_data_model/value"},
+      {"message": {"update_view": {"primary_action": ""}}, "code": "view_component_id_invalid", "path": "/update_view/primary_action"}
+    ]
+  },
+  "handover": [
+    {
+      "name": "a viewer that starts is handed the view as of the Provider's writes so far, holding none of its edits",
+      "opening": [
+        {"update_data_model": {"value": {"form": {"name": ""}}}},
+        {"update_components": {"components": [{"id": "name", "component": "TextInput", "label": "Name", "value": {"@path": "/form/name"}}]}},
+        {"update_view": {"content": ["name"]}}
+      ],
+      "steps": [
+        {"op": "connect", "viewer": "first", "frame": {"replace": {"revision": 0, "edits": 0, "messages": [
+          {"update_data_model": {"value": {"form": {"name": ""}}}},
+          {"update_components": {"components": [{"id": "name", "component": "TextInput", "label": "Name", "value": {"@path": "/form/name"}}]}},
+          {"update_view": {"content": ["name"]}}
+        ]}}}
+      ]
+    },
+    {
+      "name": "a viewer that starts over is handed the view with the edits the session holds of it laid over, and the number of the last",
+      "opening": [
+        {"update_data_model": {"value": {"form": {"name": ""}}}},
+        {"update_components": {"components": [{"id": "name", "component": "TextInput", "label": "Name", "value": {"@path": "/form/name"}}]}},
+        {"update_view": {"content": ["name"]}}
+      ],
+      "steps": [
+        {"op": "connect", "viewer": "first"},
+        {"op": "edit", "viewer": "first", "path": "/form/name", "value": "Ada", "revision": 0, "number": 1},
+        {"op": "hear_edits", "count": 1},
+        {"op": "write", "path": "/note", "value": "n"},
+        {"op": "receive", "viewer": "first", "frames": [
+          {"update_data_model": {"path": "/note", "value": "n", "revision": 1}}
+        ]},
+        {"op": "connect", "viewer": "first", "frame": {"replace": {"revision": 1, "edits": 1, "messages": [
+          {"update_data_model": {"value": {"form": {"name": "Ada"}, "note": "n"}}},
+          {"update_components": {"components": [{"id": "name", "component": "TextInput", "label": "Name", "value": {"@path": "/form/name"}}]}},
+          {"update_view": {"content": ["name"]}}
+        ]}}}
+      ]
+    },
+    {
+      "name": "the Provider's replacement carries the number of its write and of the viewer's last edit",
+      "opening": [
+        {"update_data_model": {"value": {"form": {"name": ""}}}},
+        {"update_components": {"components": [{"id": "name", "component": "TextInput", "label": "Name", "value": {"@path": "/form/name"}}]}},
+        {"update_view": {"content": ["name"]}}
+      ],
+      "steps": [
+        {"op": "connect", "viewer": "first"},
+        {"op": "edit", "viewer": "first", "path": "/form/name", "value": "Ada", "revision": 0, "number": 1},
+        {"op": "hear_edits", "count": 1},
+        {"op": "send", "messages": [{"replace": {"messages": [{"update_data_model": {"value": {"done": true}}}]}}]},
+        {"op": "receive", "viewer": "first", "frames": [
+          {"replace": {"revision": 1, "edits": 1, "messages": [{"update_data_model": {"value": {"done": true}}}]}}
+        ]}
+      ]
+    }
+  ],
+  "edits_refused": [
+    {
+      "name": "an edit that does not fit is refused, and a write of the Provider's that reaches its path lifts the refusal",
+      "opening": [
+        {"update_data_model": {"value": {"form": {"name": ""}, "other": "o"}}}
+      ],
+      "steps": [
+        {"op": "connect", "viewer": "first"},
+        {"op": "edit", "viewer": "first", "path": "/other/deeper", "value": 1, "revision": 0, "number": 1},
+        {"op": "receive", "viewer": "first", "frames": [
+          {"edits_refused": {"refused": [{"path": "/other/deeper", "code": "view_edit_invalid", "message": "The edit does not fit the view's data model"}]}}
+        ]},
+        {"op": "write", "path": "/other", "value": {"deeper": 2}},
+        {"op": "receive", "viewer": "first", "frames": [
+          {"update_data_model": {"path": "/other", "value": {"deeper": 2}, "revision": 1}},
+          {"edits_refused": {"refused": []}}
+        ]}
+      ]
+    },
+    {
+      "name": "an edit the person makes again at the refused place, and that is kept, lifts the refusal",
+      "opening": [
+        {"update_data_model": {"value": {"form": {"name": ""}, "other": "o"}}}
+      ],
+      "steps": [
+        {"op": "connect", "viewer": "first"},
+        {"op": "edit", "viewer": "first", "path": "/other/deeper", "value": 1, "revision": 0, "number": 1},
+        {"op": "receive", "viewer": "first", "frames": [
+          {"edits_refused": {"refused": [{"path": "/other/deeper", "code": "view_edit_invalid", "message": "The edit does not fit the view's data model"}]}}
+        ]},
+        {"op": "edit", "viewer": "first", "path": "/other", "value": "x", "revision": 0, "number": 2},
+        {"op": "receive", "viewer": "first", "frames": [
+          {"edits_refused": {"refused": []}}
+        ]},
+        {"op": "hear_edits", "count": 1, "edits": [["first", "/other", "x"]]}
+      ]
+    },
+    {
+      "name": "an edit that does not follow the protocol is refused at the path it names",
+      "opening": [
+        {"update_data_model": {"value": {"form": {"name": ""}}}}
+      ],
+      "steps": [
+        {"op": "connect", "viewer": "first"},
+        {"op": "report", "viewer": "first", "message": {"edit": {"path": "/form/name"}}},
+        {"op": "receive", "viewer": "first", "frames": [
+          {"edits_refused": {"refused": [{"path": "/form/name", "code": "view_edit_invalid", "message": "The edit does not follow the view protocol"}]}}
+        ]}
+      ]
+    },
+    {
+      "name": "a viewer that starts over while an edit of it is refused is handed the view without it, then told again",
+      "opening": [
+        {"update_data_model": {"value": {"other": "o"}}}
+      ],
+      "steps": [
+        {"op": "connect", "viewer": "first"},
+        {"op": "edit", "viewer": "first", "path": "/other/deeper", "value": 1, "revision": 0, "number": 1},
+        {"op": "receive", "viewer": "first", "frames": [
+          {"edits_refused": {"refused": [{"path": "/other/deeper", "code": "view_edit_invalid", "message": "The edit does not fit the view's data model"}]}}
+        ]},
+        {"op": "connect", "viewer": "first", "frame": {"replace": {"revision": 0, "edits": 1, "messages": [
+          {"update_data_model": {"value": {"other": "o"}}}
+        ]}}},
+        {"op": "receive", "viewer": "first", "frames": [
+          {"edits_refused": {"refused": [{"path": "/other/deeper", "code": "view_edit_invalid", "message": "The edit does not fit the view's data model"}]}}
+        ]}
+      ]
+    }
+  ],
+  "renderer": {
+    "accepted": [
+      {"kind": "edit", "message": {"edit": {"path": "/form/name", "value": "Ada", "revision": 0, "number": 1}}},
+      {"kind": "edit", "message": {"edit": {"path": "/selected", "value": null, "revision": 4, "number": 12}}},
+      {"kind": "fault", "message": {"fault": {"fatal": true, "code": "view_validation_failed", "path": "/messages/0/update_components/components/0/level", "message": "Unrecognised value"}}},
+      {"kind": "fault", "message": {"fault": {"fatal": false, "code": "view_expression_error", "path": "", "message": "The expression could not be evaluated"}, "future_field": 1}},
+      {"kind": "action", "message": {"name": "save", "source_component_id": "save_button", "timestamp": "2026-11-28T10:00:00Z", "context": {}}},
+      {"kind": "action", "message": {"name": "save", "source_component_id": "save_button", "timestamp": "2026-11-28T10:00:00.250+01:00", "user_message": "Saved from the form", "context": {"id": "r1", "count": 3}, "future_field": 1}}
+    ],
+    "refused": [
+      {"kind": "edit", "message": {"edit": {"path": "/form/name", "value": "Ada", "revision": 0}}, "code": "view_property_missing", "path": "/edit/number"},
+      {"kind": "edit", "message": {"edit": {"path": "/form/name", "revision": 0, "number": 1}}, "code": "view_property_missing", "path": "/edit/value"},
+      {"kind": "edit", "message": {"edit": {"path": "/form/name", "value": 1, "revision": -1, "number": 1}}, "code": "view_value_invalid", "path": "/edit/revision"},
+      {"kind": "edit", "message": {"edit": {"path": "/form/name", "value": 1, "revision": 0, "number": 0}}, "code": "view_value_invalid", "path": "/edit/number"},
+      {"kind": "fault", "message": {"fault": {"code": "X", "path": "", "message": "m"}}, "code": "view_property_missing", "path": "/fault/fatal"},
+      {"kind": "fault", "message": {"fault": {"fatal": true, "path": "", "message": "m"}}, "code": "view_property_missing", "path": "/fault/code"},
+      {"kind": "fault", "message": {"fault": {"fatal": false, "code": "view_something_else", "path": "", "message": "m"}}, "code": "view_value_invalid", "path": "/fault/code"},
+      {"kind": "fault", "message": {"fault": {"fatal": "yes", "code": "view_renderer_failure", "path": "", "message": "m"}}, "code": "view_value_invalid", "path": "/fault/fatal"},
+      {"kind": "fault", "message": {"fault": {"fatal": true, "code": "view_renderer_failure", "path": "", "message": "m"}, "edit": {}}, "code": "view_message_invalid", "path": ""},
+      {"kind": "action", "message": [], "code": "view_value_invalid", "path": ""},
+      {"kind": "action", "message": {"action": {"name": "save", "source_component_id": "save_button", "timestamp": "2026-11-28T10:00:00Z", "context": {}}}, "code": "view_property_missing", "path": "/name"},
+      {"kind": "action", "message": {"name": "save", "timestamp": "2026-11-28T10:00:00Z", "context": {}}, "code": "view_property_missing", "path": "/source_component_id"},
+      {"kind": "action", "message": {"name": "save", "source_component_id": "Bad ID", "timestamp": "2026-11-28T10:00:00Z", "context": {}}, "code": "view_component_id_invalid", "path": "/source_component_id"},
+      {"kind": "action", "message": {"name": "save", "source_component_id": "save_button", "timestamp": "yesterday", "context": {}}, "code": "view_value_invalid", "path": "/timestamp"},
+      {"kind": "action", "message": {"name": "save", "source_component_id": "save_button", "timestamp": "2026-11-28T10:00:00Z", "context": []}, "code": "view_value_invalid", "path": "/context"},
+      {"kind": "action", "message": {"name": "save", "source_component_id": "save_button", "timestamp": "2026-11-28T10:00:00Z", "user_message": 7, "context": {}}, "code": "view_value_invalid", "path": "/user_message"}
+    ]
+  }
+}

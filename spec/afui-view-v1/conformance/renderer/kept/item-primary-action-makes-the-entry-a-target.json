@@ -1,0 +1,249 @@
+{
+  "id": "item-primary-action-makes-the-entry-a-target",
+  "title": "An Item is activatable only while its primary action is shown and allowed; it still shows then; and a control inside it does its own work and never the entry's.",
+  "wire": "afui-view",
+  "covers": [
+    "R-ITEM-4"
+  ],
+  "host": {
+    "panel": "main",
+    "reads_focus": [
+      "inspector:item"
+    ],
+    "requests_focus": [
+      "inspector:item"
+    ],
+    "dispositions": {
+      "inspector:item": [
+        "new",
+        "background"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": [
+                      "a",
+                      "b",
+                      "c",
+                      "d"
+                    ]
+                  },
+                  {
+                    "id": "a",
+                    "component": "Item",
+                    "title": "Hidden primary",
+                    "primary_action": "pa"
+                  },
+                  {
+                    "id": "b",
+                    "component": "Item",
+                    "title": "Blocked primary",
+                    "primary_action": "pb"
+                  },
+                  {
+                    "id": "c",
+                    "component": "Item",
+                    "title": "Open primary",
+                    "primary_action": "pc"
+                  },
+                  {
+                    "id": "d",
+                    "component": "Item",
+                    "title": "With a control",
+                    "primary_action": "pd",
+                    "children": [
+                      "inner"
+                    ]
+                  },
+                  {
+                    "id": "pa",
+                    "component": "Button",
+                    "label": "A",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "a"
+                        }
+                      }
+                    },
+                    "visible": false
+                  },
+                  {
+                    "id": "pb",
+                    "component": "Button",
+                    "label": "B",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "b"
+                        }
+                      }
+                    },
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "not",
+                          "args": {
+                            "value": true
+                          }
+                        },
+                        "message": "Not now"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "pc",
+                    "component": "Button",
+                    "label": "C",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "c"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "pd",
+                    "component": "Button",
+                    "label": "D",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "d"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "inner",
+                    "component": "Button",
+                    "label": "Retry",
+                    "action": {
+                      "event": {
+                        "name": "inner",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text_includes": [
+          "Hidden primary",
+          "Blocked primary"
+        ],
+        "disabled": [
+          {
+            "component": "a",
+            "disabled": true
+          },
+          {
+            "component": "b",
+            "disabled": true
+          },
+          {
+            "component": "c",
+            "disabled": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "a",
+      "expect": {
+        "focus_requests": []
+      }
+    },
+    {
+      "op": "activate",
+      "component": "b",
+      "expect": {
+        "focus_requests": []
+      }
+    },
+    {
+      "op": "activate",
+      "component": "c",
+      "expect": {
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "c"
+            },
+            "panel": "main"
+          }
+        ]
+      }
+    },
+    {
+      "op": "answer-focus",
+      "accepted": true
+    },
+    {
+      "op": "activate",
+      "component": "inner",
+      "expect": {
+        "actions_sent": 1,
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "c"
+            },
+            "panel": "main"
+          }
+        ],
+        "last_action": {
+          "name": "inner",
+          "source_component": "inner",
+          "context": {}
+        }
+      }
+    },
+    {
+      "op": "activate",
+      "component": "d",
+      "expect": {
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "c"
+            },
+            "panel": "main"
+          },
+          {
+            "values": {
+              "inspector:item": "d"
+            },
+            "panel": "main"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,190 @@
+{
+  "id": "catalog-text-and-media",
+  "title": "Text, Icon, Image, Video and AudioPlayer are drawn with every property the catalog gives them.",
+  "wire": "afui-view",
+  "covers": [
+    "R-CATALOG-1",
+    "R-TEXT-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "t",
+                      "title",
+                      "literal",
+                      "small",
+                      "icon",
+                      "image",
+                      "video",
+                      "audio"
+                    ],
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "root",
+                      "description": "root described"
+                    },
+                    "title": "Content"
+                  },
+                  {
+                    "id": "t",
+                    "component": "Text",
+                    "text": "Hello",
+                    "variant": "body",
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "t",
+                      "description": "t described"
+                    }
+                  },
+                  {
+                    "id": "small",
+                    "component": "Text",
+                    "text": "Small print",
+                    "variant": "caption",
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "small",
+                      "description": "small described"
+                    }
+                  },
+                  {
+                    "id": "icon",
+                    "component": "Icon",
+                    "name": "home",
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "icon",
+                      "description": "icon described"
+                    }
+                  },
+                  {
+                    "id": "image",
+                    "component": "Image",
+                    "url": "data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAACAkQBADs=",
+                    "description": "A pixel",
+                    "variant": "avatar",
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "image",
+                      "description": "image described"
+                    }
+                  },
+                  {
+                    "id": "video",
+                    "component": "Video",
+                    "url": "data:video/mp4;base64,AAAA",
+                    "poster": "data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAACAkQBADs=",
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "video",
+                      "description": "video described"
+                    }
+                  },
+                  {
+                    "id": "audio",
+                    "component": "AudioPlayer",
+                    "url": "data:audio/wav;base64,AAAA",
+                    "description": "A tone",
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "audio",
+                      "description": "audio described"
+                    }
+                  },
+                  {
+                    "id": "title",
+                    "component": "Text",
+                    "text": "Overview",
+                    "heading": 2
+                  },
+                  {
+                    "id": "literal",
+                    "component": "Text",
+                    "text": "# Not a title"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": false,
+        "reports": [],
+        "text": [
+          {
+            "component": "t",
+            "text": "Hello"
+          },
+          {
+            "component": "small",
+            "text": "Small print"
+          },
+          {
+            "component": "title",
+            "text": "Overview"
+          },
+          {
+            "component": "literal",
+            "text": "# Not a title"
+          }
+        ],
+        "headings": [
+          {
+            "component": "title",
+            "level": 2
+          },
+          {
+            "component": "literal",
+            "level": null
+          },
+          {
+            "component": "t",
+            "level": null
+          }
+        ],
+        "displayed": true
+      }
+    }
+  ]
+}

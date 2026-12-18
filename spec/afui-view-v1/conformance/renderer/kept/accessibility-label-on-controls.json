@@ -1,0 +1,159 @@
+{
+  "id": "accessibility-label-on-controls",
+  "title": "Controls carry the bound accessible name, including after a link changes target.",
+  "wire": "afui-view",
+  "covers": [
+    "R-ACCESS-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "label": "Initial name",
+                  "url": "https://example.org"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "go",
+                      "link",
+                      "input"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "go",
+                    "component": "Button",
+                    "@accessibility": {
+                      "label": {
+                        "@path": "/label"
+                      }
+                    },
+                    "label": "Go",
+                    "action": {
+                      "event": {
+                        "name": "go",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "link",
+                    "component": "Link",
+                    "@accessibility": {
+                      "label": {
+                        "@path": "/label"
+                      }
+                    },
+                    "text": "Read",
+                    "url": {
+                      "@path": "/url"
+                    }
+                  },
+                  {
+                    "id": "input",
+                    "component": "TextInput",
+                    "@accessibility": {
+                      "label": {
+                        "@path": "/label"
+                      }
+                    },
+                    "label": "Entry",
+                    "value": {
+                      "@path": "/input"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": true,
+        "reports": [],
+        "accessible_names": [
+          {
+            "component": "go",
+            "name": "Initial name"
+          },
+          {
+            "component": "link",
+            "name": "Initial name"
+          },
+          {
+            "component": "input",
+            "name": "Initial name"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/url",
+          "value": "",
+          "revision": 1
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/label",
+          "value": "Updated name",
+          "revision": 2
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/url",
+          "value": "https://example.com",
+          "revision": 3
+        }
+      },
+      "expect": {
+        "reports": [],
+        "accessible_names": [
+          {
+            "component": "go",
+            "name": "Updated name"
+          },
+          {
+            "component": "link",
+            "name": "Updated name"
+          },
+          {
+            "component": "input",
+            "name": "Updated name"
+          }
+        ]
+      }
+    }
+  ]
+}

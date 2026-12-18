@@ -1,0 +1,10 @@
+{% for q in data.questions %}{% set answered = action is defined and action.name == "submit" %}<h3>{{ q.question }}</h3>
+{% if answered %}{% set a = action.context.answers[loop.index0] %}{% set choices = a.choice if q.multiple | default(false) else [] if a.choice is none else [a.choice] %}<ul>
+{% for o in q.options | default([]) %}<li>{% if o.id in choices %}<strong>[x] {{ o.label }}</strong>{% else %}[ ] {{ o.label }}{% endif %}</li>
+{% endfor %}{% if a.text | trim %}<li><strong>Answer: {{ a.text }}</strong></li>
+{% endif %}</ul>
+{% else %}<p><em>Not answered</em></p>
+<ul>
+{% for o in q.options | default([]) %}<li>[ ] {{ o.label }}</li>
+{% endfor %}</ul>
+{% endif %}{% endfor %}

@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["questions"],
+  "additionalProperties": false,
+  "properties": {
+    "context": {"type": "array", "maxItems": 32, "items": {"$ref": "#/$defs/block"}},
+    "questions": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/question"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+    "text": {"type": "string", "pattern": "\\S"},
+    "block": {
+      "oneOf": [
+        {
+          "type": "object", "required": ["type", "text"], "additionalProperties": false,
+          "properties": {"type": {"const": "paragraph"}, "text": {"$ref": "#/$defs/text", "maxLength": 8192}}
+        },
+        {
+          "type": "object", "required": ["type", "items"], "additionalProperties": false,
+          "properties": {
+            "type": {"const": "list"},
+            "items": {"type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/text", "maxLength": 1024}}
+          }
+        },
+        {
+          "type": "object", "required": ["type", "text"], "additionalProperties": false,
+          "properties": {"type": {"const": "code"}, "text": {"$ref": "#/$defs/text", "maxLength": 8192}}
+        },
+        {
+          "type": "object", "required": ["type", "path", "title"], "additionalProperties": false,
+          "properties": {
+            "type": {"const": "image"},
+            "path": {"type": "string", "minLength": 1},
+            "title": {"$ref": "#/$defs/text", "maxLength": 1024}
+          }
+        },
+        {
+          "type": "object", "required": ["type", "columns", "rows"], "additionalProperties": false,
+          "properties": {
+            "type": {"const": "table"},
+            "columns": {"type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/text", "maxLength": 1024}},
+            "rows": {"type": "array", "maxItems": 128, "items": {"type": "array", "maxItems": 32, "items": {"type": "string", "maxLength": 1024}}}
+          }
+        },
+        {
+          "type": "object", "required": ["type", "text"], "additionalProperties": false,
+          "properties": {"type": {"const": "diff"}, "text": {"$ref": "#/$defs/text", "maxLength": 65536}}
+        }
+      ]
+    },
+    "option": {
+      "type": "object", "required": ["id", "label"], "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "label": {"$ref": "#/$defs/text", "maxLength": 1024},
+        "description": {"type": ["string", "null"], "maxLength": 4096},
+        "recommended": {"type": "boolean"}
+      }
+    },
+    "question": {
+      "type": "object", "required": ["id", "question"], "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "question": {"$ref": "#/$defs/text", "maxLength": 8192},
+        "options": {
+          "type": "array", "maxItems": 32, "items": {"$ref": "#/$defs/option"},
+          "contains": {"required": ["recommended"], "properties": {"recommended": {"const": true}}},
+          "minContains": 0, "maxContains": 1
+        },
+        "multiple": {"type": "boolean"},
+        "allow_custom": {"type": "boolean"}
+      },
+      "if": {"anyOf": [{"not": {"required": ["options"]}}, {"properties": {"options": {"maxItems": 0}}}]},
+      "then": {"not": {"required": ["allow_custom"], "properties": {"allow_custom": {"const": false}}}}
+    }
+  }
+}

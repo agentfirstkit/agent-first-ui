@@ -7,7 +7,7 @@
 
 // Every session affordance this drives is behind `session`, so a guard-tier
 // build has nothing here to compile.
-#![cfg(feature = "session")]
+#![cfg(feature = "web")]
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
@@ -60,7 +60,7 @@ async fn body_of(url: &str) -> (u16, String) {
 #[tokio::test]
 async fn three_sessions_share_one_port_and_stay_isolated() {
     let host = UiHost::bind_local().await.unwrap();
-    let port = host.local_addr().port();
+    let port = host.local_addr().unwrap().port();
 
     let review = host
         .attach(
@@ -211,7 +211,7 @@ async fn a_lan_host_advertises_a_reachable_authority_for_every_session() {
         .attach(
             UiSession::<()>::new("reviewer", "case_review").unwrap(),
             Router::new(),
-            UiExpiry::After(Duration::from_secs(900)),
+            UiExpiry::After(Duration::from_mins(15)),
         )
         .unwrap();
     let url = session.access_url();
@@ -237,4 +237,29 @@ async fn shutting_the_host_down_takes_every_session_with_it() {
     host.shutdown().await.unwrap();
     // Connection refused, not a 404: the listener itself is gone.
     assert_eq!(body_of(&url).await.0, 0);
+}
+
+#[tokio::test]
+async fn cancelling_one_hosted_wait_releases_only_its_attachment() {
+    use agent_first_ui::{UiDeliveryPlan, UiMount, list_sessions_in};
+    let dir = tempfile::tempdir().unwrap();
+    let mount = UiMount::new("http://inspector.invalid/").unwrap();
+    let start = || {
+        let session = UiSession::<()>::new("inspector", "preview")
+            .unwrap()
+            .with_registry_directory(dir.path());
+        UiDeliveryPlan::start_hosted(&mount, session, Router::new()).unwrap()
+    };
+    let retained = start();
+    let task = tokio::spawn(start().wait());
+    assert_eq!(mount.session_count(), 2);
+    task.abort();
+    assert!(task.await.unwrap_err().is_cancelled());
+    assert_eq!(mount.session_count(), 1);
+    let entries = list_sessions_in(dir.path()).unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].session_id, retained.facts().session_id);
+    drop(retained);
+    assert_eq!(mount.session_count(), 0);
+    assert!(list_sessions_in(dir.path()).unwrap().is_empty());
 }

@@ -1,0 +1,93 @@
+{
+  "id": "markdown-links-follow-the-rules-of-a-link",
+  "title": "A link in a Markdown is followed only to a web or mail address; any other leaves its text, reported once for each address, and an empty address is not a fault.",
+  "wire": "afui-view",
+  "covers": [
+    "R-MARKDOWN-4"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "notes": "[web](https://example.net/a) [mail](mailto:a@example.net) [bad](javascript:alert(1)) [rel](/relative) [empty]()"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "md"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "md",
+                    "component": "Markdown",
+                    "text": {
+                      "@path": "/notes"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "markdown": [
+          {
+            "component": "md",
+            "structure": "<p><a href=\"https://example.net/a\">web</a> <a href=\"mailto:a@example.net\">mail</a> bad rel empty</p>"
+          }
+        ],
+        "reports": [
+          {
+            "severity": "non-fatal",
+            "code": "view_link_url_refused"
+          },
+          {
+            "severity": "non-fatal",
+            "code": "view_link_url_refused"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/notes",
+          "value": "[bad](javascript:alert(1)) [again](https://example.net/b)",
+          "revision": 1
+        }
+      },
+      "expect": {
+        "markdown": [
+          {
+            "component": "md",
+            "structure": "<p>bad <a href=\"https://example.net/b\">again</a></p>"
+          }
+        ],
+        "reports": []
+      }
+    }
+  ]
+}

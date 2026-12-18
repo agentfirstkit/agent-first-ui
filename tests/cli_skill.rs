@@ -1,5 +1,5 @@
 //! Installed skills must remain usable without a source checkout.
-#![cfg(feature = "session")]
+#![cfg(all(feature = "web", feature = "template", feature = "cli"))]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::path::Path;
@@ -9,7 +9,7 @@ use serde_json::Value;
 
 fn skill(verb: &str, directory: &Path) -> Value {
     let output = Command::new(env!("CARGO_BIN_EXE_afui"))
-        .args(["skill", verb, "--agent", "codex", "--skills-dir"])
+        .args(["skill", verb, "--skills-dir"])
         .arg(directory)
         .output()
         .unwrap();
@@ -39,7 +39,7 @@ fn skill_install_bundles_every_reference_and_detects_reference_edits() {
             relative.display()
         );
     }
-    let reference = installed.join("references/ask.md");
+    let reference = installed.join("references/questions.md");
     std::fs::write(&reference, "changed locally").unwrap();
     assert_eq!(
         skill("status", directory.path())["targets"][0]["current"],

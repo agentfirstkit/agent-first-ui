@@ -1,73 +1,44 @@
-//! One AFUI-owned remote view, whether it carries one direct session or the
-//! sessions registered on this machine.
+//! Host-facing session discovery, attention, and isolated reverse proxies.
 //!
-//! A direct `link` supplies exactly the session its delivery just started;
-//! `afui session serve` follows [`crate::list_sessions`]. Both enter the same
-//! shell, proxy, attention clock, warning grace, and credential boundary. This
-//! is not a new kind of session: the Provider is still the only thing that
-//! understands its own page, and the remote layer asks no domain field of it.
-//!
-//! What follows from the person not being at this machine:
-//!
-//! **Loopback is not reachable.** `127.0.0.1` on a phone is the phone. So every
-//! session is reverse-proxied onto a path this listener answers, and the proxy
-//! streams: a terminal is Server-Sent Events, and a proxy that collects a body
-//! before passing it on turns a live terminal into a page that never loads.
-//!
-//! **Loopback is not authentication either.** The listener mints one credential
-//! at startup and requires it for the page and its data. That credential is
-//! deliberately absent from everything a Provider UI touches: a proxied UI is
-//! reached by its own mount credential governed by the remote attention
-//! policy, is framed so that it cannot read the page it is in, and the requests
-//! it makes are forwarded upstream through a header allowlist that has no room
-//! for the page credential.
-//!
-//! There are two ways to frame it, and they differ in where the isolation comes
-//! from. By default every session is a path on the one origin this listener
-//! owns, and the frames are sandboxed without `allow-same-origin` — an opaque
-//! origin, which is both what isolates them and what denies them
-//! `localStorage`. With [`SessionServer::with_session_origin_host`] each session
-//! instead gets an origin of its own, `s-<credential>.<host>`, and the isolation
-//! is the browser's own origin boundary; the frame may then be same-origin with
-//! itself, so a Provider UI that reads browser storage works.
-//!
-//! What this is not is a transport. The listener binds a port on this machine.
-//! Getting a phone to that port is WireGuard, Tailscale, an SSH tunnel, or a
-//! TLS reverse proxy — mature things that already exist and are not this.
+//! Window management belongs to the embedding host. Registry control roots
+//! serve no page; direct links redirect to their sole provider page. Every
+//! mount has an independent credential and the host selects path, hostname or
+//! per-port isolation according to its renderer's storage boundary.
 
 use std::future::Future;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use crate::transport::{Dialer, Listener, ListenerFactory, TcpListenerFactory, http_service};
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::{Response, StatusCode};
 use axum::response::{Html, IntoResponse};
-use serde_json::Value;
-use tokio::net::TcpListener;
 
 use crate::host::split_first_segment;
 use crate::{Error, Result, UiAccessToken, UiExpiry, UiSecurityPolicy, UiSessionEntry};
 
 mod addressing;
-mod attention;
-mod frontend;
-mod locale;
+pub(crate) mod attention;
 mod mounts;
+mod ports;
 mod proxy;
 pub(crate) use proxy::AFUI_REMOTE_VIEW;
-mod shell;
+mod control;
 
 use addressing::{
     ORIGIN_LABEL_PREFIX, PROXY_SEGMENT, advertised_authority, hostname_of, mount_secret_of,
     requested_authority, session_origin_base,
 };
 pub use attention::UiAttentionPolicy;
+pub(crate) use attention::configured_browser_binary;
 use attention::{AttentionClock, Phase};
-use mounts::Mounts;
+use mounts::{MountedSession, Mounts};
 use proxy::{Framing, Proxied};
+
+use crate::{ResolveSession, SessionResolver};
 
 /// What an address this listener does not recognise renders in a browser.
 ///
@@ -84,13 +55,16 @@ const GONE_HTML: &str = "<!doctype html><meta charset=\"utf-8\"><title>Link Expi
     <h1>This link expired</h1><p>This delivery ended after being unattended.</p>";
 
 /// Serve the live sessions on this machine to a browser that is not on it.
-pub struct SessionServer {
-    listen: SocketAddr,
+pub struct SessionServer<A = SocketAddr> {
+    listen: A,
     advertised_host: Option<String>,
     session_origin_host: Option<String>,
+    session_origin_ports: bool,
     attention_policy: Option<UiAttentionPolicy>,
-    workspace_root: Option<PathBuf>,
     source: SessionSource,
+    allow: Arc<dyn Fn(&UiSessionEntry) -> bool + Send + Sync>,
+    resolve: Arc<dyn ResolveSession>,
+    listeners: Arc<dyn ListenerFactory>,
 }
 
 /// Which sessions this page is allowed to expose.
@@ -100,12 +74,15 @@ pub struct SessionServer {
 /// just created, so handing out that link never reveals an unrelated session
 /// running on the same machine.
 enum SessionSource {
-    Registry,
+    Registry {
+        context: Option<String>,
+        directory: Option<PathBuf>,
+    },
     Fixed(Vec<UiSessionEntry>),
 }
 
 /// Where a framed session is reached, which is the only thing that differs
-/// between the two shapes this listener can take.
+/// between the shapes this listener can take.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Addressing {
     /// Every session is a path on the listener's own origin. One name, no DNS
@@ -116,17 +93,20 @@ enum Addressing {
     /// Isolation is then the browser's origin boundary rather than an attribute
     /// on a frame, and a framed UI keeps its own storage.
     PerSession { base_host: String },
+    /// Native hosts with one isolated ephemeral data store per session.
+    PerPort,
 }
 
 /// A bound listener with its credential minted, not yet answering requests.
 ///
 /// Binding and running are separate so the caller can tell the person where to
 /// go before the call blocks.
-pub struct ServedSessions {
-    listener: TcpListener,
+pub struct ServedSessions<A = SocketAddr> {
+    listener: Box<dyn Listener>,
     state: Arc<ServeState>,
+    control_events: crate::session_protocol::ProviderEvents,
     access_url: String,
-    local_addr: SocketAddr,
+    local_addr: A,
 }
 
 /// A direct remote page that is already answering requests.
@@ -134,7 +114,7 @@ pub struct ServedSessions {
 /// Kept crate-private because Providers interact with it through
 /// [`crate::ActiveUiDelivery`]. That is where a lapsed page becomes the typed
 /// terminal outcome for the one session it carries.
-pub(crate) struct ActiveRemoteView {
+pub(crate) struct ActiveRemoteAccess {
     access_url: String,
     state: Arc<ServeState>,
     server_task: tokio::task::JoinHandle<Result<()>>,
@@ -143,23 +123,116 @@ pub(crate) struct ActiveRemoteView {
 impl SessionServer {
     #[must_use]
     pub fn new(listen: SocketAddr) -> Self {
+        Self::configured(listen)
+    }
+}
+
+/// A weak view of the dedicated entrances. Holding it never keeps a server alive.
+#[derive(Clone)]
+pub struct SessionEntrances(std::sync::Weak<ServeState>);
+
+impl SessionEntrances {
+    /// Get the stream endpoint for a current control snapshot credential.
+    pub fn dialer(&self, secret: &str) -> Option<Arc<dyn Dialer>> {
+        let state = self.0.upgrade()?;
+        let mounts = state.mounts.lock().ok()?;
+        if state.token.is_revoked() || state.attention.phase(&state.attention_policy) == Phase::Dead
+        {
+            return None;
+        }
+        mounts.lookup(secret, &state.attention_policy)?;
+        state.ports.lock().ok()?.as_ref()?.dialer(secret)
+    }
+
+    /// Resolve one registration within this view, including before the first
+    /// control client connects. A replacement must be authorized separately.
+    pub async fn registration(
+        &self,
+        entry: &UiSessionEntry,
+    ) -> Result<Option<(url::Url, Arc<dyn Dialer>)>> {
+        let Some(state) = self.0.upgrade() else {
+            return Ok(None);
+        };
+        let (sessions, _) = state.sessions(None).await?;
+        let Some(address) = sessions
+            .into_iter()
+            .find(|s| {
+                s.entry.session_id == entry.session_id
+                    && s.entry.registration_id == entry.registration_id
+                    && s.entry.endpoint == entry.endpoint
+            })
+            .and_then(|s| s.address)
+        else {
+            return Ok(None);
+        };
+        let Some(dialer) = self.dialer(&address.mount_secret) else {
+            return Ok(None);
+        };
+        let url = url::Url::parse(&address.proxy_url_secret).map_err(|_| Error::EndpointInvalid)?;
+        Ok(Some((url, dialer)))
+    }
+}
+
+impl ServedSessions<()> {
+    #[must_use]
+    pub fn entrances(&self) -> SessionEntrances {
+        SessionEntrances(Arc::downgrade(&self.state))
+    }
+}
+
+impl SessionServer<()> {
+    /// Prepare a registry view without binding an IP listener. Providers
+    /// are admitted only through the resolver configured on this view.
+    #[must_use]
+    pub fn unbound() -> Self {
+        Self::configured(())
+    }
+
+    /// Serve the filtered view and its control channel on supplied streams.
+    /// The authority is a logical HTTP host with an optional port.
+    pub fn on_streams(
+        self,
+        authority: &str,
+        listener: Box<dyn Listener>,
+        channel: impl Fn(url::Origin) -> (Arc<dyn Dialer>, Box<dyn Listener>) + Send + Sync + 'static,
+    ) -> Result<ServedSessions<()>> {
+        let base = format!("http://{authority}/");
+        let invalid = || Error::InvalidBaseUrl {
+            value: base.clone(),
+        };
+        let url = url::Url::parse(&base).map_err(|_| invalid())?;
+        let canonical = &url[url::Position::BeforeHost..url::Position::AfterPort];
+        if !canonical.eq_ignore_ascii_case(authority) {
+            return Err(invalid());
+        }
+        let policy = self.resolved_policy()?;
+        self.prepare(
+            listener,
+            (),
+            canonical.to_owned(),
+            Addressing::PerPort,
+            Some(ports::Source::Streams(Box::new(channel))),
+            policy,
+        )
+    }
+}
+
+impl<A> SessionServer<A> {
+    fn configured(listen: A) -> Self {
         Self {
             listen,
             advertised_host: None,
             session_origin_host: None,
+            session_origin_ports: false,
             attention_policy: None,
-            workspace_root: None,
-            source: SessionSource::Registry,
+            allow: Arc::new(|_| true),
+            resolve: Arc::new(SessionResolver::default()),
+            listeners: Arc::new(TcpListenerFactory),
+            source: SessionSource::Registry {
+                context: None,
+                directory: None,
+            },
         }
-    }
-
-    /// Where a replacement page is looked for, if the caller does not want the
-    /// current directory — which is what `afui session serve` uses, the same
-    /// place every Provider looks for its own.
-    #[must_use]
-    pub fn with_workspace_root(mut self, root: impl Into<PathBuf>) -> Self {
-        self.workspace_root = Some(root.into());
-        self
     }
 
     /// When an unattended page lapses, and how much warning it gets.
@@ -175,12 +248,63 @@ impl SessionServer {
         self
     }
 
+    /// Follow only registry sessions whose opaque launcher label equals `value`.
+    /// This is exact matching, with no prefix parsing or authorization semantics.
+    #[must_use]
+    pub fn with_context_filter(mut self, value: impl Into<String>) -> Self {
+        let directory = match self.source {
+            SessionSource::Registry { directory, .. } => directory,
+            SessionSource::Fixed(_) => None,
+        };
+        self.source = SessionSource::Registry {
+            context: Some(value.into()),
+            directory,
+        };
+        self
+    }
+
+    /// Further restrict the visible registrations before listing or forwarding
+    /// control requests. The predicate is evaluated again on each registry read.
+    #[must_use]
+    pub fn with_session_filter(
+        mut self,
+        allow: impl Fn(&UiSessionEntry) -> bool + Send + Sync + 'static,
+    ) -> Self {
+        self.allow = Arc::new(allow);
+        self
+    }
+
+    /// Resolve each new registration separately. A rejected endpoint is never
+    /// retried over a default transport.
+    #[must_use]
+    pub fn with_resolver(mut self, resolve: impl ResolveSession) -> Self {
+        self.resolve = Arc::new(resolve);
+        self
+    }
+
+    /// Follow the registry in `directory` instead of the one
+    /// the launch file or the machine-wide default names.
+    #[must_use]
+    pub fn with_sessions_directory(mut self, directory: impl Into<PathBuf>) -> Self {
+        let context = match self.source {
+            SessionSource::Registry { context, .. } => context,
+            SessionSource::Fixed(_) => None,
+        };
+        self.source = SessionSource::Registry {
+            context,
+            directory: Some(directory.into()),
+        };
+        self
+    }
+
     /// Restrict this listener to sessions supplied by its owning delivery.
     pub(crate) fn with_fixed_sessions(mut self, sessions: Vec<UiSessionEntry>) -> Self {
         self.source = SessionSource::Fixed(sessions);
         self
     }
+}
 
+impl SessionServer {
     /// Advertise a different authority than the one bound.
     ///
     /// Binding `0.0.0.0` is how this becomes reachable from anywhere but here,
@@ -218,32 +342,68 @@ impl SessionServer {
         self
     }
 
+    /// Give each mount a separate OS-assigned port on the bound IP.
+    ///
+    /// Only for native hosts that give every session a separate non-persistent
+    /// data store, destroying it when its mount address changes or disappears.
+    /// Ports isolate origins, but cookies in a shared browser profile ignore
+    /// ports. Browser pages and shared profiles are unsupported in this shape.
+    /// The shell does not frame these mounts. Mutually exclusive with
+    /// [`Self::with_session_origin_host`]; `bind` rejects using both.
+    #[must_use]
+    pub fn with_session_origin_ports(mut self) -> Self {
+        self.session_origin_ports = true;
+        self
+    }
+
+    /// Set the factory for incoming IP listeners.
+    #[must_use]
+    pub fn with_transport(mut self, listeners: Arc<dyn ListenerFactory>) -> Self {
+        self.listeners = listeners;
+        self
+    }
+
     /// Bind the listener and mint the credential the person will use.
     pub async fn bind(self) -> Result<ServedSessions> {
-        let attention_policy = match self.attention_policy {
-            Some(policy) => policy,
-            None => UiAttentionPolicy::load_global()?,
-        };
-        // Resolve the page before binding. An unusable trusted override should
-        // cost the caller an error, not leave a port allocated for a page that
-        // can never be served.
-        let workspace_root = match self.workspace_root {
-            Some(root) => root,
-            None => std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
-        };
-        let shell = frontend::ShellUi::resolve(&workspace_root)?;
-        let listener = TcpListener::bind(self.listen).await.map_err(Error::Io)?;
-        let local_addr = listener.local_addr().map_err(Error::Io)?;
+        if self.session_origin_ports && self.session_origin_host.is_some() {
+            return Err(Error::ConflictingSessionOrigins);
+        }
+        let policy = self.resolved_policy()?;
         let addressing = match &self.session_origin_host {
             Some(host) => Addressing::PerSession {
                 base_host: session_origin_base(host)?,
             },
+            None if self.session_origin_ports => Addressing::PerPort,
             None => Addressing::Path,
         };
-        let authority = match self.advertised_host {
-            Some(host) => crate::lan::authority_with_port(&host, local_addr.port()),
+        let listener = self.listeners.bind(self.listen).map_err(Error::Io)?;
+        let local_addr = listener.local_addr().map_err(Error::Io)?;
+        let authority = match &self.advertised_host {
+            Some(host) => crate::lan::authority_with_port(host, local_addr.port()),
             None => advertised_authority(local_addr),
         };
+        let ports = self
+            .session_origin_ports
+            .then(|| ports::Source::Ip(local_addr.ip(), self.listeners.clone()));
+        self.prepare(listener, local_addr, authority, addressing, ports, policy)
+    }
+}
+
+impl<A> SessionServer<A> {
+    fn resolved_policy(&self) -> Result<UiAttentionPolicy> {
+        self.attention_policy
+            .map_or_else(UiAttentionPolicy::load_global, Ok)
+    }
+
+    fn prepare(
+        self,
+        listener: Box<dyn Listener>,
+        local_addr: A,
+        authority: String,
+        addressing: Addressing,
+        ports: Option<ports::Source>,
+        attention_policy: UiAttentionPolicy,
+    ) -> Result<ServedSessions<A>> {
         // The page and its frames are one arrangement or they are nothing: a
         // frame at `s-….<base>` names `<base>` as the only page allowed to
         // embed it, so a page reached at any other name would be refused by the
@@ -262,18 +422,28 @@ impl SessionServer {
         // attention (§`UiAttentionPolicy`), and that is a decision this listener
         // makes rather than one the token's own clock could make for it. A
         // token that slid forward on every authorized request would be renewed
-        // by the page polling — which is the page asking a question, not a
-        // person being there.
+        // by a host reading the session list — which is a host asking a
+        // question, not a person being there.
         let token = UiAccessToken::issue(UiExpiry::Never)?;
         let access_url = format!("http://{authority}/{}/", token.secret().expose_secret());
+        let (control, control_events) = control::ControlHub::new();
         Ok(ServedSessions {
             listener,
-            state: Arc::new(ServeState {
+            control_events,
+            state: Arc::new_cyclic(|weak| ServeState {
+                authority: authority.to_ascii_lowercase(),
                 token,
+                allow: self.allow,
+                resolve: self.resolve,
                 attention_policy,
                 attention: Arc::new(AttentionClock::new()),
-                shell,
+                closing: tokio::sync::watch::channel(()).0,
+                refresh: tokio::sync::Mutex::new(()),
                 mounts: Mutex::new(Mounts::default()),
+                ports: Mutex::new(
+                    ports.map(|source| ports::PortListeners::new(weak.clone(), &authority, source)),
+                ),
+                control,
                 addressing,
                 source: self.source,
             }),
@@ -288,9 +458,11 @@ impl ServedSessions {
     pub fn local_addr(&self) -> SocketAddr {
         self.local_addr
     }
+}
 
-    /// The URL the person opens. It carries the credential — give it to them,
-    /// not to a log.
+impl<A: Send + 'static> ServedSessions<A> {
+    /// Credential-bearing logical URL. It is directly browsable only when the
+    /// browser can reach the configured listener at this authority.
     #[must_use]
     pub fn access_url(&self) -> &str {
         &self.access_url
@@ -302,29 +474,37 @@ impl ServedSessions {
         self.state.attention_policy
     }
 
-    /// The workspace frontend serving this page, or `None` for AFUI's own.
-    ///
-    /// Reported rather than assumed: an untrusted override is skipped in
-    /// silence, so this is how a person tells "my page is running" from "my page
-    /// is sitting there inert waiting to be enabled".
-    #[must_use]
-    pub fn frontend_id(&self) -> Option<&str> {
-        self.state.shell.frontend_id()
-    }
-
     /// Answer requests until `shutdown` resolves.
     ///
     /// Deliberately not a graceful drain: a terminal's event stream has no end
     /// of its own, so waiting for in-flight requests to finish would be waiting
     /// for the person to close the page they are no longer looking at.
     pub async fn run(self, shutdown: impl Future<Output = ()> + Send) -> Result<()> {
+        let _ports = ports::Shutdown(Arc::clone(&self.state));
         let app = Router::new()
             .fallback(dispatch)
             .with_state(Arc::clone(&self.state));
-        let served = axum::serve(self.listener, app);
+        let (listener, app) = http_service(self.listener, app);
+        let served = axum::serve(listener, app);
         tokio::select! {
             result = served => result.map_err(Error::Io),
             () = shutdown => Ok(()),
+            () = control::serve_events(Arc::clone(&self.state), self.control_events) => Ok(()),
+            result = async {
+                // Mounts follow the registry while somebody is reading them: a
+                // host on the control connection, or a native host whose
+                // per-port listeners exist only through this loop.
+                let per_port = self.state.addressing == Addressing::PerPort;
+                loop {
+                    if per_port || self.state.control.connected() {
+                        match self.state.publish_control().await {
+                            Err(error) if per_port => return Err(error),
+                            Ok(_) | Err(_) => {}
+                        }
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                }
+            } => result,
             () = async {
                 loop {
                     self.state.attention.wait_until_dead(&self.state.attention_policy).await;
@@ -336,11 +516,11 @@ impl ServedSessions {
     }
 
     /// Start answering in the background for one direct delivery.
-    pub(crate) fn start(self) -> ActiveRemoteView {
+    pub(crate) fn start(self) -> ActiveRemoteAccess {
         let access_url = self.access_url.clone();
         let state = Arc::clone(&self.state);
         let server_task = tokio::spawn(self.run(std::future::pending::<()>()));
-        ActiveRemoteView {
+        ActiveRemoteAccess {
             access_url,
             state,
             server_task,
@@ -348,13 +528,19 @@ impl ServedSessions {
     }
 }
 
-impl ActiveRemoteView {
+impl ActiveRemoteAccess {
     pub(crate) fn access_url(&self) -> &str {
         &self.access_url
     }
 
     pub(crate) fn attention_policy(&self) -> UiAttentionPolicy {
         self.state.attention_policy
+    }
+
+    /// The provider can signal Closed before hyper receives its 204.
+    /// Let only those end requests finish before revoking the link.
+    pub(crate) async fn finish_close(&self) {
+        let _ = tokio::time::timeout(control::FORWARD_BUDGET, self.state.closing.closed()).await;
     }
 
     /// Wait until the shared attention clock lapses or the listener fails.
@@ -371,7 +557,7 @@ impl ActiveRemoteView {
     }
 }
 
-impl Drop for ActiveRemoteView {
+impl Drop for ActiveRemoteAccess {
     fn drop(&mut self) {
         self.server_task.abort();
     }
@@ -379,9 +565,12 @@ impl Drop for ActiveRemoteView {
 
 /// Everything one running listener holds.
 struct ServeState {
+    authority: String,
     /// What the person proves to reach the page and its data. Never forwarded,
     /// never rendered, never in a URL a Provider UI can see.
     token: UiAccessToken,
+    allow: Arc<dyn Fn(&UiSessionEntry) -> bool + Send + Sync>,
+    resolve: Arc<dyn ResolveSession>,
     attention_policy: UiAttentionPolicy,
     /// The view's clock. Registry pages may resume attendance with fresh mounts;
     /// fixed-session links retain their terminal expiry.
@@ -389,8 +578,12 @@ struct ServeState {
     /// The page this listener serves, resolved once before the port was bound.
     /// A replacement AFUI cannot use is an error at `bind`, never a listener
     /// quietly serving the built-in page to somebody expecting theirs.
-    shell: frontend::ShellUi,
+    closing: tokio::sync::watch::Sender<()>,
+    refresh: tokio::sync::Mutex<()>,
     mounts: Mutex<Mounts>,
+    ports: Mutex<Option<ports::PortListeners>>,
+    /// The hosts connected to this listener's control address.
+    control: control::ControlHub,
     /// Fixed when the listener was bound, because it decides what the page's
     /// own address means: in one shape everything answers on it, in the other
     /// it answers for the page and nothing else.
@@ -399,49 +592,92 @@ struct ServeState {
 }
 
 impl ServeState {
+    fn closing_request(
+        &self,
+        method: &axum::http::Method,
+        route: &str,
+    ) -> Option<tokio::sync::watch::Receiver<()>> {
+        (*method == axum::http::Method::POST
+            && route.trim_start_matches('/') == crate::SESSION_END_PATH)
+            .then(|| self.closing.subscribe())
+    }
+
     /// The live sessions, each mounted and described for the page.
     ///
     /// Reading the registry probes each session's host over TCP, so it goes to
     /// a blocking thread rather than stalling the runtime that is serving a
     /// terminal stream.
     ///
-    /// `shell_authority` is where the page asking this question is, and it is
-    /// `Some` exactly when every session has an origin of its own: the frame
-    /// addresses are built as names *under* it, so they have to be built from
-    /// the authority the browser really used — port, or a TLS terminator's lack
-    /// of one, included.
-    async fn sessions(&self, shell_authority: Option<&str>) -> Result<(Vec<Value>, Phase)> {
-        let entries =
-            match &self.source {
-                SessionSource::Registry => tokio::task::spawn_blocking(crate::list_sessions)
-                    .await
-                    .map_err(|error| Error::Io(std::io::Error::other(error.to_string())))??,
-                SessionSource::Fixed(entries) => entries.clone(),
-            };
+    /// `shell_authority` is the authority a host reached this listener at, and
+    /// it is `Some` exactly when every session has an origin of its own: the
+    /// frame addresses are built as names *under* it, so they have to be built
+    /// from the authority the host really used — port, or a TLS terminator's
+    /// lack of one, included. The control connection passes `None`: it
+    /// publishes the credential and lets the host spell the address.
+    async fn sessions(
+        &self,
+        shell_authority: Option<&str>,
+    ) -> Result<(Vec<MountedSession>, Phase)> {
+        // A concurrent grant must not commit an older registry read after
+        // the control loop has already retired that registration.
+        let _refresh = self.refresh.lock().await;
+        let entries = self.entries().await?;
         self.snapshot(&entries, shell_authority)
     }
 
+    /// The sessions this listener is allowed to show, as the registry lists
+    /// them now.
+    async fn entries(&self) -> Result<Vec<UiSessionEntry>> {
+        let mut visible = match &self.source {
+            SessionSource::Registry { context, directory } => {
+                let directory = match directory {
+                    Some(directory) => directory.clone(),
+                    None => crate::sessions_directory()?,
+                };
+                let mut entries =
+                    tokio::task::spawn_blocking(move || crate::list_sessions_in(&directory))
+                        .await
+                        .map_err(|error| Error::Io(std::io::Error::other(error.to_string())))??;
+                if let Some(context) = context {
+                    entries.retain(|entry| entry.context.as_ref() == Some(context));
+                }
+                entries
+            }
+            SessionSource::Fixed(entries) => entries.clone(),
+        };
+        visible.retain(|entry| (self.allow)(entry));
+        Ok(visible)
+    }
+
     /// Bring the mount table in line with what is actually running, and
-    /// describe the result for the page.
+    /// describe the result for the hosts on the control connection.
     ///
     /// Reading this list is deliberately **not** attending to anything. The
-    /// page polls every couple of seconds whether or not a person is in front
-    /// of it, so a poll that renewed what it reported would be a clock that
-    /// never ran down.
+    /// serve loop republishes it several times a second whether or not a
+    /// person is in front of any host, so a read that renewed what it reported
+    /// would be a clock that never ran down. Attention arrives as an `attend`
+    /// message from a host, and as traffic through a frame.
     fn snapshot(
         &self,
         entries: &[UiSessionEntry],
         shell_authority: Option<&str>,
-    ) -> Result<(Vec<Value>, Phase)> {
+    ) -> Result<(Vec<MountedSession>, Phase)> {
         let mut mounts = self.mounts.lock().map_err(|_| poisoned())?;
+        if self.token.is_revoked() {
+            return Ok((Vec::new(), Phase::Dead));
+        }
         let phase = self.attention.phase(&self.attention_policy);
-        let cards = mounts.reconcile(
+        let mut sessions = mounts.reconcile(
+            &*self.resolve,
             entries,
             &self.attention_policy,
             shell_authority,
             phase == Phase::Dead,
         )?;
-        Ok((cards, phase))
+        if let Some(ports) = self.ports.lock().map_err(|_| poisoned())?.as_mut() {
+            ports.reconcile(&mut sessions)?;
+        }
+        Ok((sessions, phase))
     }
 
     #[cfg(test)]
@@ -449,9 +685,9 @@ impl ServeState {
         &self,
         entries: &[UiSessionEntry],
         shell_authority: Option<&str>,
-    ) -> Result<Vec<Value>> {
+    ) -> Result<Vec<MountedSession>> {
         self.snapshot(entries, shell_authority)
-            .map(|(cards, _)| cards)
+            .map(|(sessions, _)| sessions)
     }
 
     /// The page's own clock, advanced.
@@ -498,7 +734,7 @@ impl ServeState {
     fn reopen(&self, session_id: &str) -> bool {
         // Mounting is `mount_live_sessions`' job — it is the only place that
         // knows the session is still running and where it answers. This only
-        // takes the refusal away, and the next poll does the rest.
+        // takes the refusal away, and the next publish does the rest.
         let Ok(mut mounts) = self.mounts.lock() else {
             return false;
         };
@@ -520,25 +756,21 @@ impl ServeState {
     }
 
     fn mount_session(&self, session_id: &str) -> Option<Arc<Proxied>> {
-        self.authorize_mount(|mounts, policy| mounts.authorize_session(session_id, policy))
+        let mounts = self.mounts.lock().ok()?;
+        if self.attention.phase(&self.attention_policy) == Phase::Dead {
+            return None;
+        }
+        mounts.lookup_session(session_id, &self.attention_policy)
     }
 
-    /// Traffic through a live frame renews both clocks. Crossing the page's
-    /// deadline revokes every mount before any credential can renew it.
+    /// Only traffic through a live frame renews both clocks.
     fn mount(&self, secret: &str) -> Option<Arc<Proxied>> {
-        self.authorize_mount(|mounts, policy| mounts.authorize(secret, policy))
-    }
-
-    fn authorize_mount(
-        &self,
-        authorize: impl FnOnce(&mut Mounts, &UiAttentionPolicy) -> Option<Arc<Proxied>>,
-    ) -> Option<Arc<Proxied>> {
         let mut mounts = self.mounts.lock().ok()?;
         if self.attention.phase(&self.attention_policy) == Phase::Dead {
             mounts.lapse_all();
             return None;
         }
-        let proxied = authorize(&mut mounts, &self.attention_policy)?;
+        let proxied = mounts.authorize(secret, &self.attention_policy)?;
         self.attention.attend();
         Some(proxied)
     }
@@ -555,6 +787,19 @@ async fn dispatch(State(state): State<Arc<ServeState>>, request: Request) -> Res
     let lapsed = state.shell_phase() == Phase::Dead && state.is_link();
     match &state.addressing {
         Addressing::Path => on_one_origin(&state, lapsed, request).await,
+        Addressing::PerPort => {
+            if requested_authority(&request).as_deref() != Some(&state.authority) {
+                return not_found();
+            }
+            let path = request.uri().path().to_owned();
+            let Some((head, remainder)) = split_first_segment(&path) else {
+                return not_found();
+            };
+            if !state.token.authorize(&head) {
+                return not_found();
+            }
+            control::respond(&state, &remainder, None, request).await
+        }
         Addressing::PerSession { base_host } => {
             across_origins(&state, base_host, lapsed, request).await
         }
@@ -583,12 +828,15 @@ async fn on_one_origin(state: &Arc<ServeState>, lapsed: bool, request: Request) 
             return not_found();
         };
         let mounted_at = format!("/{PROXY_SEGMENT}/{secret}/");
+        let authority = requested_authority(&request);
+        let _closing = state.closing_request(request.method(), &rest);
         return proxy::forward(
             proxied,
             Arc::clone(&state.attention),
             state.attention_policy,
             Framing::Path {
                 mounted_at: &mounted_at,
+                authority: authority.as_deref(),
             },
             &rest,
             request,
@@ -601,7 +849,7 @@ async fn on_one_origin(state: &Arc<ServeState>, lapsed: bool, request: Request) 
     if lapsed {
         return gone();
     }
-    shell::respond(state, &remainder, &path, None, request).await
+    control::respond(state, &remainder, None, request).await
 }
 
 /// One origin per session, and one more for the page. What tells them apart is
@@ -638,6 +886,7 @@ async fn across_origins(
             return not_found();
         };
         let path = request.uri().path().to_owned();
+        let _closing = state.closing_request(request.method(), &path);
         return proxy::forward(
             proxied,
             Arc::clone(&state.attention),
@@ -661,7 +910,7 @@ async fn across_origins(
     if lapsed {
         return gone();
     }
-    shell::respond(state, &remainder, &path, Some(&authority), request).await
+    control::respond(state, &remainder, Some(&authority), request).await
 }
 
 fn not_found() -> Response<Body> {
@@ -688,17 +937,24 @@ mod tests {
     use super::addressing::LABEL_LENGTH;
     use super::*;
 
-    fn entry(session_id: &str, url: &str) -> UiSessionEntry {
+    pub(super) fn entry(session_id: &str, url: &str) -> UiSessionEntry {
         UiSessionEntry {
             session_id: session_id.to_owned(),
-            provider_id: "console".to_owned(),
-            ui_kind: "terminal".to_owned(),
+            provider_slug: "console".to_owned(),
+            ui_kind_slug: "terminal".to_owned(),
+            declaration: None,
             subject: None,
+            context: None,
             waits_for_decision: false,
-            access_url_secret: url.to_owned(),
-            window_url_secret: None,
+            registration_id: "fixture".into(),
+            endpoint: crate::UiSessionEndpoint::External {
+                access_url_secret: url.to_owned(),
+                window_url_secret: None,
+            },
             announced_at_epoch_ms: 0,
             owner_pid: 1,
+            last_input_epoch_ms: None,
+            restored_from: None,
         }
     }
 
@@ -708,22 +964,35 @@ mod tests {
 
     fn state_with(attention_policy: UiAttentionPolicy) -> Result<ServeState> {
         Ok(ServeState {
+            authority: String::new(),
             token: UiAccessToken::issue(UiExpiry::Never)?,
+            allow: Arc::new(|_| true),
+            resolve: Arc::new(
+                SessionResolver::default().with_external(Arc::new(crate::transport::TcpDialer)),
+            ),
             attention_policy,
             attention: Arc::new(AttentionClock::new()),
-            shell: frontend::ShellUi::resolve(std::path::Path::new("/nonexistent"))?,
+            closing: tokio::sync::watch::channel(()).0,
+            refresh: tokio::sync::Mutex::new(()),
             mounts: Mutex::new(Mounts::default()),
+            ports: Mutex::new(None),
+            control: control::ControlHub::new().0,
             addressing: Addressing::Path,
-            source: SessionSource::Registry,
+            source: SessionSource::Registry {
+                context: None,
+                directory: None,
+            },
         })
+    }
+
+    fn proxy_url(session: &MountedSession) -> &str {
+        &session.address.as_ref().unwrap().proxy_url_secret
     }
 
     /// The proxy credential inside a framed address, which is what the mount
     /// table keys on and what a leaked frame URL would carry.
-    fn proxy_secret(card: &Value) -> String {
-        card["proxy_url_secret"]
-            .as_str()
-            .unwrap()
+    fn proxy_secret(session: &MountedSession) -> String {
+        proxy_url(session)
             .trim_matches('/')
             .split('/')
             .nth(1)
@@ -735,15 +1004,17 @@ mod tests {
     fn a_sessions_own_credential_never_reaches_the_page() {
         let state = state().unwrap();
         for authority in [None, Some("phone.example:8787")] {
-            let cards = state
+            let sessions = state
                 .mount_live_sessions(&[entry("one", "http://127.0.0.1:9/aabbccdd/")], authority)
                 .unwrap();
-            let rendered = serde_json::to_string(&cards).unwrap();
-            assert!(
-                !rendered.contains("aabbccdd"),
-                "the session's own credential must not be described to the page: {rendered}"
-            );
-            assert!(!rendered.contains("access_url"), "{rendered}");
+            assert_eq!(sessions.len(), 1);
+            for session in sessions {
+                let address = session.address.unwrap();
+                for credential in [&address.mount_secret, &address.proxy_url_secret] {
+                    assert!(!credential.contains("aabbccdd"));
+                    assert!(!credential.contains("access_url"));
+                }
+            }
         }
     }
 
@@ -753,9 +1024,9 @@ mod tests {
         let live = [entry("one", "http://127.0.0.1:9/aabbccdd/")];
         let first = state.mount_live_sessions(&live, None).unwrap();
         let second = state.mount_live_sessions(&live, None).unwrap();
-        // A path that changed on every poll would reload the iframe every two
-        // seconds, which for a terminal means losing the terminal.
-        assert_eq!(first, second);
+        // A path that changed on every refresh would reload the host's frame
+        // each time, which for a terminal means losing the terminal.
+        assert!(first == second);
 
         let secret = proxy_secret(&first[0]);
         assert!(state.mount(&secret).is_some());
@@ -781,21 +1052,37 @@ mod tests {
     }
 
     #[test]
+    fn control_lookups_do_not_slide_either_deadline() {
+        let state = lapsing().unwrap();
+        let entries = [entry("one", "http://127.0.0.1:9/panel/")];
+        state.mount_live_sessions(&entries, None).unwrap();
+        let mount = state.mount_session("one").unwrap();
+        for _ in 0..3 {
+            std::thread::sleep(IDLE / 2);
+            assert!(state.mount_session("one").is_some());
+        }
+        std::thread::sleep(GRACE);
+        assert_eq!(mount.attention.phase(&state.attention_policy), Phase::Dead);
+        assert_eq!(state.shell_phase(), Phase::Dead);
+    }
+
+    #[test]
     fn a_warning_is_a_warning_and_not_the_outage_arriving_early() {
         let state = lapsing().unwrap();
         let live = [entry("one", "http://127.0.0.1:9/aabbccdd/")];
-        let card = state.mount_live_sessions(&live, None).unwrap()[0].clone();
-        assert_eq!(card["state"], "live");
-        let secret = proxy_secret(&card);
+        let session = state.mount_live_sessions(&live, None).unwrap().remove(0);
+        assert_eq!(session.phase, Phase::Live);
+        let secret = proxy_secret(&session);
 
         std::thread::sleep(IDLE);
-        let warned = state.mount_live_sessions(&live, None).unwrap()[0].clone();
-        assert_eq!(warned["state"], "expiring");
-        assert!(warned["expires_in_ms"].as_u64().unwrap() > 0);
+        let warned = state.mount_live_sessions(&live, None).unwrap().remove(0);
+        assert!(
+            matches!(warned.phase, Phase::Expiring { remaining } if remaining > Duration::ZERO)
+        );
         // The address is the same one, so the page has no reason to rebuild the
         // frame — losing a half-filled form is what the warning exists to
         // prevent, not something it does on the way.
-        assert_eq!(warned["proxy_url_secret"], card["proxy_url_secret"]);
+        assert_eq!(proxy_url(&warned), proxy_url(&session));
         // And it still works, which is the whole difference between a warning
         // and an outage.
         assert!(state.mount(&secret).is_some());
@@ -811,38 +1098,38 @@ mod tests {
         // Enters the warning, which is what starts the grace clock.
         let _warned = state.mount_live_sessions(&live, None).unwrap();
         std::thread::sleep(GRACE);
-        let lapsed = state.mount_live_sessions(&live, None).unwrap()[0].clone();
-        assert_eq!(lapsed["state"], "dead");
+        let lapsed = state.mount_live_sessions(&live, None).unwrap().remove(0);
+        assert_eq!(lapsed.phase, Phase::Dead);
         // No address at all: the page has nothing to frame, rather than an
         // iframe left holding the last thing it painted.
-        assert!(lapsed["proxy_url_secret"].is_null());
+        assert!(lapsed.address.is_none());
         assert!(
             state.mount(&secret).is_none(),
             "a frame address that leaked has to stop working, which is the only \
              thing this expiry can actually promise"
         );
 
-        // And a poll two seconds later must not quietly undo it.
-        let still = state.mount_live_sessions(&live, None).unwrap()[0].clone();
-        assert_eq!(still["state"], "dead");
-        assert!(still["proxy_url_secret"].is_null());
+        // And the next refresh must not quietly undo it.
+        let still = state.mount_live_sessions(&live, None).unwrap().remove(0);
+        assert_eq!(still.phase, Phase::Dead);
+        assert!(still.address.is_none());
     }
 
     #[test]
     fn attending_during_the_warning_keeps_the_very_same_address() {
         let state = lapsing().unwrap();
         let live = [entry("one", "http://127.0.0.1:9/aabbccdd/")];
-        let card = state.mount_live_sessions(&live, None).unwrap()[0].clone();
+        let session = state.mount_live_sessions(&live, None).unwrap().remove(0);
 
         std::thread::sleep(IDLE);
-        assert_eq!(
-            state.mount_live_sessions(&live, None).unwrap()[0]["state"],
-            "expiring"
-        );
+        assert!(matches!(
+            state.mount_live_sessions(&live, None).unwrap()[0].phase,
+            Phase::Expiring { .. }
+        ));
         state.attend(&["one".to_owned()]);
-        let kept = state.mount_live_sessions(&live, None).unwrap()[0].clone();
-        assert_eq!(kept["state"], "live");
-        assert_eq!(kept["proxy_url_secret"], card["proxy_url_secret"]);
+        let kept = state.mount_live_sessions(&live, None).unwrap().remove(0);
+        assert_eq!(kept.phase, Phase::Live);
+        assert_eq!(proxy_url(&kept), proxy_url(&session));
         assert!(state.mount(&proxy_secret(&kept)).is_some());
     }
 
@@ -853,26 +1140,26 @@ mod tests {
         let was = proxy_secret(&state.mount_live_sessions(&live, None).unwrap()[0]);
         std::thread::sleep(IDLE + GRACE);
         assert_eq!(
-            state.mount_live_sessions(&live, None).unwrap()[0]["state"],
-            "dead"
+            state.mount_live_sessions(&live, None).unwrap()[0].phase,
+            Phase::Dead
         );
 
         // Attending is not reviving: a heartbeat that brought back everything it
         // could name would undo the lapse on the next tick.
         state.attend(&["one".to_owned()]);
         assert_eq!(
-            state.mount_live_sessions(&live, None).unwrap()[0]["state"],
-            "dead"
+            state.mount_live_sessions(&live, None).unwrap()[0].phase,
+            Phase::Dead
         );
 
         assert!(state.reopen("one"));
-        let back = state.mount_live_sessions(&live, None).unwrap()[0].clone();
-        assert_eq!(back["state"], "live");
+        let back = state.mount_live_sessions(&live, None).unwrap().remove(0);
+        assert_eq!(back.phase, Phase::Live);
         // Reopen lands back on the very same session — the frame just inside
         // it rebuilds from scratch, which is why `docs/providers.md` asks a
         // Provider's page to be able to reconstruct itself from its own URL
         // alone — at a new address, never the revoked one.
-        assert_eq!(back["session_id"], "one");
+        assert_eq!(back.entry.session_id, "one");
         let now = proxy_secret(&back);
         assert_ne!(now, was);
         assert!(state.mount(&now).is_some());
@@ -895,8 +1182,8 @@ mod tests {
         assert!(state.mount(&secret).is_some());
         std::thread::sleep(IDLE / 2 + IDLE / 4);
         assert_eq!(
-            state.mount_live_sessions(&live, None).unwrap()[0]["state"],
-            "live",
+            state.mount_live_sessions(&live, None).unwrap()[0].phase,
+            Phase::Live,
             "a request through the frame is the only evidence there is that a \
              person is using a Provider UI, and it has to count"
         );
@@ -917,8 +1204,8 @@ mod tests {
             entry("chatty", "http://127.0.0.1:9/aaaaaaaa/"),
             entry("quiet", "http://127.0.0.1:9/bbbbbbbb/"),
         ];
-        let cards = state.mount_live_sessions(&live, None).unwrap();
-        let chatty_secret = proxy_secret(&cards[0]);
+        let sessions = state.mount_live_sessions(&live, None).unwrap();
+        let chatty_secret = proxy_secret(&sessions[0]);
 
         // "chatty" keeps generating frame traffic on its own; "quiet" is
         // never proxied to and never named to `attend`. Five touches well
@@ -930,9 +1217,10 @@ mod tests {
             assert!(state.mount(&chatty_secret).is_some());
         }
 
-        let cards = state.mount_live_sessions(&live, None).unwrap();
+        let sessions = state.mount_live_sessions(&live, None).unwrap();
         assert_eq!(
-            cards[1]["state"], "dead",
+            sessions[1].phase,
+            Phase::Dead,
             "an untouched session's own view lapses on its own schedule"
         );
         // But the page around it did not: "chatty"'s traffic alone kept the
@@ -963,8 +1251,8 @@ mod tests {
         std::thread::sleep(IDLE + GRACE);
         assert_eq!(forever.shell_phase(), Phase::Live);
         assert_eq!(
-            forever.mount_live_sessions(&live, None).unwrap()[0]["state"],
-            "live"
+            forever.mount_live_sessions(&live, None).unwrap()[0].phase,
+            Phase::Live
         );
         assert!(forever.mount(&secret).is_some());
     }
@@ -994,13 +1282,13 @@ mod tests {
     #[test]
     fn a_session_given_its_own_origin_is_one_label_under_the_pages() {
         let state = state().unwrap();
-        let cards = state
+        let sessions = state
             .mount_live_sessions(
                 &[entry("one", "http://127.0.0.1:9/aabbccdd/")],
                 Some("phone.example:8787"),
             )
             .unwrap();
-        let address = cards[0]["proxy_url_secret"].as_str().unwrap();
+        let address = proxy_url(&sessions[0]);
         // Scheme-relative, so a TLS terminator in front is not mixed content.
         let label = address
             .strip_prefix("//s-")

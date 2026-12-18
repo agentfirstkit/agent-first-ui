@@ -1,0 +1,195 @@
+{
+  "id": "file-input-takes-dropped-files-like-picked-ones-and-refuses-what-is-not-accepted",
+  "title": "Files dragged onto a FileInput are chosen as the picker chooses them; a file that accept does not list is not taken, and the person is told in the renderer's words.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FILE-3"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {}
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "refs"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "refs",
+                    "component": "FileInput",
+                    "label": "References",
+                    "accept": [
+                      "image/*",
+                      ".pdf"
+                    ],
+                    "multiple": true,
+                    "value": {
+                      "@path": "/refs"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "choose-files",
+      "component": "refs",
+      "via": "drop",
+      "files": [
+        {
+          "name": "a.png",
+          "media_type": "image/png",
+          "content": "x"
+        },
+        {
+          "name": "b.exe",
+          "media_type": "application/x-msdownload",
+          "content": "y"
+        }
+      ],
+      "expect": {
+        "files": [
+          {
+            "path": "/refs",
+            "entries": [
+              {
+                "name": "a.png",
+                "ref": {
+                  "media_type": "image/png",
+                  "size_bytes": 1
+                }
+              }
+            ],
+            "contents": [
+              "x"
+            ]
+          }
+        ],
+        "file_offers": [
+          {
+            "name": "a.png",
+            "withdrawn": false
+          }
+        ],
+        "text_includes": [
+          "That kind of file is not accepted."
+        ]
+      }
+    },
+    {
+      "op": "choose-files",
+      "component": "refs",
+      "via": "picker",
+      "files": [
+        {
+          "name": "doc.PDF",
+          "media_type": "application/pdf",
+          "content": "zz"
+        }
+      ],
+      "expect": {
+        "files": [
+          {
+            "path": "/refs",
+            "entries": [
+              {
+                "name": "a.png",
+                "ref": {
+                  "media_type": "image/png",
+                  "size_bytes": 1
+                }
+              },
+              {
+                "name": "doc.PDF",
+                "ref": {
+                  "media_type": "application/pdf",
+                  "size_bytes": 2
+                }
+              }
+            ],
+            "contents": [
+              "x",
+              "zz"
+            ]
+          }
+        ],
+        "text_excludes": [
+          "That kind of file is not accepted."
+        ]
+      }
+    },
+    {
+      "op": "choose-files",
+      "component": "refs",
+      "via": "drop",
+      "files": [
+        {
+          "name": "c.exe",
+          "media_type": "application/x-msdownload",
+          "content": "q"
+        }
+      ],
+      "expect": {
+        "files": [
+          {
+            "path": "/refs",
+            "entries": [
+              {
+                "name": "a.png",
+                "ref": {
+                  "media_type": "image/png",
+                  "size_bytes": 1
+                }
+              },
+              {
+                "name": "doc.PDF",
+                "ref": {
+                  "media_type": "application/pdf",
+                  "size_bytes": 2
+                }
+              }
+            ]
+          }
+        ],
+        "file_offers": [
+          {
+            "name": "a.png",
+            "withdrawn": false
+          },
+          {
+            "name": "doc.PDF",
+            "withdrawn": false
+          }
+        ],
+        "text_includes": [
+          "That kind of file is not accepted."
+        ]
+      }
+    }
+  ]
+}

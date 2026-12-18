@@ -1,0 +1,12 @@
+[
+  {
+    "closed": {
+      "error": {
+        "class": "conflict",
+        "code": "ui_participant_replaced",
+        "message": "this participant was opened somewhere else"
+      }
+    },
+    "kind": "closed"
+  }
+]

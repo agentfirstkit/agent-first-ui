@@ -1,0 +1,50 @@
+{
+  "expect": [
+    {
+      "component": "entry",
+      "expected": 14.3,
+      "measure": "font_size",
+      "param": "text.callout.size_pt",
+      "part": "[data-part=description]"
+    },
+    {
+      "component": "entry",
+      "expected": 3.0,
+      "measure": "radius",
+      "param": "radius.icon_pt",
+      "part": "[data-part=media]"
+    },
+    {
+      "component": "row",
+      "expected": 64.0,
+      "measure": "height",
+      "param": "collection.row_min_height_pt",
+      "part": ""
+    },
+    {
+      "component": "row",
+      "expected": 18.0,
+      "measure": "padding_x",
+      "param": "space.row_pt",
+      "part": ""
+    },
+    {
+      "component": "row",
+      "expected": 18.7,
+      "measure": "font_size",
+      "param": "text.headline.size_pt",
+      "part": "[data-part=title]"
+    },
+    {
+      "component": "row",
+      "expected": 24.31,
+      "measure": "line_height",
+      "param": "text.headline.line_height_ratio",
+      "part": "[data-part=title]"
+    }
+  ],
+  "id": "collection-full",
+  "scheme": "light",
+  "theme": "themes/full.json",
+  "view": "views/collection.json"
+}

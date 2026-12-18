@@ -7,12 +7,15 @@
 //! listener and every other route on it, and AFUI owns the sessions under one
 //! prefix.
 //!
-//! In its own test binary because it sets `AFUI_CONFIG_DIR`, which is process
+//! In its own test binary because it sets `AFUI_LAUNCH_FILE`, which is process
 //! global — sharing a binary with other tests would let them race over it.
 
 // Every session affordance this drives is behind `session`, so a guard-tier
 // build has nothing here to compile.
-#![cfg(feature = "session")]
+#![cfg(feature = "web")]
+
+#[path = "support/launch.rs"]
+mod launch;
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
@@ -78,7 +81,7 @@ async fn call(url: &str, method: &str) -> Reply {
         .expect("write request");
     let mut raw = Vec::new();
     stream.read_to_end(&mut raw).await.expect("read response");
-    let raw = String::from_utf8_lossy(&raw).into_owned();
+    let raw = String::from_utf8_lossy_owned(raw);
     let status = raw
         .split_whitespace()
         .nth(1)
@@ -91,7 +94,7 @@ async fn call(url: &str, method: &str) -> Reply {
 async fn a_provider_hosts_afui_sessions_inside_the_router_and_listener_it_already_owns() {
     let root = tempfile::tempdir().expect("registry root");
     // SAFETY: this binary contains exactly one test, so nothing races here.
-    unsafe { std::env::set_var("AFUI_CONFIG_DIR", root.path()) };
+    unsafe { std::env::set_var("AFUI_LAUNCH_FILE", launch::configuration(root.path())) };
 
     // The Provider binds. AFUI does not.
     let listener = tokio::net::TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
@@ -176,17 +179,17 @@ async fn a_provider_hosts_afui_sessions_inside_the_router_and_listener_it_alread
     assert_eq!(guessed.status, 404, "{}", guessed.body);
 
     // §4.2.1: a session mounted this way is still a session `afui` can see, or
-    // `afui session serve` would have nothing to reach.
+    // `afui host serve` would have nothing to reach.
     let listed = list_sessions().expect("list");
     assert_eq!(listed.len(), 2, "{listed:#?}");
     let announced = listed
         .iter()
-        .find(|entry| entry.provider_id == "reviewer")
+        .find(|entry| entry.provider_slug == "reviewer")
         .expect("the review is announced");
-    assert_eq!(announced.ui_kind, "case_review");
+    assert_eq!(announced.ui_kind_slug, "case_review");
     assert_eq!(announced.subject.as_deref(), Some("case-42"));
     assert_eq!(
-        announced.access_url_secret,
+        announced.endpoint.logical_url_secret().unwrap(),
         review.access_url(),
         "the announced URL must be the one the Provider's listener actually serves"
     );
@@ -207,7 +210,7 @@ async fn a_provider_hosts_afui_sessions_inside_the_router_and_listener_it_alread
     assert_eq!(call(&review_url, "GET").await.status, 404);
     let remaining = list_sessions().expect("list");
     assert_eq!(remaining.len(), 1, "{remaining:#?}");
-    assert_eq!(remaining[0].provider_id, "console");
+    assert_eq!(remaining[0].provider_slug, "console");
     assert_eq!(call(terminal.access_url(), "GET").await.status, 200);
     assert_eq!(
         call(&format!("http://{address}/v1/health"), "GET")

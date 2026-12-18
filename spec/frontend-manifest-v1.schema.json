@@ -1,0 +1,28 @@
+{
+  "$defs": {
+    "UiVersion": {
+      "description": "A contract version, major.minor.",
+      "pattern": "^[0-9]+\\.[0-9]+$",
+      "type": "string"
+    }
+  },
+  "$id": "https://agentfirstkit.com/spec/agent-first-ui/frontend-manifest-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "frontend_id": {
+      "format": "opaque-key",
+      "type": "string"
+    },
+    "ui_api_version": {
+      "$ref": "#/$defs/UiVersion",
+      "description": "The Provider API the frontend is written for, `major.minor`. It is\nserved by a Provider whose own API version satisfies it."
+    }
+  },
+  "required": [
+    "frontend_id",
+    "ui_api_version"
+  ],
+  "title": "FrontendManifest",
+  "type": "object"
+}

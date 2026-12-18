@@ -1,16 +1,12 @@
-use std::collections::BTreeMap;
-use std::fs;
-use std::path::{Component, Path, PathBuf};
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
 
-use agent_first_slug::{SlugValidationPolicy, validate_slug};
 use serde::{Deserialize, Serialize};
-use walkdir::WalkDir;
 
-use crate::{APP_ICON_ASSET_PATH, Error, Result, UiAppIcon};
-
-pub const SAFE_MODE_ENV: &str = "AFUI_SAFE_MODE";
-pub const CONFIG_DIR_ENV: &str = "AFUI_CONFIG_DIR";
+use crate::app_icon::APP_ICON_ASSET_PATH;
+#[cfg(not(feature = "template"))]
+use crate::identifier::validate_key;
+use crate::pack::{PackAddress, PackKind, PackScope, UiPack, global_afui_root, resolve_pack};
+use crate::{Error, Result, UiAppIcon};
 
 /// The sentence every "this frontend will not load" error ends with.
 ///
@@ -18,258 +14,55 @@ pub const CONFIG_DIR_ENV: &str = "AFUI_CONFIG_DIR";
 /// constant because the way out has to be the same sentence everywhere: a
 /// person reading it has already lost the UI they expected, and a second
 /// vocabulary for the escape hatch is the last thing that helps.
-pub const SAFE_MODE_HINT: &str = "Fix the frontend with `afui frontend check`, or set \
-     AFUI_SAFE_MODE=1 to ignore every user frontend and open the Provider's built-in UI.";
+pub const SAFE_MODE_HINT: &str = "Fix the frontend with `afui frontend check`, or run \
+     `afui frontend check --safe-mode` to check the Provider's built-in UI.";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FrontendScope {
-    Workspace,
-    Global,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct FrontendManifest {
+    #[schemars(extend("format" = "opaque-key"))]
     pub frontend_id: String,
-    pub ui_api_version: String,
+    /// The Provider API the frontend is written for, `major.minor`. It is
+    /// served by a Provider whose own API version satisfies it.
+    pub ui_api_version: crate::UiVersion,
 }
 
+/// Where the frontend serving a Provider UI came from, and what it says it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FrontendLocation {
-    pub scope: FrontendScope,
+    pub scope: PackScope,
     pub root: PathBuf,
     pub manifest: FrontendManifest,
 }
 
-pub fn safe_mode_from_env() -> bool {
-    std::env::var_os(SAFE_MODE_ENV).is_some_and(|value| {
-        let value = value.to_string_lossy();
-        !value.is_empty() && value != "0" && !value.eq_ignore_ascii_case("false")
-    })
-}
-
-pub fn frontend_root(
-    scope: FrontendScope,
-    workspace_root: &Path,
-    provider_id: &str,
-    ui_kind: &str,
-) -> Result<PathBuf> {
-    validate_frontend_identifier("provider_id", provider_id)?;
-    validate_frontend_identifier("ui_kind", ui_kind)?;
-    let base = match scope {
-        FrontendScope::Workspace => workspace_root.join(".afui"),
-        FrontendScope::Global => global_afui_root()?,
-    };
-    Ok(base.join("frontends").join(provider_id).join(ui_kind))
-}
-
-pub fn discover_frontend(
-    workspace_root: &Path,
-    provider_id: &str,
-    ui_kind: &str,
-    safe_mode: bool,
-) -> Result<Option<FrontendLocation>> {
-    if safe_mode {
-        return Ok(None);
-    }
-    for scope in [FrontendScope::Workspace, FrontendScope::Global] {
-        if let Some(location) =
-            discover_frontend_in_scope(scope, workspace_root, provider_id, ui_kind)?
-        {
-            return Ok(Some(location));
-        }
-    }
-    Ok(None)
-}
-
-fn discover_frontend_in_scope(
-    scope: FrontendScope,
-    workspace_root: &Path,
-    provider_id: &str,
-    ui_kind: &str,
-) -> Result<Option<FrontendLocation>> {
-    let root = frontend_root(scope, workspace_root, provider_id, ui_kind)?;
-    if !root.join("frontend.json").is_file()
-        || (scope == FrontendScope::Workspace && !workspace_frontend_is_enabled(&root)?)
+pub fn parse_frontend_manifest(bytes: &[u8]) -> Result<FrontendManifest> {
+    #[cfg(feature = "template")]
     {
-        return Ok(None);
-    }
-    load_frontend(scope, root).map(Some)
-}
-
-fn workspace_frontend_is_enabled(root: &Path) -> Result<bool> {
-    let Some(expected) = workspace_trusted_fingerprint(root)? else {
-        return Ok(false);
-    };
-    Ok(expected == frontend_fingerprint(root)?)
-}
-
-/// The key `trust.json` records a workspace frontend's trust under.
-///
-/// The frontend's own resolved directory, because the same provider and UI
-/// kind exist once per workspace: a key of just those two would let enabling
-/// one checkout's frontend silently revoke another's, and `disable` in one
-/// revoke both.
-///
-/// A frontend that has since been deleted still has a key, resolved through
-/// the deepest directory that remains, so its trust can be withdrawn rather
-/// than waiting for the same files to reappear at that path.
-pub fn workspace_trust_key(frontend_root: &Path) -> Result<String> {
-    let mut existing = frontend_root;
-    let mut missing = Vec::new();
-    let resolved = loop {
-        match fs::canonicalize(existing) {
-            Ok(resolved) => break resolved,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                let (Some(parent), Some(name)) = (existing.parent(), existing.file_name()) else {
-                    return Err(Error::Io(error));
-                };
-                missing.push(name);
-                existing = parent;
+        crate::schema::decode_local(bytes, crate::schema::FRONTEND_ID).map_err(|error| {
+            let (message, findings) = match error {
+                crate::schema::LocalDecodeError::Json(source) => (source.to_string(), Vec::new()),
+                crate::schema::LocalDecodeError::Findings(findings) => (
+                    "schema validation failed".to_owned(),
+                    findings.into_iter().map(Into::into).collect(),
+                ),
+            };
+            Error::PackManifest {
+                manifest: PackKind::Frontend.manifest_file(),
+                message,
+                findings,
             }
-            Err(error) => return Err(Error::Io(error)),
-        }
-    };
-    let resolved = missing
-        .into_iter()
-        .rev()
-        .fold(resolved, |path, name| path.join(name));
-    Ok(format!("workspace:{}", resolved.to_string_lossy()))
-}
-
-fn workspace_trusted_fingerprint(frontend_root: &Path) -> Result<Option<String>> {
-    #[derive(Deserialize)]
-    struct TrustStore {
-        #[serde(default)]
-        frontends: BTreeMap<String, TrustEntry>,
-    }
-    #[derive(Deserialize)]
-    struct TrustEntry {
-        fingerprint: String,
-    }
-    let trust_path = global_afui_root()?.join("trust.json");
-    if !trust_path.is_file() {
-        return Ok(None);
-    }
-    let bytes = fs::read(trust_path).map_err(Error::Io)?;
-    let trust: TrustStore =
-        serde_json::from_slice(&bytes).map_err(|error| Error::FrontendManifest {
-            message: format!("invalid trust.json: {error}"),
-        })?;
-    let key = workspace_trust_key(frontend_root)?;
-    Ok(trust
-        .frontends
-        .get(&key)
-        .map(|entry| entry.fingerprint.clone()))
-}
-
-/// Why a symlink in a frontend is refused rather than skipped, worded once for
-/// every place that reads a frontend's files.
-pub(crate) const SYMLINK_REFUSAL: &str =
-    "it is a symlink, and a trusted fingerprint covers files rather than the places they point at";
-
-/// The trust fingerprint of the frontend at `root`.
-///
-/// Refuses a symlink exactly as [`FrontendSnapshot`] does: a fingerprint that
-/// skipped one would record trust in a frontend that then fails to load.
-pub(crate) fn frontend_fingerprint(root: &Path) -> Result<String> {
-    let mut files = BTreeMap::new();
-    for entry in WalkDir::new(root).follow_links(false) {
-        let entry = entry.map_err(|error| Error::Io(std::io::Error::other(error.to_string())))?;
-        let relative = entry
-            .path()
-            .strip_prefix(root)
-            .map_err(|error| Error::Io(std::io::Error::other(error.to_string())))?
-            .to_string_lossy()
-            .replace('\\', "/");
-        if entry.file_type().is_symlink() {
-            return Err(Error::FrontendFileName {
-                name: relative,
-                reason: SYMLINK_REFUSAL,
-            });
-        }
-        if !entry.file_type().is_file() {
-            continue;
-        }
-        let bytes = fs::read(entry.path()).map_err(Error::Io)?;
-        files.insert(relative, blake3::hash(&bytes).to_hex().to_string());
-    }
-    Ok(fingerprint_hashes(files))
-}
-
-fn fingerprint_hashes(files: BTreeMap<String, String>) -> String {
-    let mut hasher = blake3::Hasher::new();
-    for (path, hash) in files {
-        hasher.update(path.as_bytes());
-        hasher.update(&[0]);
-        hasher.update(hash.as_bytes());
-        hasher.update(&[0]);
-    }
-    hasher.finalize().to_hex().to_string()
-}
-
-pub fn load_frontend(scope: FrontendScope, root: PathBuf) -> Result<FrontendLocation> {
-    let bytes = fs::read(root.join("frontend.json")).map_err(Error::Io)?;
-    let manifest = parse_frontend_manifest(&bytes)?;
-    Ok(FrontendLocation {
-        scope,
-        root,
-        manifest,
-    })
-}
-
-fn parse_frontend_manifest(bytes: &[u8]) -> Result<FrontendManifest> {
-    let manifest: FrontendManifest =
-        serde_json::from_slice(bytes).map_err(|error| Error::FrontendManifest {
-            message: error.to_string(),
-        })?;
-    validate_frontend_identifier("frontend_id", &manifest.frontend_id)?;
-    if manifest.ui_api_version.trim().is_empty() {
-        return Err(Error::FrontendManifest {
-            message: "ui_api_version must not be empty".to_owned(),
-        });
-    }
-    Ok(manifest)
-}
-
-pub fn global_afui_root() -> Result<PathBuf> {
-    if let Some(root) = std::env::var_os(CONFIG_DIR_ENV).filter(|value| !value.is_empty()) {
-        return Ok(PathBuf::from(root));
-    }
-    dirs::config_dir()
-        .map(|root| root.join("afui"))
-        .ok_or(Error::ConfigDirectoryUnavailable)
-}
-
-pub fn validate_frontend_identifier(field: &'static str, value: &str) -> Result<()> {
-    validate_identifier(field, value)
-}
-
-/// The one grammar a `provider_id` and a `ui_kind` have to satisfy.
-///
-/// It lives here rather than beside [`crate::UiSession`] because a frontend
-/// directory is named by these two strings, so the rule has to exist in a build
-/// that has no sessions in it at all. A session validates the same names
-/// through this function: one grammar, because a session and the frontend
-/// serving it are addressed by the same segments.
-pub(crate) fn validate_identifier(field: &'static str, value: &str) -> Result<()> {
-    let mut characters = value.chars();
-    let starts_correctly = characters
-        .next()
-        .is_some_and(|character| character.is_ascii_lowercase());
-    let rest_is_valid = characters.all(|character| {
-        character.is_ascii_lowercase()
-            || character.is_ascii_digit()
-            || character == '_'
-            || character == '-'
-    });
-    let is_url_segment = validate_slug(value, SlugValidationPolicy::UrlPathSegment).is_ok();
-    if is_url_segment && starts_correctly && rest_is_valid && value.len() <= 64 {
-        Ok(())
-    } else {
-        Err(Error::InvalidIdentifier {
-            field,
-            value: value.to_owned(),
         })
+    }
+    #[cfg(not(feature = "template"))]
+    {
+        let manifest: FrontendManifest =
+            serde_json::from_slice(bytes).map_err(|error| Error::PackManifest {
+                manifest: PackKind::Frontend.manifest_file(),
+                message: error.to_string(),
+                findings: Vec::new(),
+            })?;
+        validate_key("frontend_id", &manifest.frontend_id)?;
+        Ok(manifest)
     }
 }
 
@@ -277,25 +70,14 @@ pub(crate) fn validate_identifier(field: &'static str, value: &str) -> Result<()
 // Delivery: which bytes a Provider UI is built from
 // ═══════════════════════════════════════════
 
-/// File extensions an override may never supply, whatever it calls the file.
-///
-/// This is the one place "no overridden JavaScript" is enforced rather than
-/// described. A Provider's behaviour is its own — typically a nonce-bound
-/// trusted runtime its controls are wired to — and that
-/// only means anything if a person's frontend cannot ship code of its own
-/// beside it. Refusing by extension is deliberately blunt: it is a delivery
-/// rule about which bytes may leave this crate, not an attempt to read a
-/// language.
-const SCRIPT_EXTENSIONS: [&str; 5] = ["js", "mjs", "cjs", "wasm", "jsx"];
-
 /// Where one Provider UI's files come from: a person's override, or nowhere.
 ///
-/// This is the delivery half of a frontend, and it is deliberately only that.
-/// It resolves whether a trusted override exists for a `provider_id` +
-/// `ui_kind`, hands back a named file when the override supplies one, serves
-/// the override's static assets, and turns "unloadable" or "wrong
-/// `ui_api_version`" into an error that names safe mode. It never renders,
-/// never templates, and never sees a domain value: the Provider reads
+/// This is the frontend kind of a [trusted directory pack](crate::pack): the
+/// discovery, trust, capture, per-file overlay and safe mode are the pack's,
+/// shared with every other kind. What this adds is what a frontend's files
+/// mean — its manifest, the `ui_api_version` it must agree with, its icon and
+/// its `assets/` — and the errors that name safe mode. It never renders, never
+/// templates, and never sees a domain value: the Provider reads
 /// [`UiFrontend::text`] for a file it knows the meaning of, falls back to its
 /// own built-in when the answer is `None`, and does the rendering itself.
 ///
@@ -303,188 +85,141 @@ const SCRIPT_EXTENSIONS: [&str; 5] = ["js", "mjs", "cjs", "wasm", "jsx"];
 /// make a person who wants to change one page responsible for shipping every
 /// other file the Provider ships — a full set of language packs, say — so a
 /// one-page customisation would silently delete i18n.
-/// Every trusted file, read once, at the moment trust was decided.
-///
-/// The fingerprint is computed over the whole directory at resolve. Serving
-/// that read the path again per request would let a long-running process
-/// serve templates, CSS and assets edited *after* the check, although any later
-/// edit revokes trust — and `reject_frontend_symlinks` would check one object
-/// while the read opened another.
-///
-/// Holding the bytes settles both: what is served is exactly what was
-/// fingerprinted, and there is no second path lookup to race. A frontend is
-/// templates and small assets by design, and it is already read end-to-end to
-/// compute the fingerprint, so this costs one retained copy of something this
-/// process just hashed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct FrontendSnapshot {
-    files: BTreeMap<String, Arc<[u8]>>,
-}
-
-impl FrontendSnapshot {
-    fn fingerprint(&self) -> String {
-        fingerprint_hashes(
-            self.files
-                .iter()
-                .map(|(path, bytes)| (path.clone(), blake3::hash(bytes).to_hex().to_string()))
-                .collect(),
-        )
-    }
-
-    fn is_workspace_trusted(&self, root: &Path) -> Result<bool> {
-        Ok(workspace_trusted_fingerprint(root)?
-            .is_some_and(|expected| expected == self.fingerprint()))
-    }
-
-    fn read(root: &Path) -> Result<Self> {
-        let mut files = BTreeMap::new();
-        for entry in WalkDir::new(root).follow_links(false) {
-            let entry =
-                entry.map_err(|error| Error::Io(std::io::Error::other(error.to_string())))?;
-            let relative = entry
-                .path()
-                .strip_prefix(root)
-                .map_err(|error| Error::Io(std::io::Error::other(error.to_string())))?
-                .to_string_lossy()
-                .replace('\\', "/");
-            // Said out loud, at resolve, rather than left as a file that
-            // silently is not part of the frontend: a fingerprint covers files,
-            // not the places they point at.
-            if entry.file_type().is_symlink() {
-                return Err(Error::FrontendFileName {
-                    name: relative,
-                    reason: SYMLINK_REFUSAL,
-                });
-            }
-            if !entry.file_type().is_file() {
-                continue;
-            }
-            files.insert(
-                relative,
-                Arc::from(fs::read(entry.path()).map_err(Error::Io)?),
-            );
-        }
-        Ok(Self { files })
-    }
-
-    fn get(&self, relative: &str) -> Option<&Arc<[u8]>> {
-        self.files.get(relative)
-    }
-
-    fn under(&self, prefix: &str) -> Vec<String> {
-        let prefix = if prefix.is_empty() {
-            String::new()
-        } else {
-            format!("{}/", prefix.trim_end_matches('/'))
-        };
-        self.files
-            .keys()
-            .filter(|name| name.starts_with(&prefix))
-            .cloned()
-            .collect()
-    }
-}
-
 #[derive(Debug, Clone)]
 pub struct UiFrontend {
-    provider_id: String,
-    ui_kind: String,
-    ui_api_version: String,
+    provider_slug: String,
+    ui_kind_slug: String,
+    ui_api_version: crate::UiVersion,
     location: Option<FrontendLocation>,
-    /// The trusted bytes, captured when trust was decided.
-    snapshot: Option<FrontendSnapshot>,
+    /// The trusted pack, captured when trust was decided.
+    pack: Option<UiPack>,
 }
 
 impl UiFrontend {
-    /// Resolve the frontend serving this `ui_kind`, with safe mode read from
-    /// the environment.
+    /// Resolve the frontend serving this `ui_kind_slug`.
     ///
-    /// `ui_api_version` is the Provider's own contract number — the shape of
-    /// the document its templates render against, the hooks its runtime binds,
-    /// the files it will ask for. AFUI does not know what any of that means and
-    /// only checks that the frontend claims the same string.
+    /// `ui_api_version` is the version of the Provider's own frontend API —
+    /// the shape of the document its templates render against, the hooks its
+    /// runtime binds, the files it will ask for. AFUI does not know what any of
+    /// that means; it holds the frontend to the one version rule: the Provider
+    /// serves a frontend written for the same major version and a minor
+    /// version no higher than its own.
     pub fn resolve(
         workspace_root: &Path,
-        provider_id: &str,
-        ui_kind: &str,
-        ui_api_version: &str,
+        provider_slug: &str,
+        ui_kind_slug: &str,
+        ui_api_version: crate::UiVersion,
     ) -> Result<Self> {
         Self::resolve_with_safe_mode(
             workspace_root,
-            provider_id,
-            ui_kind,
+            provider_slug,
+            ui_kind_slug,
             ui_api_version,
-            safe_mode_from_env(),
+            false,
         )
     }
 
-    /// The same lookup with safe mode named rather than read.
+    /// Resolve the frontend with an explicit safe-mode setting.
     ///
     /// Safe mode wins before any frontend file is opened, so a frontend broken
     /// badly enough to stop the Provider cannot also be what the Provider has
     /// to read in order to recover.
     pub fn resolve_with_safe_mode(
         workspace_root: &Path,
-        provider_id: &str,
-        ui_kind: &str,
-        ui_api_version: &str,
+        provider_slug: &str,
+        ui_kind_slug: &str,
+        ui_api_version: crate::UiVersion,
         safe_mode: bool,
     ) -> Result<Self> {
-        let built_in = |location, snapshot| Self {
-            provider_id: provider_id.to_owned(),
-            ui_kind: ui_kind.to_owned(),
-            ui_api_version: ui_api_version.to_owned(),
+        Self::resolve_inner(
+            workspace_root,
+            provider_slug,
+            ui_kind_slug,
+            ui_api_version,
+            safe_mode,
+            global_afui_root,
+        )
+    }
+
+    /// Resolve with the global AFUI configuration read from `config_root`,
+    /// not from the launch file or the machine default. A host that serves
+    /// sessions of several owners from one process cannot name that directory
+    /// with a process-wide setting, so each session names it.
+    pub fn resolve_with_config_root(
+        workspace_root: &Path,
+        provider_slug: &str,
+        ui_kind_slug: &str,
+        ui_api_version: crate::UiVersion,
+        safe_mode: bool,
+        config_root: &Path,
+    ) -> Result<Self> {
+        Self::resolve_inner(
+            workspace_root,
+            provider_slug,
+            ui_kind_slug,
+            ui_api_version,
+            safe_mode,
+            || Ok(config_root.to_owned()),
+        )
+    }
+
+    fn resolve_inner(
+        workspace_root: &Path,
+        provider_slug: &str,
+        ui_kind_slug: &str,
+        ui_api_version: crate::UiVersion,
+        safe_mode: bool,
+        config_root: impl FnOnce() -> Result<PathBuf>,
+    ) -> Result<Self> {
+        let built_in = |location, pack| Self {
+            provider_slug: provider_slug.to_owned(),
+            ui_kind_slug: ui_kind_slug.to_owned(),
+            ui_api_version,
             location,
-            snapshot,
+            pack,
         };
         if safe_mode {
             return Ok(built_in(None, None));
         }
         let captured = (|| {
-            for scope in [FrontendScope::Workspace, FrontendScope::Global] {
-                let Some(mut location) =
-                    discover_frontend_in_scope(scope, workspace_root, provider_id, ui_kind)?
-                else {
-                    continue;
-                };
-                let snapshot = FrontendSnapshot::read(&location.root)?;
-                // The earlier directory hash was only discovery. Trust must
-                // authorize the retained bytes, including this manifest.
-                if scope == FrontendScope::Workspace
-                    && !snapshot.is_workspace_trusted(&location.root)?
-                {
-                    continue;
-                }
-                let manifest =
-                    snapshot
-                        .get("frontend.json")
-                        .ok_or_else(|| Error::FrontendManifest {
-                            message: "frontend.json is missing from the captured frontend"
-                                .to_owned(),
-                        })?;
-                location.manifest = parse_frontend_manifest(manifest)?;
-                return Ok(Some((location, snapshot)));
-            }
-            Ok(None)
+            let address = PackAddress::frontend(provider_slug, ui_kind_slug)?;
+            let Some(pack) = resolve_pack(&address, workspace_root, &config_root()?, false)?.pack
+            else {
+                return Ok(None);
+            };
+            let manifest = pack
+                .files()
+                .get(PackKind::Frontend.manifest_file())?
+                .ok_or_else(|| Error::PackManifest {
+                    manifest: PackKind::Frontend.manifest_file(),
+                    message: "the frontend has no manifest".to_owned(),
+                    findings: Vec::new(),
+                })?;
+            let location = FrontendLocation {
+                scope: pack.scope(),
+                root: pack.root().to_owned(),
+                manifest: parse_frontend_manifest(manifest)?,
+            };
+            Ok(Some((location, pack)))
         })()
         .map_err(|error: Error| Error::FrontendUnreadable {
-            provider_id: provider_id.to_owned(),
-            ui_kind: ui_kind.to_owned(),
+            provider_slug: provider_slug.to_owned(),
+            ui_kind_slug: ui_kind_slug.to_owned(),
             message: error.to_string(),
         })?;
-        let Some((location, snapshot)) = captured else {
+        let Some((location, pack)) = captured else {
             return Ok(built_in(None, None));
         };
-        if location.manifest.ui_api_version != ui_api_version {
+        if !ui_api_version.satisfies(location.manifest.ui_api_version) {
             return Err(Error::FrontendIncompatible {
-                provider_id: provider_id.to_owned(),
-                ui_kind: ui_kind.to_owned(),
+                provider_slug: provider_slug.to_owned(),
+                ui_kind_slug: ui_kind_slug.to_owned(),
                 frontend_id: location.manifest.frontend_id,
                 declared: location.manifest.ui_api_version,
-                implemented: ui_api_version.to_owned(),
+                implemented: ui_api_version,
             });
         }
-        Ok(built_in(Some(location), Some(snapshot)))
+        Ok(built_in(Some(location), Some(pack)))
     }
 
     /// The Provider's own files, consulting no frontend at all.
@@ -494,13 +229,17 @@ impl UiFrontend {
     /// own page, a test of its own templates — and wants that decision to be
     /// visible rather than implied by an environment variable.
     #[must_use]
-    pub fn builtin(provider_id: &str, ui_kind: &str, ui_api_version: &str) -> Self {
+    pub fn builtin(
+        provider_slug: &str,
+        ui_kind_slug: &str,
+        ui_api_version: crate::UiVersion,
+    ) -> Self {
         Self {
-            provider_id: provider_id.to_owned(),
-            ui_kind: ui_kind.to_owned(),
-            ui_api_version: ui_api_version.to_owned(),
+            provider_slug: provider_slug.to_owned(),
+            ui_kind_slug: ui_kind_slug.to_owned(),
+            ui_api_version,
             location: None,
-            snapshot: None,
+            pack: None,
         }
     }
 
@@ -518,28 +257,23 @@ impl UiFrontend {
     }
 
     #[must_use]
-    pub fn is_builtin(&self) -> bool {
-        self.location.is_none()
-    }
-
-    #[must_use]
     pub fn location(&self) -> Option<&FrontendLocation> {
         self.location.as_ref()
     }
 
     #[must_use]
-    pub fn provider_id(&self) -> &str {
-        &self.provider_id
+    pub fn provider_slug(&self) -> &str {
+        &self.provider_slug
     }
 
     #[must_use]
-    pub fn ui_kind(&self) -> &str {
-        &self.ui_kind
+    pub fn ui_kind_slug(&self) -> &str {
+        &self.ui_kind_slug
     }
 
     #[must_use]
-    pub fn ui_api_version(&self) -> &str {
-        &self.ui_api_version
+    pub fn ui_api_version(&self) -> crate::UiVersion {
+        self.ui_api_version
     }
 
     /// This file's bytes from the override, or `None` for the Provider's own.
@@ -548,15 +282,13 @@ impl UiFrontend {
     /// not "there is no override". The caller uses its built-in for that file
     /// and keeps reading the override for the rest.
     pub fn file(&self, relative: &str) -> Result<Option<Vec<u8>>> {
-        let Some(snapshot) = &self.snapshot else {
+        let Some(pack) = &self.pack else {
             return Ok(None);
         };
         // Served from what was trusted, not from the path it came from: the
         // directory may have changed since, and a changed directory is not this
         // frontend.
-        let relative = frontend_relative_path(relative)?;
-        let key = relative.to_string_lossy().replace('\\', "/");
-        Ok(snapshot.get(&key).map(|bytes| bytes.to_vec()))
+        Ok(pack.files().get(relative)?.map(|bytes| bytes.to_vec()))
     }
 
     /// The same overlay for a file the Provider reads as text.
@@ -567,8 +299,8 @@ impl UiFrontend {
         String::from_utf8(bytes)
             .map(Some)
             .map_err(|error| Error::FrontendUnreadable {
-                provider_id: self.provider_id.clone(),
-                ui_kind: self.ui_kind.clone(),
+                provider_slug: self.provider_slug.clone(),
+                ui_kind_slug: self.ui_kind_slug.clone(),
                 message: format!("{relative} is not valid UTF-8: {error}"),
             })
     }
@@ -587,8 +319,8 @@ impl UiFrontend {
         UiAppIcon::from_svg(svg).map_err(|error| {
             if from_override {
                 Error::FrontendUnreadable {
-                    provider_id: self.provider_id.clone(),
-                    ui_kind: self.ui_kind.clone(),
+                    provider_slug: self.provider_slug.clone(),
+                    ui_kind_slug: self.ui_kind_slug.clone(),
                     message: format!("{APP_ICON_ASSET_PATH} is invalid: {error}"),
                 }
             } else {
@@ -605,24 +337,21 @@ impl UiFrontend {
     /// [`Self::file`], so a caller can safely feed the names back into
     /// [`Self::text`].
     pub fn files_under(&self, relative: &str) -> Result<Vec<String>> {
-        let Some(snapshot) = &self.snapshot else {
+        let Some(pack) = &self.pack else {
             return Ok(Vec::new());
         };
-        let relative = frontend_relative_path(relative)?;
-        // Names come from the snapshot, so a symlink or a file that appeared
-        // after trust was decided is not in this list at all — there is nothing
-        // to reject at read time because nothing outside the trusted set is
+        // Names come from the captured pack, so a file that appeared after
+        // trust was decided is not in this list at all — there is nothing to
+        // reject at read time because nothing outside the trusted set is
         // reachable.
-        let mut files = snapshot.under(&relative.to_string_lossy().replace('\\', "/"));
-        files.sort();
-        Ok(files)
+        pack.files().under(relative)
     }
 }
 
 /// Serving an override's static files needs a router, and a router needs a
 /// server. The overlay above does not: a Provider reading its own templates
 /// through [`UiFrontend::text`] never mounts anything.
-#[cfg(feature = "session")]
+#[cfg(feature = "web")]
 mod assets {
     use axum::Router;
     use axum::extract::Path as UrlPath;
@@ -711,73 +440,36 @@ mod assets {
     }
 }
 
-/// Turn a Provider-supplied file name into a path that cannot leave the
-/// frontend.
-///
-/// Every component must be an ordinary name: no absolute root, no `..`, no
-/// drive prefix, no empty segment. A Provider asks for names it chose itself,
-/// but a URL path reaches this through [`UiFrontend::assets_router`], so the
-/// check belongs here rather than in each caller.
-fn frontend_relative_path(relative: &str) -> Result<PathBuf> {
-    let refuse = |reason: &'static str| Error::FrontendFileName {
-        name: relative.to_owned(),
-        reason,
-    };
-    if relative.is_empty() {
-        return Err(refuse("it is empty"));
-    }
-    if relative.contains('\\') {
-        return Err(refuse("it contains a backslash"));
-    }
-    let mut path = PathBuf::new();
-    for component in Path::new(relative).components() {
-        match component {
-            Component::Normal(part) => path.push(part),
-            Component::ParentDir => return Err(refuse("it climbs out of the frontend with `..`")),
-            Component::RootDir | Component::Prefix(_) => {
-                return Err(refuse("it is an absolute path"));
-            }
-            Component::CurDir => {}
-        }
-    }
-    if path.as_os_str().is_empty() {
-        return Err(refuse("it names no file"));
-    }
-    let extension = path
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .map(str::to_ascii_lowercase);
-    if extension.is_some_and(|extension| SCRIPT_EXTENSIONS.contains(&extension.as_str())) {
-        return Err(refuse(
-            "an override may not supply JavaScript; a Provider's behaviour is its own, and its \
-             page binds it with a nonce the frontend cannot forge",
-        ));
-    }
-    Ok(path)
-}
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
+    use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     fn temp_root(name: &str) -> PathBuf {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map(|duration| duration.as_nanos())
-            .unwrap_or_default();
+            .map_or_default(|duration| duration.as_nanos());
         std::env::temp_dir().join(format!("afui-frontend-{name}-{stamp}"))
     }
 
     /// A frontend at the global scope, which needs no trust record — the
     /// per-file overlay is what these tests are about, not the trust gate.
-    fn global_frontend(root: &Path, provider_id: &str, ui_kind: &str, version: &str) -> PathBuf {
-        let directory = root.join("frontends").join(provider_id).join(ui_kind);
+    fn global_frontend(
+        root: &Path,
+        provider_slug: &str,
+        ui_kind_slug: &str,
+        version: &str,
+    ) -> PathBuf {
+        let directory = root
+            .join("frontends")
+            .join(provider_slug)
+            .join(ui_kind_slug);
         fs::create_dir_all(&directory).unwrap();
         fs::write(
             directory.join("frontend.json"),
-            format!(r#"{{"frontend_id":"custom","ui_api_version":"{version}"}}"#),
+            format!(r#"{{"frontend_id":"9/审阅:Custom","ui_api_version":"{version}"}}"#),
         )
         .unwrap();
         directory
@@ -785,32 +477,40 @@ mod tests {
 
     use crate::ENV_LOCK as CONFIG_DIR;
 
+    const PROVIDER_SLUG: &str = "审阅器";
+    const UI_KIND_SLUG: &str = "Console.v1";
+    const V1: crate::UiVersion = crate::UiVersion::new(1, 0);
+
     fn resolve(
         config: &Path,
-        ui_api_version: &str,
-    ) -> (std::sync::MutexGuard<'static, ()>, Result<UiFrontend>) {
+        ui_api_version: crate::UiVersion,
+    ) -> (
+        std::sync::MutexGuard<'static, ()>,
+        crate::launch::TestLaunchConfig,
+        Result<UiFrontend>,
+    ) {
         let guard = CONFIG_DIR.lock().unwrap_or_else(|error| error.into_inner());
         // SAFETY: the guard makes this the only thread reading or writing the
         // variable for the length of the test.
-        unsafe { std::env::set_var(CONFIG_DIR_ENV, config) };
+        let launch = unsafe { crate::launch::TestLaunchConfig::set(config) };
         let resolved = UiFrontend::resolve_with_safe_mode(
             Path::new("/nonexistent"),
-            "afdemo",
-            "demo",
+            PROVIDER_SLUG,
+            UI_KIND_SLUG,
             ui_api_version,
             false,
         );
-        (guard, resolved)
+        (guard, launch, resolved)
     }
 
     #[test]
     fn a_file_the_override_does_not_supply_falls_back_rather_than_erroring() {
         let root = temp_root("overlay");
-        let directory = global_frontend(&root, "afdemo", "demo", "1");
+        let directory = global_frontend(&root, PROVIDER_SLUG, UI_KIND_SLUG, "1.0");
         fs::write(directory.join("page.html.j2"), "mine").unwrap();
-        let (_guard, frontend) = resolve(&root, "1");
+        let (_guard, _launch, frontend) = resolve(&root, V1);
         let frontend = frontend.unwrap();
-        assert_eq!(frontend.frontend_id(), Some("custom"));
+        assert_eq!(frontend.frontend_id(), Some("9/审阅:Custom"));
         assert_eq!(
             frontend.text("page.html.j2").unwrap().as_deref(),
             Some("mine")
@@ -825,9 +525,9 @@ mod tests {
     fn no_override_reads_as_built_in_for_every_file() {
         let root = temp_root("builtin");
         fs::create_dir_all(&root).unwrap();
-        let (_guard, frontend) = resolve(&root, "1");
+        let (_guard, _launch, frontend) = resolve(&root, V1);
         let frontend = frontend.unwrap();
-        assert!(frontend.is_builtin());
+        assert!(frontend.location().is_none());
         assert_eq!(frontend.frontend_id(), None);
         assert_eq!(frontend.text("page.html.j2").unwrap(), None);
         let _ = fs::remove_dir_all(root);
@@ -836,14 +536,14 @@ mod tests {
     #[test]
     fn the_app_icon_is_a_per_file_frontend_overlay() {
         let root = temp_root("app-icon");
-        let directory = global_frontend(&root, "afdemo", "demo", "1");
+        let directory = global_frontend(&root, PROVIDER_SLUG, UI_KIND_SLUG, "1.0");
         fs::create_dir_all(directory.join("assets")).unwrap();
         fs::write(
             directory.join(APP_ICON_ASSET_PATH),
             "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle r=\"1\"/></svg>",
         )
         .unwrap();
-        let (_guard, frontend) = resolve(&root, "1");
+        let (_guard, _launch, frontend) = resolve(&root, V1);
         let icon = frontend
             .unwrap()
             .app_icon("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>")
@@ -853,34 +553,50 @@ mod tests {
     }
 
     #[test]
+    fn a_frontend_is_served_by_a_provider_whose_version_satisfies_its_own() {
+        let root = temp_root("minor");
+        global_frontend(&root, PROVIDER_SLUG, UI_KIND_SLUG, "1.1");
+        let (_guard, _launch, older) = resolve(&root, crate::UiVersion::new(1, 0));
+        assert!(matches!(
+            older,
+            Err(Error::FrontendIncompatible { declared, implemented, .. })
+                if declared == crate::UiVersion::new(1, 1) && implemented == V1
+        ));
+        drop((_guard, _launch));
+        let (_guard, _launch, newer) = resolve(&root, crate::UiVersion::new(1, 3));
+        assert_eq!(newer.unwrap().frontend_id(), Some("9/审阅:Custom"));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn an_incompatible_version_is_an_error_that_names_safe_mode() {
         let root = temp_root("incompatible");
-        global_frontend(&root, "afdemo", "demo", "99");
-        let (_guard, resolved) = resolve(&root, "1");
+        global_frontend(&root, PROVIDER_SLUG, UI_KIND_SLUG, "99.0");
+        let (_guard, _launch, resolved) = resolve(&root, V1);
         let error = resolved.unwrap_err();
         let message = error.to_string();
-        assert!(message.contains("ui_api_version 99"), "{message}");
+        assert!(message.contains("ui_api_version 99.0"), "{message}");
         assert!(message.contains("built-in"), "{message}");
         assert!(matches!(error, Error::FrontendIncompatible { .. }));
         // …and safe mode is the way out, checked before the manifest is read.
         let safe = UiFrontend::resolve_with_safe_mode(
             Path::new("/nonexistent"),
-            "afdemo",
-            "demo",
-            "1",
+            PROVIDER_SLUG,
+            UI_KIND_SLUG,
+            V1,
             true,
         )
         .unwrap();
-        assert!(safe.is_builtin());
+        assert!(safe.location().is_none());
         let _ = fs::remove_dir_all(root);
     }
 
     #[test]
     fn an_unparseable_manifest_is_an_error_rather_than_a_quiet_built_in() {
         let root = temp_root("unreadable");
-        let directory = global_frontend(&root, "afdemo", "demo", "1");
+        let directory = global_frontend(&root, PROVIDER_SLUG, UI_KIND_SLUG, "1.0");
         fs::write(directory.join("frontend.json"), "{ not json").unwrap();
-        let (_guard, resolved) = resolve(&root, "1");
+        let (_guard, _launch, resolved) = resolve(&root, V1);
         let error = resolved.unwrap_err();
         assert!(matches!(error, Error::FrontendUnreadable { .. }));
         assert!(error.to_string().contains("built-in"), "{error}");
@@ -890,9 +606,9 @@ mod tests {
     #[test]
     fn an_override_may_not_supply_javascript_or_escape_its_own_directory() {
         let root = temp_root("refusals");
-        let directory = global_frontend(&root, "afdemo", "demo", "1");
+        let directory = global_frontend(&root, PROVIDER_SLUG, UI_KIND_SLUG, "1.0");
         fs::write(directory.join("app.js"), "alert(1)").unwrap();
-        let (_guard, frontend) = resolve(&root, "1");
+        let (_guard, _launch, frontend) = resolve(&root, V1);
         let frontend = frontend.unwrap();
         for (name, needle) in [
             ("app.js", "JavaScript"),
@@ -907,65 +623,15 @@ mod tests {
     }
 
     #[test]
-    fn workspace_trust_covers_the_captured_bytes_after_discovery() {
-        let _guard = CONFIG_DIR.lock().unwrap_or_else(|error| error.into_inner());
-        let config = temp_root("snapshot-trust");
-        let workspace = temp_root("snapshot-workspace");
-        fs::create_dir_all(&config).unwrap();
-        let directory = global_frontend(&workspace.join(".afui"), "reviewer", "console", "1");
-        fs::write(directory.join("style.css"), "approved").unwrap();
-        let fingerprint = frontend_fingerprint(&directory).unwrap();
-        fs::write(
-            config.join("trust.json"),
-            serde_json::json!({
-                "frontends": {
-                    workspace_trust_key(&directory).unwrap(): {"fingerprint": fingerprint}
-                }
-            })
-            .to_string(),
-        )
-        .unwrap();
-        // SAFETY: CONFIG_DIR serializes AFUI configuration access in tests.
-        unsafe { std::env::set_var(CONFIG_DIR_ENV, &config) };
-        let discovered =
-            discover_frontend_in_scope(FrontendScope::Workspace, &workspace, "reviewer", "console")
-                .unwrap()
-                .unwrap();
-        let approved = FrontendSnapshot::read(&discovered.root).unwrap();
-        assert_eq!(approved.fingerprint(), fingerprint);
-        assert!(approved.is_workspace_trusted(&directory).unwrap());
-
-        // This edit occurs after discovery's hash check and before capture.
-        fs::write(directory.join("style.css"), "changed before capture").unwrap();
-        let changed = FrontendSnapshot::read(&discovered.root).unwrap();
-        assert!(!changed.is_workspace_trusted(&directory).unwrap());
-        assert!(approved.is_workspace_trusted(&directory).unwrap());
-        let global = global_frontend(&config, "reviewer", "console", "1");
-        fs::write(global.join("style.css"), "global fallback").unwrap();
-        let frontend =
-            UiFrontend::resolve_with_safe_mode(&workspace, "reviewer", "console", "1", false)
-                .unwrap();
-        assert_eq!(frontend.location().unwrap().scope, FrontendScope::Global);
-        assert_eq!(
-            frontend.text("style.css").unwrap().as_deref(),
-            Some("global fallback")
-        );
-        // SAFETY: CONFIG_DIR still holds exclusive configuration access.
-        unsafe { std::env::remove_var(CONFIG_DIR_ENV) };
-        fs::remove_dir_all(workspace).unwrap();
-        fs::remove_dir_all(config).unwrap();
-    }
-
-    #[test]
     fn what_is_served_is_what_was_fingerprinted() {
         // A resolved frontend used to re-read each file from disk per request,
         // so a long-running process served whatever the directory held *now* —
         // while the README said any later edit revoked trust. It serves the
         // bytes that were trusted.
         let root = temp_root("snapshot");
-        let directory = global_frontend(&root, "afdemo", "demo", "1");
+        let directory = global_frontend(&root, PROVIDER_SLUG, UI_KIND_SLUG, "1.0");
         fs::write(directory.join("style.css"), "body{color:trusted}").unwrap();
-        let (_guard, frontend) = resolve(&root, "1");
+        let (_guard, _launch, frontend) = resolve(&root, V1);
         let frontend = frontend.unwrap();
         assert_eq!(
             frontend.text("style.css").unwrap().as_deref(),
@@ -991,7 +657,7 @@ mod tests {
     #[test]
     fn a_symlinked_override_file_is_refused_because_the_fingerprint_did_not_cover_it() {
         let root = temp_root("symlink");
-        let directory = global_frontend(&root, "afdemo", "demo", "1");
+        let directory = global_frontend(&root, PROVIDER_SLUG, UI_KIND_SLUG, "1.0");
         let outside = root.join("outside.css");
         fs::write(&outside, "body{}").unwrap();
         #[cfg(unix)]
@@ -1002,7 +668,7 @@ mod tests {
         // fingerprint is over the whole directory, and a directory holding a
         // link is not a directory that fingerprint honestly describes. The
         // message names the file so it can be removed.
-        let (_guard, frontend) = resolve(&root, "1");
+        let (_guard, _launch, frontend) = resolve(&root, V1);
         #[cfg(unix)]
         {
             let error = frontend.expect_err("a linked override must not resolve");

@@ -1,0 +1,266 @@
+{
+  "id": "checks-describe-their-own-field",
+  "title": "Each failed check gets a separate line below its field, while other fields keep their messages and buttons keep their own gates.",
+  "wire": "afui-view",
+  "covers": [
+    "R-CHECKS-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "name": "",
+                  "complete": "true",
+                  "long": false,
+                  "confirmed": false,
+                  "name_message": "Enter a name."
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "name",
+                      "when",
+                      "save"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "description": "Use the name shown to reviewers.",
+                    "value": {
+                      "@path": "/name"
+                    },
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@path": "/complete"
+                        },
+                        "message": {
+                          "@path": "/name_message"
+                        }
+                      },
+                      {
+                        "condition": {
+                          "@path": "/long"
+                        },
+                        "message": "Use four or more letters."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "when",
+                    "component": "DateTimeInput",
+                    "label": "When",
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@path": "/confirmed"
+                        },
+                        "message": "Confirm the date."
+                      }
+                    ],
+                    "value": {
+                      "@path": "/when"
+                    },
+                    "kind": "date_time"
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save"
+                      }
+                    },
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@path": "/confirmed"
+                        },
+                        "message": "Confirm before saving."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "check_messages": [
+          {
+            "component": "name",
+            "messages": [
+              "Enter a name.",
+              "Use four or more letters."
+            ],
+            "helper": "Use the name shown to reviewers."
+          },
+          {
+            "component": "when",
+            "messages": [
+              "Confirm the date."
+            ]
+          },
+          {
+            "component": "save",
+            "messages": [
+              "Confirm before saving."
+            ]
+          }
+        ],
+        "reports": [
+          {
+            "severity": "non-fatal",
+            "code": "view_expression_error",
+            "path": "/messages/1/update_components/components/1"
+          }
+        ],
+        "sent_in_order": [
+          {
+            "fault": "non-fatal"
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "actions_sent": 0
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/complete",
+          "value": true,
+          "revision": 1
+        }
+      },
+      "expect": {
+        "check_messages": [
+          {
+            "component": "name",
+            "messages": [
+              "Use four or more letters."
+            ],
+            "helper": "Use the name shown to reviewers."
+          },
+          {
+            "component": "when",
+            "messages": [
+              "Confirm the date."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/complete",
+          "value": false,
+          "revision": 2
+        }
+      },
+      "expect": {
+        "check_messages": [
+          {
+            "component": "name",
+            "messages": [
+              "Enter a name.",
+              "Use four or more letters."
+            ],
+            "helper": "Use the name shown to reviewers."
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/confirmed",
+          "value": true,
+          "revision": 3
+        }
+      },
+      "expect": {
+        "check_messages": [
+          {
+            "component": "when",
+            "messages": []
+          },
+          {
+            "component": "save",
+            "messages": []
+          },
+          {
+            "component": "name",
+            "messages": [
+              "Enter a name.",
+              "Use four or more letters."
+            ],
+            "helper": "Use the name shown to reviewers."
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "actions_sent": 1
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/name_message",
+          "value": "Enter your full name.",
+          "revision": 4
+        }
+      },
+      "expect": {
+        "check_messages": [
+          {
+            "component": "name",
+            "messages": [
+              "Enter your full name.",
+              "Use four or more letters."
+            ],
+            "helper": "Use the name shown to reviewers."
+          }
+        ]
+      }
+    }
+  ]
+}

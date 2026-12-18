@@ -2,15 +2,10 @@ use serde::{Serialize, Serializer};
 
 use crate::{Error, Result};
 
-/// The default delivery mode when a Provider's own `--mode` flag was not
-/// given. See [`UiDeliveryMode::resolve`] for the priority this participates
-/// in.
-pub const DELIVERY_ENV: &str = "AFUI_DELIVERY";
-
 /// One of the three ways a session reaches a person.
 ///
 /// A closed set on purpose: three words a Provider's own `--mode` flag can
-/// reuse verbatim, and the same three words [`DELIVERY_ENV`] accepts. A
+/// reuse verbatim. A
 /// Provider that needs a second axis — which network a listener binds,
 /// which of several tools to run — needs a second flag, not a fourth
 /// variant here; reusing this one to mean two things at once is how a runner
@@ -24,13 +19,13 @@ pub enum UiDeliveryMode {
     /// opt into this network exposure by building its plan with
     /// [`crate::UiDeliveryPlan::resolve_allowing_link`], but never chooses its
     /// lifetime: AFUI applies the same attention policy and warning grace used
-    /// by `afui session serve`.
+    /// by `afui host serve`.
     Link,
-    /// Registered only, with no window opened and no address advertised.
-    /// Reached later through `afui session open` or `afui session serve`,
+    /// Hosted: registered only, with no window opened and no address advertised.
+    /// Reached later through `afui host open` or `afui host serve`,
     /// whose own attention policy bounds the view rather than the credential
     /// itself expiring.
-    Session,
+    Hosted,
 }
 
 impl UiDeliveryMode {
@@ -44,7 +39,7 @@ impl UiDeliveryMode {
         match value {
             "window" => Ok(Self::Window),
             "link" => Ok(Self::Link),
-            "session" => Ok(Self::Session),
+            "hosted" => Ok(Self::Hosted),
             other => Err(Error::InvalidDeliveryMode {
                 value: other.to_owned(),
             }),
@@ -62,7 +57,7 @@ impl UiDeliveryMode {
         match self {
             Self::Window => "window",
             Self::Link => "link",
-            Self::Session => "session",
+            Self::Hosted => "hosted",
         }
     }
 
@@ -79,9 +74,9 @@ impl UiDeliveryMode {
         match self {
             Self::Window => "a browser window is open on this machine",
             Self::Link => "the page is reachable from this machine's network at the link URL",
-            Self::Session => {
-                "the session is registered only; open it with `afui session open` or reach it \
-                 through `afui session serve`"
+            Self::Hosted => {
+                "the session is registered for a host to present; open it with `afui host open` or reach it \
+                 through `afui host serve`"
             }
         }
     }
@@ -90,48 +85,43 @@ impl UiDeliveryMode {
     /// network exposure — the set [`crate::UiDeliveryPlan::resolve`] resolves
     /// within. Named here so a refusal can list what *is* on offer using the
     /// same words a person types back.
-    pub(crate) const LOCAL_ONLY: [Self; 2] = [Self::Window, Self::Session];
+    #[cfg(feature = "web")]
+    pub(crate) const LOCAL_ONLY: [Self; 2] = [Self::Window, Self::Hosted];
 
-    /// [`DELIVERY_ENV`], read once: unset is `None`; set to one of the three
-    /// words is `Some`; set to anything else — including an empty string — is
-    /// an error.
-    ///
-    /// Deliberately not folded into a plain `Option<Self>` that also treats a
-    /// bad value as absent. The reason this variable exists at all is to stop
-    /// an unattended machine from popping a window nobody is there to see;
-    /// silently defaulting a typo to `window` is exactly the failure this is
-    /// supposed to prevent.
+    /// Read hosted delivery from the registry selected by the launch file.
     pub fn from_env() -> Result<Option<Self>> {
-        match std::env::var_os(DELIVERY_ENV) {
-            None => Ok(None),
-            Some(value) => Self::parse(&value.to_string_lossy()).map(Some),
-        }
+        Ok(crate::UiLaunchFile::from_env()?
+            .filter(|launch| {
+                launch.provider_host.is_some() || launch.sessions_directory_path.is_some()
+            })
+            .map(|_| Self::Hosted))
     }
 
-    /// Which of the three deliveries a call uses, from the one flag and the
-    /// one variable.
-    ///
-    /// Priority is fixed and the same for every Provider:
-    /// `explicit > `[`DELIVERY_ENV`]` > window`.
-    ///
-    /// `explicit` is a person's own `--mode` flag, already parsed with
-    /// [`Self::parse`] — pass `None` when the flag was not given. **Do not**
-    /// give that flag a default value of its own: a default there is
-    /// indistinguishable from a person having typed `--mode window`, so
-    /// [`DELIVERY_ENV`] would never be consulted and an unattended run would
-    /// always pop a window.
-    ///
-    /// [`crate::UiDeliveryPlan::resolve`] is this call plus the executor, and
-    /// is what Providers normally want whether AFUI serves their router or
-    /// they name an existing page with [`crate::UiUpstream`]. This lower-level
-    /// call remains useful when the resolved word is needed before either
-    /// source is ready — or in a build where the executor is compiled out
-    /// altogether and the word is still on the command line.
+    /// Resolve explicit delivery, then registration in the launch file, then a window.
     pub fn resolve(explicit: Option<Self>) -> Result<Self> {
-        match explicit {
-            Some(mode) => Ok(mode),
-            None => Ok(Self::from_env()?.unwrap_or(Self::Window)),
+        Self::resolve_launch(explicit, crate::UiLaunchFile::from_env()?.as_ref())
+    }
+
+    pub(super) fn resolve_launch(
+        explicit: Option<Self>,
+        launch: Option<&crate::UiLaunchFile>,
+    ) -> Result<Self> {
+        let mode = explicit.unwrap_or_else(|| {
+            if launch.is_some_and(|file| {
+                file.provider_host.is_some() || file.sessions_directory_path.is_some()
+            }) {
+                Self::Hosted
+            } else {
+                Self::Window
+            }
+        });
+        if mode != Self::Hosted && launch.is_some_and(|file| file.hosted_transport.is_some()) {
+            return Err(Error::DeliveryModeNotOffered {
+                requested: mode,
+                offered: &[Self::Hosted],
+            });
         }
+        Ok(mode)
     }
 }
 
@@ -150,14 +140,22 @@ mod tests {
 
     use crate::ENV_LOCK as TEST_LOCK;
 
-    fn set_env(value: &str) {
-        // SAFETY: serialised by `TEST_LOCK`.
-        unsafe { std::env::set_var(DELIVERY_ENV, value) };
+    #[cfg(feature = "web")]
+    fn session_launch() -> crate::UiLaunchFileHandle {
+        let launch = crate::UiLaunchFile {
+            sessions_directory_path: Some(std::env::temp_dir()),
+            ..Default::default()
+        }
+        .write_temporary()
+        .unwrap();
+        // SAFETY: serialised by TEST_LOCK.
+        unsafe { std::env::set_var(crate::LAUNCH_FILE_ENV, launch.path()) };
+        launch
     }
 
     fn clear_env() {
-        // SAFETY: serialised by `TEST_LOCK`.
-        unsafe { std::env::remove_var(DELIVERY_ENV) };
+        // SAFETY: serialised by TEST_LOCK.
+        unsafe { std::env::remove_var(crate::LAUNCH_FILE_ENV) };
     }
 
     #[test]
@@ -168,13 +166,13 @@ mod tests {
         );
         assert_eq!(UiDeliveryMode::parse("link").unwrap(), UiDeliveryMode::Link);
         assert_eq!(
-            UiDeliveryMode::parse("session").unwrap(),
-            UiDeliveryMode::Session
+            UiDeliveryMode::parse("hosted").unwrap(),
+            UiDeliveryMode::Hosted
         );
         let error = UiDeliveryMode::parse("lan").unwrap_err().to_string();
         assert!(error.contains("window"), "{error}");
         assert!(error.contains("link"), "{error}");
-        assert!(error.contains("session"), "{error}");
+        assert!(error.contains("hosted"), "{error}");
     }
 
     /// The word a Provider reports is the word a person can type back.
@@ -183,7 +181,7 @@ mod tests {
         for mode in [
             UiDeliveryMode::Window,
             UiDeliveryMode::Link,
-            UiDeliveryMode::Session,
+            UiDeliveryMode::Hosted,
         ] {
             assert_eq!(UiDeliveryMode::parse(mode.as_str()).unwrap(), mode);
         }
@@ -197,7 +195,7 @@ mod tests {
         for mode in [
             UiDeliveryMode::Window,
             UiDeliveryMode::Link,
-            UiDeliveryMode::Session,
+            UiDeliveryMode::Hosted,
         ] {
             let description = mode.description();
             assert!(!description.is_empty());
@@ -209,8 +207,8 @@ mod tests {
     #[test]
     fn a_mode_serializes_as_the_word_it_parses_from() {
         assert_eq!(
-            serde_json::to_string(&UiDeliveryMode::Session).unwrap(),
-            "\"session\""
+            serde_json::to_string(&UiDeliveryMode::Hosted).unwrap(),
+            "\"hosted\""
         );
     }
 
@@ -222,42 +220,33 @@ mod tests {
     }
 
     #[test]
-    fn an_unrecognised_env_value_is_rejected_rather_than_silently_defaulted() {
+    fn an_invalid_launch_file_path_is_rejected() {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
-        set_env("lan");
-        let error = UiDeliveryMode::from_env().unwrap_err().to_string();
+        // SAFETY: serialised by TEST_LOCK.
+        unsafe { std::env::set_var(crate::LAUNCH_FILE_ENV, "") };
+        let result = UiDeliveryMode::from_env();
         clear_env();
-        // The one failure mode this variable exists to prevent: a typo must
-        // not read the same as "unset", which resolves to `window`.
-        assert!(error.contains("window"), "{error}");
-        assert!(error.contains("link"), "{error}");
-        assert!(error.contains("session"), "{error}");
+        assert!(matches!(result, Err(Error::LaunchFileInvalid(_))));
     }
 
     #[test]
-    fn an_empty_env_value_is_rejected_rather_than_treated_as_unset() {
-        let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
-        set_env("");
-        assert!(UiDeliveryMode::from_env().is_err());
-        clear_env();
-    }
-
-    #[test]
+    #[cfg(feature = "web")]
     fn resolve_prefers_the_explicit_mode_over_the_environment() {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
-        set_env("session");
+        let _launch = session_launch();
         let mode = UiDeliveryMode::resolve(Some(UiDeliveryMode::Window)).unwrap();
         clear_env();
         assert_eq!(mode, UiDeliveryMode::Window);
     }
 
     #[test]
+    #[cfg(feature = "web")]
     fn resolve_falls_back_to_the_environment_when_nothing_explicit_was_given() {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
-        set_env("session");
+        let _launch = session_launch();
         let mode = UiDeliveryMode::resolve(None).unwrap();
         clear_env();
-        assert_eq!(mode, UiDeliveryMode::Session);
+        assert_eq!(mode, UiDeliveryMode::Hosted);
     }
 
     #[test]
@@ -269,13 +258,12 @@ mod tests {
     }
 
     #[test]
-    fn resolve_propagates_an_unrecognised_environment_value() {
+    fn resolve_propagates_a_launch_file_error() {
         let _guard = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
-        set_env("lan");
-        let error = UiDeliveryMode::resolve(None).unwrap_err().to_string();
+        // SAFETY: serialised by TEST_LOCK.
+        unsafe { std::env::set_var(crate::LAUNCH_FILE_ENV, "") };
+        let result = UiDeliveryMode::resolve(None);
         clear_env();
-        assert!(error.contains("window"), "{error}");
-        assert!(error.contains("link"), "{error}");
-        assert!(error.contains("session"), "{error}");
+        assert!(matches!(result, Err(Error::LaunchFileInvalid(_))));
     }
 }

@@ -1,0 +1,137 @@
+{
+  "id": "data-model-a-null-is-stored-and-a-removal-is-named",
+  "title": "A null the provider writes is stored and read back as a null; only the places an update names in its removal are taken away.",
+  "wire": "afui-view",
+  "covers": [
+    "R-DATA-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "choice": "first",
+                  "note": "kept",
+                  "detail": {
+                    "a": 1,
+                    "b": 2
+                  }
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": {
+                      "@path": "/note"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/choice",
+          "value": null,
+          "revision": 1
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/choice",
+            "value": null
+          },
+          {
+            "path": "/note",
+            "value": "kept"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "remove": [
+            "/detail/a",
+            "/missing/place"
+          ],
+          "path": "/detail/c",
+          "value": 3,
+          "revision": 2
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/detail",
+            "value": {
+              "b": 2,
+              "c": 3
+            }
+          },
+          {
+            "path": "/choice",
+            "value": null
+          },
+          {
+            "path": "/missing",
+            "absent": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "remove": [
+            "/note"
+          ],
+          "revision": 3
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/note",
+            "absent": true
+          },
+          {
+            "path": "/choice",
+            "value": null
+          }
+        ],
+        "text": [
+          {
+            "component": "root",
+            "text": ""
+          }
+        ]
+      }
+    }
+  ]
+}

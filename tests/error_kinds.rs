@@ -13,14 +13,18 @@
 
 use std::collections::BTreeSet;
 
-use agent_first_ui::{Error, SAFE_MODE_HINT, UiErrorKind};
+use agent_first_ui::{Error, SAFE_MODE_HINT, UiErrorKind, UiTemplateOrigin};
 
 /// Every word `UiErrorKind` may be spelled as. Sorted, so a new entry is a
 /// visible line in a diff rather than an append nobody reads.
 const KINDS: &[&str] = &[
     "config_unreadable",
+    "contract_unsupported",
     "delivery_mode_invalid",
     "delivery_mode_not_offered",
+    "endpoint_denied",
+    "endpoint_invalid",
+    "endpoint_mismatch",
     "frontend_incompatible",
     "frontend_unreadable",
     "frontend_unsafe",
@@ -32,9 +36,16 @@ const KINDS: &[&str] = &[
     "runtime_blob",
     "runtime_busy",
     "runtime_closed",
-    "runtime_message_too_large",
+    "runtime_frame_too_large",
     "runtime_misconfigured",
+    "runtime_participant_unknown",
     "runtime_payload",
+    "runtime_unavailable",
+    "session_context_invalid",
+    "transport_interrupted",
+    "transport_limit",
+    "transport_unavailable",
+    "transport_unsupported",
     "upstream_not_proxyable",
     "window_unavailable",
     "window_wait_failed",
@@ -44,24 +55,41 @@ const KINDS: &[&str] = &[
 /// and every reachable code is in the list.
 fn one_of_each() -> Vec<Error> {
     vec![
+        Error::EndpointInvalid,
+        Error::EndpointDenied,
+        Error::EndpointMismatch,
+        Error::TransportUnsupported,
+        Error::TransportUnavailable,
+        Error::TransportInterrupted,
+        Error::TransportLimit,
+        Error::RuntimeUnavailable,
         Error::InvalidTtl,
+        Error::ContractUnsupported {
+            contract: "tool_manifest",
+            requires: agent_first_ui::UiVersion::new(1, 1),
+            implemented: agent_first_ui::UiVersion::new(1, 0),
+        },
+        Error::InvalidSessionContext,
         Error::InvalidDeliveryMode {
             value: "lan".to_owned(),
         },
         Error::DeliveryModeNotOffered {
             requested: agent_first_ui::UiDeliveryMode::Link,
+            offered: &[agent_first_ui::UiDeliveryMode::Hosted],
         },
         Error::UpstreamDeliveryRequiresHttp { mode: "link" },
         Error::LinkAddressUnavailable(std::io::Error::other("no address")),
-        Error::FrontendManifest {
+        Error::PackManifest {
+            manifest: "frontend.json",
             message: "bad json".to_owned(),
+            findings: Vec::new(),
         },
         Error::FrontendIncompatible {
-            provider_id: "reviewer".to_owned(),
-            ui_kind: "console".to_owned(),
+            provider_slug: "reviewer".to_owned(),
+            ui_kind_slug: "console".to_owned(),
             frontend_id: "custom".to_owned(),
-            declared: "2".to_owned(),
-            implemented: "1".to_owned(),
+            declared: agent_first_ui::UiVersion::new(2, 0),
+            implemented: agent_first_ui::UiVersion::new(1, 0),
         },
         Error::FrontendScript {
             label: "page.html.j2".to_owned(),
@@ -70,6 +98,8 @@ fn one_of_each() -> Vec<Error> {
         Error::PageRender {
             frontend_id: Some("custom".to_owned()),
             template: "page.html.j2".to_owned(),
+            frontend_path: Some("page.html.j2".to_owned()),
+            origin: Some(UiTemplateOrigin::Override),
             detail: "undefined value".to_owned(),
         },
         Error::PageIncomplete {
@@ -78,13 +108,21 @@ fn one_of_each() -> Vec<Error> {
         },
         Error::SessionRuntimeBlobsDisabled,
         Error::SessionRuntimeBusy,
+        Error::SessionRuntimeParticipantUnknown,
         Error::SessionRuntimeClosed,
-        Error::SessionRuntimeMessageTooLarge {
+        Error::SessionRuntimeFrameTooLarge {
             size_bytes: 2,
             max_bytes: 1,
         },
         Error::InvalidSessionRuntimeCapacity,
-        Error::SessionRuntimeDecode(serde_json::from_str::<serde_json::Value>("{").unwrap_err()),
+        Error::SessionRuntimeRefused {
+            code: "requests_full".to_owned(),
+            message: "too many pending requests".to_owned(),
+        },
+        Error::ViewInvalid {
+            code: "asset_undeclared".to_owned(),
+            message: "image asset is not declared".to_owned(),
+        },
         Error::ConfigDirectoryUnavailable,
         Error::WindowBinaryNotFound,
         Error::WindowWait(std::io::Error::other("wait")),
@@ -172,11 +210,15 @@ fn only_a_failure_an_override_could_have_caused_suggests_turning_overrides_off()
     let from_override = Error::PageRender {
         frontend_id: Some("custom".to_owned()),
         template: "page.html.j2".to_owned(),
+        frontend_path: Some("page.html.j2".to_owned()),
+        origin: Some(UiTemplateOrigin::Override),
         detail: "undefined value".to_owned(),
     };
     let from_builtin = Error::PageRender {
         frontend_id: None,
         template: "page.html.j2".to_owned(),
+        frontend_path: Some("page.html.j2".to_owned()),
+        origin: Some(UiTemplateOrigin::Fallback),
         detail: "undefined value".to_owned(),
     };
     assert_eq!(from_override.hint(), Some(SAFE_MODE_HINT));

@@ -1,0 +1,29 @@
+{"title": {% set first = (questions[0].question | lines | map("trim") | select | first) | replace("\t", " ") %}{{ first if first | length <= 80 else first[:79] ~ "…" }},
+ "assets": { {% set seen = namespace(any=false) %}{% for b in context | default([]) %}{% if b.type == "image" %}{% if seen.any %},{% endif %}{% set seen.any = true %}{{ "image_" ~ loop.index0 }}: {{ b.path }}{% endif %}{% endfor %} },
+ "messages": [
+  {"update_components":{"components":[
+   {"id":"form","component":"Form","primary_action":"submit","actions":["cancel"],"children":[
+    {% for b in context | default([]) %}{{ "context_" ~ loop.index0 }},{% endfor %}
+    {% for q in questions %}{{ "question_" ~ loop.index0 }}{% if q.options | default([]) %},{{ "choices_" ~ loop.index0 }}{% elif q.allow_custom | default(true) %},{{ "written_" ~ loop.index0 }}{% endif %}{% if not loop.last %},{% endif %}{% endfor %}
+    ]}
+   {% for b in context | default([]) %},
+   {% if b.type == "image" %}{"id":{{ "context_" ~ loop.index0 }},"component":"Image","url":{{ "asset:image_" ~ loop.index0 }},"description":{{ b.title }}}
+   {% elif b.type == "list" %}{"id":{{ "context_" ~ loop.index0 }},"component":"Text","text":{{ "• " ~ (b["items"] | join("\n• ")) }}}
+   {% elif b.type == "table" %}{"id":{{ "context_" ~ loop.index0 }},"component":"Text","text":{{ ([b.columns | join(" | ")] + (b.rows | map("join", " | ") | list)) | join("\n") }}}
+   {% else %}{"id":{{ "context_" ~ loop.index0 }},"component":"Text","text":{{ b.text }}}
+   {% endif %}{% endfor %}
+   {% for q in questions %}{% set i = loop.index0 %},
+   {"id":{{ "question_" ~ i }},"component":"Text","heading":{{ 1 if loop.first else 2 }},"text":{{ q.question }}}
+   {% if q.options | default([]) %},{"id":{{ "choices_" ~ i }},"component":"ChoiceInput","multiple":{{ q.multiple | default(false) }},"options":[
+    {% for o in q.options %}{% set detail = o.description | default("") %}{% set recommended = o.recommended | default(false) %}
+    {"label":{{ o.label }},"value":{{ o.id }}{% if detail or recommended %},"description":{{ detail ~ " (Recommended)" if detail and recommended else "Recommended" if recommended else detail }}{% endif %}}{% if not loop.last %},{% endif %}{% endfor %}
+   ],"value":{"@path":{{ "/answers/" ~ i ~ "/choice" }}}{% if q.allow_custom | default(true) %},"custom":{{ "written_" ~ i }}{% endif %}}{% endif %}
+   {% if q.allow_custom | default(true) %},{"id":{{ "written_" ~ i }},"component":"TextInput","label":"Write your own","value":{"@path":{{ "/answers/" ~ i ~ "/text" }}},"multiline":true}{% endif %}
+   {% endfor %}
+   ,
+   {"id":"cancel","component":"Button","label":"Cancel","action":{"event":{"name":"cancel","context":{}}}},
+   {"id":"submit","component":"Button","variant":"primary","label":"Submit answer","action":{"event":{"name":"submit","context":{"answers":{"@path":"/answers"}}}}}
+  ]}},
+  {"update_data_model":{"value":{"answers":[{% for q in questions %}{"choice":{{ [] if q.multiple | default(false) else none }},"text":""}{% if not loop.last %},{% endif %}{% endfor %}]}}},
+  {"update_view":{"content":["form"]}}
+ ]}

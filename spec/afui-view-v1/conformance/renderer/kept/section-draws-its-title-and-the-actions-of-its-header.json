@@ -1,0 +1,198 @@
+{
+  "id": "section-draws-its-title-and-the-actions-of-its-header",
+  "title": "A Section shows its title and description with its primary action and actions in its header, in a Form as a group of fields and in a List as a section of entries; its actions work once each.",
+  "wire": "afui-view",
+  "covers": [
+    "R-SECTION-1",
+    "R-SECTION-2",
+    "R-LIST-3"
+  ],
+  "viewport": {
+    "width": 800,
+    "height": 600
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "dir": ""
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "form",
+                      "list"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "form",
+                    "component": "Form",
+                    "children": [
+                      "grp"
+                    ]
+                  },
+                  {
+                    "id": "grp",
+                    "component": "Section",
+                    "title": "Output",
+                    "description": "Where finished clips go.",
+                    "primary_action": "add",
+                    "actions": [
+                      "more"
+                    ],
+                    "children": [
+                      "dir"
+                    ]
+                  },
+                  {
+                    "id": "dir",
+                    "component": "TextInput",
+                    "label": "Folder",
+                    "value": {
+                      "@path": "/dir"
+                    }
+                  },
+                  {
+                    "id": "add",
+                    "component": "Button",
+                    "label": "Add source",
+                    "action": {
+                      "event": {
+                        "name": "add",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "more",
+                    "component": "Button",
+                    "label": "Options",
+                    "action": {
+                      "event": {
+                        "name": "more",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "list",
+                    "component": "List",
+                    "children": [
+                      "ls"
+                    ]
+                  },
+                  {
+                    "id": "ls",
+                    "component": "Section",
+                    "title": "Today",
+                    "children": [
+                      "e1"
+                    ]
+                  },
+                  {
+                    "id": "e1",
+                    "component": "Item",
+                    "title": "Entry one"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text_includes": [
+          "Output",
+          "Where finished clips go.",
+          "Add source",
+          "Options",
+          "Today",
+          "Entry one"
+        ],
+        "headings": [],
+        "geometry": [
+          {
+            "relation": "inside",
+            "targets": [
+              {
+                "component": "add"
+              },
+              {
+                "component": "grp",
+                "part": "header"
+              }
+            ]
+          },
+          {
+            "relation": "below",
+            "targets": [
+              {
+                "component": "grp",
+                "part": "header"
+              },
+              {
+                "component": "dir"
+              }
+            ]
+          },
+          {
+            "relation": "below",
+            "targets": [
+              {
+                "component": "ls",
+                "part": "header"
+              },
+              {
+                "component": "e1"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "add",
+      "expect": {
+        "actions_sent": 1,
+        "last_action": {
+          "name": "add",
+          "source_component": "add",
+          "context": {}
+        }
+      }
+    },
+    {
+      "op": "reply",
+      "kind": "result"
+    },
+    {
+      "op": "activate",
+      "component": "more",
+      "expect": {
+        "actions_sent": 2
+      }
+    }
+  ]
+}

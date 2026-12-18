@@ -1,12 +1,15 @@
 //! The same AFUI delivery executor applied to a page another listener serves.
 
-#![cfg(feature = "session")]
+#![cfg(feature = "web")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+#[path = "support/launch.rs"]
+mod launch;
 
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use agent_first_ui::{CONFIG_DIR_ENV, NO_REGISTRY_ENV, UiDeliveryMode, UiDeliveryPlan, UiUpstream};
+use agent_first_ui::{UiDeliveryMode, UiDeliveryPlan, UiUpstream};
 use axum::Router;
 
 fn config_root() -> &'static tempfile::TempDir {
@@ -21,8 +24,10 @@ fn config_root() -> &'static tempfile::TempDir {
         // SAFETY: initialized once before any test in this binary creates a
         // delivery; every test enters through this helper.
         unsafe {
-            std::env::set_var(CONFIG_DIR_ENV, root.path());
-            std::env::set_var(NO_REGISTRY_ENV, "1");
+            std::env::set_var(
+                agent_first_ui::LAUNCH_FILE_ENV,
+                launch::configuration(root.path()),
+            );
         }
         root
     })
@@ -54,7 +59,7 @@ async fn upstream_link_returns_only_the_afui_shell_url_and_uses_global_attention
         .unwrap();
 
     assert_eq!(active.mode(), UiDeliveryMode::Link);
-    assert_eq!(active.metadata().provider_id, "inspector");
+    assert_eq!(active.metadata().provider_slug, "inspector");
     let link_url = active.link_url_secret().expect("AFUI Link URL");
     assert!(link_url.starts_with("http://"), "{link_url}");
     assert!(!link_url.contains(source_secret), "{link_url}");
@@ -67,7 +72,7 @@ async fn upstream_link_returns_only_the_afui_shell_url_and_uses_global_attention
 async fn upstream_session_has_no_afui_delivery_deadline() {
     config_root();
     let source_url = upstream_url("session-source").await;
-    let active = UiDeliveryPlan::resolve(Some(UiDeliveryMode::Session))
+    let active = UiDeliveryPlan::resolve(Some(UiDeliveryMode::Hosted))
         .unwrap()
         .start_upstream(UiUpstream::new("inspector", "takeover", source_url).unwrap())
         .await

@@ -1,0 +1,82 @@
+[
+  {
+    "kind": "welcome",
+    "welcome": {
+      "last_received": 3,
+      "limits": {
+        "coalesce_interval_ms": 16,
+        "keepalive_interval_ms": 15000,
+        "keepalive_timeout_ms": 45000,
+        "max_bytes_connections": 4,
+        "max_concurrent_reads": 16,
+        "max_frame_bytes": 16777216,
+        "max_host_requests": 32,
+        "max_message_bytes": 1048576,
+        "max_ordered_backlog": 128,
+        "max_participant_value_bytes": 4096,
+        "max_participant_value_keys": 16,
+        "max_provider_requests": 32,
+        "max_read_bytes": 262144,
+        "max_watch_key_bytes": 4096,
+        "max_watch_keys": 1024
+      },
+      "metadata": {
+        "context": "project-one",
+        "declaration": {
+          "cardinality": "singleton",
+          "contract": "inspector.inventory",
+          "default_panel": "inventory",
+          "panels": [
+            {
+              "id": "inventory",
+              "reads_focus": [
+                "inspector:item"
+              ],
+              "requests_focus": [
+                "inspector:item"
+              ],
+              "title": "Inventory"
+            },
+            {
+              "id": "detail",
+              "reads_focus": [
+                "inspector:item"
+              ],
+              "title": "Detail"
+            }
+          ],
+          "requires": {
+            "extensions": {
+              "x:chart": "1.0"
+            },
+            "version": "1.2"
+          },
+          "schemas": {
+            "state": "schemas/state.json"
+          }
+        },
+        "provider_slug": "inspector",
+        "session_id": "0123456789abcdef0123456789abcdef",
+        "ui_kind_slug": "inventory",
+        "view": {
+          "assets": {
+            "logo": {
+              "media_type": "image/png",
+              "ref_id": "b1",
+              "size_bytes": 68,
+              "url": "__afui/bytes/b1"
+            }
+          },
+          "labels": {
+            "confirm_accept": "Approve"
+          }
+        }
+      },
+      "protocol": {
+        "version": "2.0"
+      },
+      "remote": true,
+      "restarted": true
+    }
+  }
+]

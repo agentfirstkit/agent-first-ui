@@ -1,0 +1,231 @@
+{
+  "id": "observed-model-paths-follow-writes",
+  "title": "Bound values follow descendant writes, array deletion, and replacements at ancestor paths.",
+  "wire": "afui-view",
+  "covers": [
+    "R-DATA-1",
+    "R-DATA-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "entries": [
+                    {
+                      "name": "first"
+                    },
+                    {
+                      "name": "second"
+                    }
+                  ],
+                  "a/b": {
+                    "x~y": "encoded"
+                  }
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "list",
+                      "escaped",
+                      "selection"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "list",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/entries"
+                      },
+                      "component": "entry"
+                    }
+                  },
+                  {
+                    "id": "entry",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/name"
+                    }
+                  },
+                  {
+                    "id": "escaped",
+                    "component": "Text",
+                    "text": {
+                      "@path": "/a~1b/x~0y"
+                    }
+                  },
+                  {
+                    "id": "selection",
+                    "component": "Text",
+                    "text": {
+                      "@call": "format_string",
+                      "args": {
+                        "value": "Entries: {entries}",
+                        "with": {
+                          "entries": {
+                            "@path": "/entries"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "entry",
+            "text": "second",
+            "instance": "/entries/1"
+          },
+          {
+            "component": "escaped",
+            "text": "encoded"
+          }
+        ],
+        "instances": [
+          {
+            "component": "entry",
+            "count": 2
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/entries/1/name",
+          "value": "changed",
+          "revision": 1
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "entry",
+            "text": "changed",
+            "instance": "/entries/1"
+          },
+          {
+            "component": "selection",
+            "text": "Entries: [{\"name\":\"first\"},{\"name\":\"changed\"}]"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "remove": [
+            "/entries/0"
+          ],
+          "revision": 2
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/entries",
+            "value": [
+              {
+                "name": "changed"
+              }
+            ]
+          }
+        ],
+        "text": [
+          {
+            "component": "entry",
+            "text": "changed",
+            "instance": "/entries/0"
+          }
+        ],
+        "instances": [
+          {
+            "component": "entry",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/a~1b",
+          "value": {
+            "x~y": "replaced"
+          },
+          "revision": 3
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "escaped",
+            "text": "replaced"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "value": {
+            "entries": [
+              {
+                "name": "fresh"
+              }
+            ],
+            "a/b": {
+              "x~y": "root value"
+            }
+          },
+          "revision": 4
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "entry",
+            "text": "fresh",
+            "instance": "/entries/0"
+          },
+          {
+            "component": "escaped",
+            "text": "root value"
+          }
+        ],
+        "reports": []
+      }
+    }
+  ]
+}

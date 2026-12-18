@@ -1,0 +1,218 @@
+{
+  "title": "Release notes",
+  "default_panel": "releases",
+  "panels": {
+    "releases": [
+      {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Section",
+              "children": [
+                "intro",
+                "notes",
+                "search",
+                "tabs",
+                "dialog"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "intro",
+              "component": "Text",
+              "heading": 1,
+              "text": "Release notes"
+            },
+            {
+              "id": "notes",
+              "component": "Markdown",
+              "text": {
+                "@path": "/notes"
+              }
+            },
+            {
+              "id": "search",
+              "component": "TextInput",
+              "label": "Find a release",
+              "content_type": "search",
+              "value": {
+                "@path": "/query"
+              }
+            },
+            {
+              "id": "tabs",
+              "component": "Tabs",
+              "children": [
+                "tabs_tab_0",
+                "tabs_tab_1"
+              ]
+            },
+            {
+              "id": "tabs_tab_0",
+              "component": "Tab",
+              "title": "Changes",
+              "children": [
+                "pane_changes"
+              ]
+            },
+            {
+              "id": "tabs_tab_1",
+              "component": "Tab",
+              "title": "Known issues",
+              "children": [
+                "pane_issues"
+              ]
+            },
+            {
+              "id": "pane_changes",
+              "component": "Text",
+              "text": "Faster start, and a smaller download."
+            },
+            {
+              "id": "pane_issues",
+              "component": "Text",
+              "text": "None are known."
+            },
+            {
+              "id": "dialog",
+              "component": "Section",
+              "primary_action": "create_btn",
+              "actions": [
+                "reset_btn"
+              ],
+              "title": "Details",
+              "children": [
+                "dialog_body"
+              ]
+            },
+            {
+              "id": "dialog_body",
+              "component": "Section",
+              "children": [
+                "name",
+                "contact",
+                "refs",
+                "kind"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "name",
+              "component": "TextInput",
+              "label": "Name",
+              "description": "Shown in the list of releases.",
+              "value": {
+                "@path": "/draft/name"
+              },
+              "@checks": [
+                {
+                  "condition": {
+                    "@call": "required",
+                    "args": {
+                      "value": {
+                        "@path": "/draft/name"
+                      }
+                    }
+                  },
+                  "message": "A release needs a name"
+                }
+              ]
+            },
+            {
+              "id": "contact",
+              "component": "TextInput",
+              "label": "Contact",
+              "content_type": "email",
+              "value": {
+                "@path": "/draft/contact"
+              }
+            },
+            {
+              "id": "refs",
+              "component": "FileInput",
+              "label": "Screenshots",
+              "accept": [
+                "image/*"
+              ],
+              "multiple": true,
+              "value": {
+                "@path": "/draft/refs"
+              }
+            },
+            {
+              "id": "kind",
+              "component": "ChoiceInput",
+              "label": "Channel",
+              "options": [
+                {
+                  "label": "Stable",
+                  "value": "stable"
+                },
+                {
+                  "label": "Beta",
+                  "value": "beta"
+                },
+                {
+                  "label": "Nightly",
+                  "value": "nightly"
+                }
+              ],
+              "value": {
+                "@path": "/draft/kind"
+              }
+            },
+            {
+              "id": "create_btn",
+              "component": "Button",
+              "label": "Create",
+              "action": {
+                "event": {
+                  "name": "create_release",
+                  "context": {}
+                }
+              },
+              "variant": "primary"
+            },
+            {
+              "id": "reset_btn",
+              "component": "Button",
+              "label": "Reset",
+              "action": {
+                "event": {
+                  "name": "reset_release",
+                  "context": {}
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "update_view": {
+          "content": [
+            "root"
+          ]
+        }
+      },
+      {
+        "update_data_model": {
+          "value": {
+            "notes": "## Highlights\n\nThis release starts **faster** and downloads *less*.\n\n- Smaller bundles\n- A quieter [changelog](https://example.net/changelog)\n\n### Upgrading\n\nRun `upgrade` and restart.",
+            "query": "",
+            "tab": "pane_changes",
+            "dialog_open": true,
+            "draft": {
+              "name": "",
+              "contact": "",
+              "refs": [],
+              "kind": [
+                "stable"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+}

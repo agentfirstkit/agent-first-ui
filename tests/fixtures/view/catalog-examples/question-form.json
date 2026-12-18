@@ -1,0 +1,272 @@
+{
+  "title": "Rollout decision",
+  "default_panel": "question",
+  "panels": {
+    "question": [
+      {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Section",
+              "children": [
+                "title",
+                "context",
+                "risk",
+                "shot",
+                "shot_caption",
+                "strategy",
+                "strategy_custom",
+                "scope",
+                "notes",
+                "acknowledge",
+                "docs",
+                "actions"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "title",
+              "component": "Text",
+              "heading": 1,
+              "text": "Choose a rollout approach"
+            },
+            {
+              "id": "context",
+              "component": "FactList",
+              "facts": [
+                {
+                  "label": "Service",
+                  "value": "notification-router"
+                },
+                {
+                  "label": "Environment",
+                  "value": "staging"
+                },
+                {
+                  "label": "Owner",
+                  "value": "platform-team"
+                },
+                {
+                  "label": "Window",
+                  "value": {
+                    "@call": "format_date",
+                    "args": {
+                      "value": "2026-12-01T02:00:00Z",
+                      "date_style": "medium",
+                      "time_style": "short"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "risk",
+              "component": "Callout",
+              "level": "warning",
+              "title": "Traffic impact",
+              "text": "The first stage routes 12% of live traffic through the new path."
+            },
+            {
+              "id": "shot",
+              "component": "Image",
+              "url": "asset:gallery-image",
+              "description": "Landscape illustration",
+              "variant": "figure"
+            },
+            {
+              "id": "shot_caption",
+              "component": "Text",
+              "text": "Illustration for the rollout decision",
+              "variant": "caption"
+            },
+            {
+              "id": "strategy",
+              "component": "ChoiceInput",
+              "label": "How should the rollout proceed?",
+              "options": [
+                {
+                  "label": "Staged, 12% then 50% then all",
+                  "value": "staged",
+                  "description": "The recommended option keeps the rollback path open."
+                },
+                {
+                  "label": "All at once",
+                  "value": "all_at_once"
+                },
+                {
+                  "label": "Something else",
+                  "value": "custom"
+                }
+              ],
+              "value": {
+                "@path": "/answer/strategy"
+              },
+              "@checks": [
+                {
+                  "condition": {
+                    "@call": "required",
+                    "args": {
+                      "value": {
+                        "@path": "/answer/strategy"
+                      }
+                    }
+                  },
+                  "message": "Choose an approach."
+                }
+              ]
+            },
+            {
+              "id": "strategy_custom",
+              "component": "TextInput",
+              "label": "Describe the approach",
+              "value": {
+                "@path": "/answer/custom"
+              },
+              "visible": {
+                "@call": "contains",
+                "args": {
+                  "items": {
+                    "@path": "/answer/strategy"
+                  },
+                  "item": "custom"
+                }
+              },
+              "multiline": true
+            },
+            {
+              "id": "scope",
+              "component": "ChoiceInput",
+              "label": "Regions to include",
+              "options": [
+                {
+                  "label": "North",
+                  "value": "north"
+                },
+                {
+                  "label": "South",
+                  "value": "south"
+                },
+                {
+                  "label": "East",
+                  "value": "east"
+                }
+              ],
+              "value": {
+                "@path": "/answer/regions"
+              },
+              "multiple": true
+            },
+            {
+              "id": "notes",
+              "component": "TextInput",
+              "label": "Notes for the reviewer",
+              "description": "Optional. Shown with the decision.",
+              "value": {
+                "@path": "/answer/notes"
+              },
+              "multiline": true
+            },
+            {
+              "id": "acknowledge",
+              "component": "BooleanInput",
+              "label": "I reviewed the traffic impact",
+              "value": {
+                "@path": "/answer/acknowledged"
+              },
+              "@checks": [
+                {
+                  "condition": {
+                    "@path": "/answer/acknowledged"
+                  },
+                  "message": "Confirm that you reviewed the impact."
+                }
+              ]
+            },
+            {
+              "id": "docs",
+              "component": "Link",
+              "text": "Open the rollout runbook",
+              "url": "https://example.com/runbooks/rollout"
+            },
+            {
+              "id": "actions",
+              "component": "Section",
+              "children": [
+                "cancel",
+                "submit"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "cancel",
+              "component": "Button",
+              "label": "Cancel",
+              "action": {
+                "event": {
+                  "name": "cancel",
+                  "context": {}
+                }
+              }
+            },
+            {
+              "id": "submit",
+              "component": "Button",
+              "variant": "primary",
+              "label": "Submit decision",
+              "@checks": [
+                {
+                  "condition": {
+                    "@call": "required",
+                    "args": {
+                      "value": {
+                        "@path": "/answer/strategy"
+                      }
+                    }
+                  }
+                },
+                {
+                  "condition": {
+                    "@path": "/answer/acknowledged"
+                  }
+                }
+              ],
+              "action": {
+                "event": {
+                  "name": "submit",
+                  "context": {
+                    "answer": {
+                      "@path": "/answer"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "update_view": {
+          "content": [
+            "root"
+          ]
+        }
+      },
+      {
+        "update_data_model": {
+          "value": {
+            "answer": {
+              "strategy": [],
+              "custom": "",
+              "regions": [
+                "north"
+              ],
+              "notes": "",
+              "acknowledged": false
+            }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -10,7 +10,7 @@
 //! for it to mint.
 //!
 //! Until this existed, that meant the panel could not appear in `afui session
-//! list` and could not be reached by `afui session serve` — so the case that
+//! list` and could not be reached by `afui host serve` — so the case that
 //! motivates the whole remote shell (an unattended fetch hits a bot wall and a
 //! person has to solve it from a phone) was the one case the shell could not
 //! show. This is §4.6 clause 1's other half: a session gives a web UI either by
@@ -18,7 +18,7 @@
 //!
 //! AFUI still owns how this session reaches a person. [`crate::UiDeliveryPlan`]
 //! opens its local window, wraps it in the same fixed-session remote page used
-//! by every `link`, or only registers it for `session`. What AFUI cannot own is
+//! by every `link`, or only registers it for `hosted`. What AFUI cannot own is
 //! the credential inside the upstream URL: whoever serves that URL minted it
 //! and is responsible for keeping it live for the announced session and
 //! revoking it when the session ends.
@@ -27,9 +27,9 @@
 //! [`crate::UiSessionEntry`] a served session writes, so anything reading that
 //! list — the CLI, the remote shell — never learns which kind it is holding.
 
-use crate::frontend::validate_identifier;
+use crate::UiSessionId;
+use crate::identifier::validate_slug;
 use crate::registry::{self, RegistryHandle};
-use crate::session::UiSessionId;
 use crate::{Error, Result, UiSessionMetadata};
 
 /// A live UI that this process does not serve, ready to be announced.
@@ -62,6 +62,7 @@ pub struct UiUpstream {
     metadata: UiSessionMetadata,
     subject: Option<String>,
     access_url: String,
+    registry_directory: Option<std::path::PathBuf>,
 }
 
 /// One announced upstream, listed for as long as this is held.
@@ -75,6 +76,7 @@ pub struct AnnouncedUiUpstream {
     metadata: UiSessionMetadata,
     subject: Option<String>,
     access_url: String,
+    restored_from: Option<String>,
     /// Withdraws the entry from the cross-process registry when dropped.
     _announcement: RegistryHandle,
 }
@@ -101,23 +103,41 @@ impl UiUpstream {
     /// browser-side artefact that never reaches the server and would only
     /// mislead whoever read it back.
     pub fn new(
-        provider_id: impl Into<String>,
-        ui_kind: impl Into<String>,
+        provider_slug: impl Into<String>,
+        ui_kind_slug: impl Into<String>,
         access_url_secret: impl AsRef<str>,
     ) -> Result<Self> {
-        let provider_id = provider_id.into();
-        let ui_kind = ui_kind.into();
-        validate_identifier("provider_id", &provider_id)?;
-        validate_identifier("ui_kind", &ui_kind)?;
+        let provider_slug = provider_slug.into();
+        let ui_kind_slug = ui_kind_slug.into();
+        validate_slug("provider_slug", &provider_slug)?;
+        validate_slug("ui_kind_slug", &ui_kind_slug)?;
         Ok(Self {
             metadata: UiSessionMetadata {
-                provider_id,
-                ui_kind,
+                provider_slug,
+                ui_kind_slug,
+                declaration: None,
+                view: None,
                 session_id: UiSessionId::generate()?,
+                context: crate::context::from_env()?,
             },
             subject: None,
             access_url: normalise_upstream_url(access_url_secret.as_ref())?,
+            registry_directory: None,
         })
+    }
+
+    /// Declare the type contract for this externally served surface.
+    pub fn with_declaration(mut self, declaration: crate::UiSurfaceDeclaration) -> Result<Self> {
+        declaration.validate()?;
+        self.metadata.declaration = Some(declaration);
+        Ok(self)
+    }
+
+    /// Override the inherited launcher label with 1–256 Unicode characters,
+    /// excluding control characters. This is not a credential; do not put secrets here.
+    pub fn with_context(mut self, context: impl Into<String>) -> Result<Self> {
+        self.metadata.context = Some(crate::context::validate(context.into())?);
+        Ok(self)
     }
 
     /// Name what this session is about, in the Provider's own words.
@@ -135,16 +155,22 @@ impl UiUpstream {
         &self.metadata
     }
 
+    /// Register this upstream in an explicit sessions directory.
+    #[must_use]
+    pub fn with_registry_directory(mut self, directory: impl Into<std::path::PathBuf>) -> Self {
+        self.registry_directory = Some(directory.into());
+        self
+    }
+
     /// Publish this session so other processes can see it.
     ///
     /// Fails loudly when the entry cannot be written, as a served session's
-    /// `session` delivery does. A window or a link would still reach the
+    /// `hosted` delivery does. A window or a link would still reach the
     /// person without the listing, but here it is the entire delivery, and an
     /// announcement nobody can see is not a degraded outcome, it is no
-    /// outcome. `AFUI_NO_REGISTRY` is still honoured: opting out is a
-    /// decision rather than a failure, so it succeeds and lists nothing.
+    /// outcome.
     pub fn announce(self) -> Result<AnnouncedUiUpstream> {
-        self.announce_for_delivery(crate::UiDeliveryMode::Session)
+        self.announce_for_delivery(crate::UiDeliveryMode::Hosted)
     }
 
     /// Publish for one AFUI delivery.
@@ -162,21 +188,24 @@ impl UiUpstream {
                 mode: mode.as_str(),
             });
         }
-        self.announce_with(mode == crate::UiDeliveryMode::Session, proxyable)
+        self.announce_with(mode == crate::UiDeliveryMode::Hosted, proxyable)
     }
 
     fn announce_with(self, strict: bool, publishable: bool) -> Result<AnnouncedUiUpstream> {
         // No signal here: an announced upstream has no `T` for the automatic
         // half of `waits_for_decision` to read and, unlike `UiSession`, no
         // builder to declare it explicitly. See docs/providers.md.
+        let restored_from = crate::launch::restored_from_session_id();
         let announcement = if publishable {
-            match registry::publish(
+            let entry = registry::session_entry(
                 &self.metadata,
                 self.subject.clone(),
                 false,
                 &self.access_url,
                 None,
-            ) {
+                restored_from.clone(),
+            )?;
+            match registry::publish_in(self.registry_directory.as_deref(), &entry) {
                 Ok(announcement) => announcement,
                 Err(error) if strict => return Err(error),
                 Err(_) => registry::unpublished(),
@@ -188,6 +217,7 @@ impl UiUpstream {
             metadata: self.metadata,
             subject: self.subject,
             access_url: self.access_url,
+            restored_from,
             _announcement: announcement,
         })
     }
@@ -207,28 +237,23 @@ impl AnnouncedUiUpstream {
 
     /// The same private entry the cross-process registry holds, for an
     /// AFUI-owned direct Link page restricted to this one upstream.
-    pub(crate) fn remote_entry(&self) -> crate::UiSessionEntry {
-        crate::UiSessionEntry {
-            session_id: self.metadata.session_id.as_str().to_owned(),
-            provider_id: self.metadata.provider_id.clone(),
-            ui_kind: self.metadata.ui_kind.clone(),
-            subject: self.subject.clone(),
-            waits_for_decision: false,
-            access_url_secret: self.access_url.clone(),
-            window_url_secret: None,
-            announced_at_epoch_ms: 0,
-            owner_pid: std::process::id(),
-        }
+    pub(crate) fn remote_entry(&self) -> Result<crate::UiSessionEntry> {
+        crate::registry::session_entry(
+            &self.metadata,
+            self.subject.clone(),
+            false,
+            &self.access_url,
+            None,
+            self.restored_from.clone(),
+        )
     }
 }
 
 /// Check a foreign URL is one this crate can hand to a browser, and give it the
 /// trailing-slash-free shape the rest of the crate stores.
 ///
-/// The path matters twice over: [`crate::UiSessionEntry`] finds the authority to
-/// probe by splitting at the first `/`, and the proxy splits the same URL into a
-/// prefix it prepends to every forwarded request. A URL with a query but no path
-/// would make the first of those read the query as part of the host.
+/// The proxy uses the path as the prefix for forwarded requests. An empty
+/// path becomes `/` before any query string.
 fn normalise_upstream_url(supplied: &str) -> Result<String> {
     let invalid = || Error::InvalidUpstreamUrl;
     let (scheme, rest) = supplied
@@ -260,8 +285,7 @@ fn normalise_upstream_url(supplied: &str) -> Result<String> {
     }
     if host.starts_with('[')
         && host
-            .strip_prefix('[')
-            .and_then(|host| host.strip_suffix(']'))
+            .strip_circumfix('[', ']')
             .and_then(|host| host.parse::<std::net::Ipv6Addr>().ok())
             .is_none()
     {
@@ -272,11 +296,8 @@ fn normalise_upstream_url(supplied: &str) -> Result<String> {
         None => (remainder, None),
     };
     let path = if path.is_empty() { "/" } else { path };
-    // The port the scheme implies, written out: the registry's liveness probe
-    // and the proxy both connect to the authority as stored, and a socket
-    // address needs a port where a browser would assume one. Without it an
-    // announced `http://localhost/panel` reads as unreachable and is pruned
-    // the first time anyone lists sessions.
+    // The proxy uses the stored authority as a socket address, which needs
+    // an explicit port even when a browser would infer it from the scheme.
     let default_port = if scheme == "http" { 80 } else { 443 };
     let authority = if port.is_empty() {
         crate::lan::authority_with_port(authority, default_port)
@@ -324,8 +345,6 @@ mod tests {
 
     #[test]
     fn a_url_with_no_path_still_has_one_before_its_query() {
-        // Without this the registry's liveness probe would take
-        // `127.0.0.1:9222?handoff_secret=deadbeef` for a host name.
         assert_eq!(
             normalise_upstream_url("http://127.0.0.1:9222?handoff_secret=deadbeef").unwrap(),
             "http://127.0.0.1:9222/?handoff_secret=deadbeef"
@@ -357,24 +376,29 @@ mod tests {
 
     #[test]
     fn an_upstream_is_identified_the_same_way_a_served_session_is() {
+        let _guard = crate::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         assert!(UiUpstream::new("remote", "takeover", "http://127.0.0.1:9222/p").is_ok());
         assert!(UiUpstream::new("remote", "takeover", "https://example.test/p").is_ok());
         assert!(UiUpstream::new("remote", "takeover", "http://[::1]:9222/p").is_ok());
-        assert!(UiUpstream::new("Inspector", "takeover", "http://127.0.0.1:9222/p").is_err());
+        assert!(UiUpstream::new("Inspector", "takeover", "http://127.0.0.1:9222/p").is_ok());
         assert!(UiUpstream::new("remote", "../panel", "http://127.0.0.1:9222/p").is_err());
     }
 
     #[test]
     fn https_is_direct_window_only() {
+        let _guard = crate::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         // Both deliveries that proxy the page refuse it, each by its own name.
         for (mode, name) in [
-            (crate::UiDeliveryMode::Session, "session"),
+            (crate::UiDeliveryMode::Hosted, "hosted"),
             (crate::UiDeliveryMode::Link, "link"),
         ] {
             let upstream = UiUpstream::new("remote", "takeover", "https://example.test/p").unwrap();
-            let error = match upstream.announce_for_delivery(mode) {
-                Err(error) => error,
-                Ok(_) => panic!("{name} delivery must not publish an HTTPS upstream"),
+            let Err(error) = upstream.announce_for_delivery(mode) else {
+                panic!("{name} delivery must not publish an HTTPS upstream")
             };
             assert!(
                 matches!(error, Error::UpstreamDeliveryRequiresHttp { mode } if mode == name),

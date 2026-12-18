@@ -1,0 +1,110 @@
+{
+  "id": "fault-waits-for-room-and-keeps-its-place",
+  "title": "When the road to the provider has no room, a fault is held with the edits before it, and goes behind them once there is room.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FAULT-6"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "form": {
+                    "name": ""
+                  }
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "name"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/form/name"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/form/name",
+      "value": "Ada"
+    },
+    {
+      "op": "runtime",
+      "backlog": "full"
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "components": [
+            {
+              "id": "x",
+              "component": "Hologram"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "sent_in_order": [],
+        "reports": []
+      }
+    },
+    {
+      "op": "runtime",
+      "backlog": "free"
+    },
+    {
+      "op": "wait",
+      "ms": 500,
+      "expect": {
+        "sent_in_order": [
+          {
+            "edit": "/form/name"
+          },
+          {
+            "fault": "fatal"
+          }
+        ],
+        "reports": [
+          {
+            "severity": "fatal",
+            "code": "view_validation_failed"
+          }
+        ]
+      }
+    }
+  ]
+}

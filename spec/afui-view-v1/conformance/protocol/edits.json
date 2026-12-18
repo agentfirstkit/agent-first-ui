@@ -1,0 +1,109 @@
+[
+  {
+    "name": "two viewers retain independent edits until the provider writes back",
+    "steps": [
+      {"op":"connect","viewer":"first"},
+      {"op":"connect","viewer":"second"},
+      {"op":"edit","viewer":"first","path":"/form/name","value":"from first","revision":0,"number":1},
+      {"op":"edit","viewer":"second","path":"/form/name","value":"from second","revision":0,"number":1},
+      {"op":"hear_edits","count":2},
+      {"op":"action","viewer":"first","model":{"form":{"name":"from first","note":""},"other":"o"}},
+      {"op":"action","viewer":"second","model":{"form":{"name":"from second","note":""},"other":"o"}},
+      {"op":"write","path":"/form/name","value":"from first"},
+      {"op":"connect","viewer":"third","model":{"form":{"name":"from first","note":""},"other":"o"}},
+      {"op":"action","viewer":"second","model":{"form":{"name":"from first","note":""},"other":"o"}}
+    ]
+  },
+  {
+    "name": "provider overlap is determined by path segments on both sides of an edit",
+    "steps": [
+      {"op":"connect","viewer":"first"},
+      {"op":"edit","viewer":"first","path":"/form","value":{"name":"draft","note":"remember"},"revision":0,"number":1},
+      {"op":"hear_edits","count":1},
+      {"op":"write","path":"/other","value":"new"},
+      {"op":"write","path":"/form/name","value":"provider"},
+      {"op":"action","viewer":"first","model":{"form":{"name":"provider","note":"remember"},"other":"new"}},
+      {"op":"edit","viewer":"first","path":"/form/name","value":"new draft","revision":2,"number":2},
+      {"op":"hear_edits","count":1},
+      {"op":"write","path":"/form","value":{"name":"replaced","note":"new note"}},
+      {"op":"action","viewer":"first","model":{"form":{"name":"replaced","note":"new note"},"other":"new"}}
+    ]
+  },
+  {
+    "name": "an action follows the edit flushed at submission",
+    "steps": [
+      {"op":"connect","viewer":"first"},
+      {"op":"edit","viewer":"first","path":"/form/name","value":"submitted","revision":0,"number":1},
+      {"op":"action","viewer":"first","edits":[["first","/form/name","submitted"]],"model":{"form":{"name":"submitted","note":""},"other":"o"}}
+    ]
+  },
+  {
+    "name": "an edit that arrives after the element before it was removed stays with its element",
+    "steps": [
+      {"op":"connect","viewer":"first"},
+      {"op":"write","path":"/rows","value":[{"id":"A"},{"id":"B"},{"id":"C"}]},
+      {"op":"remove","paths":["/rows/0"]},
+      {"op":"edit","viewer":"first","path":"/rows/1/note","value":"draft","revision":1,"number":1},
+      {"op":"hear_edits","count":1,"edits":[["first","/rows/0/note","draft"]]},
+      {"op":"action","viewer":"first","model":{"form":{"name":"","note":""},"other":"o","rows":[{"id":"B","note":"draft"},{"id":"C"}]}}
+    ]
+  },
+  {
+    "name": "an edit held before the element before it is removed stays with its element",
+    "steps": [
+      {"op":"connect","viewer":"first"},
+      {"op":"write","path":"/rows","value":[{"id":"A"},{"id":"B"},{"id":"C"}]},
+      {"op":"edit","viewer":"first","path":"/rows/1/note","value":"draft","revision":1,"number":1},
+      {"op":"hear_edits","count":1},
+      {"op":"remove","paths":["/rows/0"]},
+      {"op":"action","viewer":"first","model":{"form":{"name":"","note":""},"other":"o","rows":[{"id":"B","note":"draft"},{"id":"C"}]}}
+    ]
+  },
+  {
+    "name": "a viewer that starts over after an element was removed is handed its edit with its element",
+    "steps": [
+      {"op":"connect","viewer":"first"},
+      {"op":"write","path":"/rows","value":[{"id":"A"},{"id":"B"},{"id":"C"}]},
+      {"op":"edit","viewer":"first","path":"/rows/1/note","value":"draft","revision":1,"number":1},
+      {"op":"hear_edits","count":1},
+      {"op":"remove","paths":["/rows/0"]},
+      {"op":"connect","viewer":"first","model":{"form":{"name":"","note":""},"other":"o","rows":[{"id":"B","note":"draft"},{"id":"C"}]}},
+      {"op":"action","viewer":"first","model":{"form":{"name":"","note":""},"other":"o","rows":[{"id":"B","note":"draft"},{"id":"C"}]}}
+    ]
+  },
+  {
+    "name": "an edit of the element that is removed goes with it",
+    "steps": [
+      {"op":"connect","viewer":"first"},
+      {"op":"write","path":"/rows","value":[{"id":"A"},{"id":"B"},{"id":"C"}]},
+      {"op":"edit","viewer":"first","path":"/rows/1/note","value":"draft","revision":1,"number":1},
+      {"op":"hear_edits","count":1},
+      {"op":"remove","paths":["/rows/1"]},
+      {"op":"action","viewer":"first","model":{"form":{"name":"","note":""},"other":"o","rows":[{"id":"A"},{"id":"C"}]}},
+      {"op":"edit","viewer":"first","path":"/rows/1/note","value":"late","revision":1,"number":2},
+      {"op":"action","viewer":"first","model":{"form":{"name":"","note":""},"other":"o","rows":[{"id":"A"},{"id":"C"}]}}
+    ]
+  },
+  {
+    "name": "a member of an object named like an index is a key, and its removal moves nothing",
+    "steps": [
+      {"op":"connect","viewer":"first"},
+      {"op":"write","path":"/keyed","value":{"0":"zero","1":"one"}},
+      {"op":"edit","viewer":"first","path":"/keyed/1","value":"draft","revision":1,"number":1},
+      {"op":"hear_edits","count":1},
+      {"op":"remove","paths":["/keyed/0"]},
+      {"op":"action","viewer":"first","model":{"form":{"name":"","note":""},"other":"o","keyed":{"1":"draft"}}}
+    ]
+  },
+  {
+    "name": "a null is a value the provider and the person both store",
+    "steps": [
+      {"op":"connect","viewer":"first"},
+      {"op":"write","path":"/form/note","value":null},
+      {"op":"edit","viewer":"first","path":"/form/name","value":null,"revision":1,"number":1},
+      {"op":"hear_edits","count":1},
+      {"op":"action","viewer":"first","model":{"form":{"name":null,"note":null},"other":"o"}},
+      {"op":"connect","viewer":"second","model":{"form":{"name":"","note":null},"other":"o"}}
+    ]
+  }
+]

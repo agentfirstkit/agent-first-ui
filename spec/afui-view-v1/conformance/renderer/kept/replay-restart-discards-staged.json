@@ -1,0 +1,191 @@
+{
+  "id": "replay-restart-discards-staged",
+  "title": "Until a replacement arrives, and after a restart, every other message is ignored and what was shown stays.",
+  "wire": "afui-view",
+  "covers": [
+    "R-REPLAY-3"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Text",
+              "text": "Ghost"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_view": {
+          "content": [
+            "root"
+          ]
+        }
+      },
+      "expect": {
+        "displayed": false
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "v1"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": true
+      }
+    },
+    {
+      "op": "restart",
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "v1"
+          }
+        ],
+        "displayed": true
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Text",
+              "text": "ignored"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_view": {
+          "content": [
+            "root"
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "v1"
+          }
+        ],
+        "displayed": true
+      }
+    },
+    {
+      "op": "restart",
+      "expect": {
+        "displayed": true
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Text",
+              "text": "Late"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_view": {
+          "content": [
+            "root"
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "v1"
+          }
+        ],
+        "displayed": true
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "T"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "T"
+          }
+        ],
+        "displayed": true
+      }
+    }
+  ]
+}

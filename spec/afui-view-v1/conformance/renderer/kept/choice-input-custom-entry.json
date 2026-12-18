@@ -1,0 +1,948 @@
+{
+  "id": "choice-input-custom-entry",
+  "title": "A custom entry is the TextInput a choice names, offered after its options; the options and the text are two paths a single choice never holds together.",
+  "wire": "afui-view",
+  "covers": [
+    "R-CHOICE-3",
+    "R-UISTATE-1",
+    "R-UISTATE-2",
+    "R-UISTATE-3",
+    "R-VISIBLE-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "a": "o1",
+                  "b_text": "written",
+                  "e": "o1",
+                  "e_text": "kept",
+                  "d": []
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "title": "Content",
+                    "children": [
+                      "few",
+                      "many",
+                      "listed",
+                      "multi",
+                      "both"
+                    ]
+                  },
+                  {
+                    "id": "few",
+                    "component": "ChoiceInput",
+                    "label": "Model",
+                    "options": [
+                      {
+                        "label": "o01",
+                        "value": "o1"
+                      },
+                      {
+                        "label": "o02",
+                        "value": "o2"
+                      }
+                    ],
+                    "custom": "few_text",
+                    "value": {
+                      "@path": "/a"
+                    }
+                  },
+                  {
+                    "id": "few_text",
+                    "component": "TextInput",
+                    "label": "Other…",
+                    "placeholder": "Write a model",
+                    "value": {
+                      "@path": "/a_text"
+                    }
+                  },
+                  {
+                    "id": "many",
+                    "component": "ChoiceInput",
+                    "label": "Size",
+                    "options": [
+                      {
+                        "label": "o01",
+                        "value": "o1"
+                      },
+                      {
+                        "label": "o02",
+                        "value": "o2"
+                      },
+                      {
+                        "label": "o03",
+                        "value": "o3"
+                      },
+                      {
+                        "label": "o04",
+                        "value": "o4"
+                      },
+                      {
+                        "label": "o05",
+                        "value": "o5"
+                      },
+                      {
+                        "label": "o06",
+                        "value": "o6"
+                      },
+                      {
+                        "label": "o07",
+                        "value": "o7"
+                      }
+                    ],
+                    "custom": "many_text",
+                    "value": {
+                      "@path": "/b"
+                    }
+                  },
+                  {
+                    "id": "many_text",
+                    "component": "TextInput",
+                    "label": "Other…",
+                    "value": {
+                      "@path": "/b_text"
+                    }
+                  },
+                  {
+                    "id": "listed",
+                    "component": "ChoiceInput",
+                    "label": "Note",
+                    "options": [
+                      {
+                        "label": "None",
+                        "value": "",
+                        "description": "Leave it out"
+                      },
+                      {
+                        "label": "o01",
+                        "value": "o1"
+                      }
+                    ],
+                    "custom": "listed_text",
+                    "value": {
+                      "@path": "/listed"
+                    }
+                  },
+                  {
+                    "id": "listed_text",
+                    "component": "TextInput",
+                    "label": "Write one…",
+                    "multiline": true,
+                    "value": {
+                      "@path": "/listed_text"
+                    },
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "length",
+                          "args": {
+                            "value": {
+                              "@path": "/listed_text"
+                            },
+                            "max": 20
+                          }
+                        },
+                        "message": "Keep it short"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "multi",
+                    "component": "ChoiceInput",
+                    "label": "Tags",
+                    "multiple": true,
+                    "options": [
+                      {
+                        "label": "o01",
+                        "value": "o1"
+                      },
+                      {
+                        "label": "o02",
+                        "value": "o2"
+                      }
+                    ],
+                    "custom": "multi_text",
+                    "value": {
+                      "@path": "/d"
+                    }
+                  },
+                  {
+                    "id": "multi_text",
+                    "component": "TextInput",
+                    "label": "Other…",
+                    "value": {
+                      "@path": "/d_text"
+                    }
+                  },
+                  {
+                    "id": "both",
+                    "component": "ChoiceInput",
+                    "label": "Both",
+                    "options": [
+                      {
+                        "label": "o01",
+                        "value": "o1"
+                      },
+                      {
+                        "label": "o02",
+                        "value": "o2"
+                      }
+                    ],
+                    "custom": "both_text",
+                    "value": {
+                      "@path": "/e"
+                    }
+                  },
+                  {
+                    "id": "both_text",
+                    "component": "TextInput",
+                    "label": "Other…",
+                    "value": {
+                      "@path": "/e_text"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "choice_presentation": [
+          {
+            "component": "few",
+            "presentation": "segmented"
+          },
+          {
+            "component": "many",
+            "presentation": "popup"
+          },
+          {
+            "component": "listed",
+            "presentation": "list"
+          }
+        ],
+        "choice_custom": [
+          {
+            "component": "few",
+            "chosen": false
+          },
+          {
+            "component": "many",
+            "chosen": true
+          },
+          {
+            "component": "listed",
+            "chosen": false
+          },
+          {
+            "component": "multi",
+            "chosen": false
+          },
+          {
+            "component": "both",
+            "chosen": false
+          }
+        ],
+        "component_visible": [
+          {
+            "component": "few_text",
+            "visible": false
+          },
+          {
+            "component": "many_text",
+            "visible": true
+          },
+          {
+            "component": "both_text",
+            "visible": false
+          }
+        ],
+        "model": [
+          {
+            "path": "/e",
+            "value": "o1"
+          },
+          {
+            "path": "/e_text",
+            "value": "kept"
+          }
+        ],
+        "edits_sent": []
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "few",
+      "state": "choice-custom",
+      "value": true,
+      "expect": {
+        "choice_custom": [
+          {
+            "component": "few",
+            "chosen": true
+          }
+        ],
+        "component_visible": [
+          {
+            "component": "few_text",
+            "visible": true
+          }
+        ],
+        "model": [
+          {
+            "path": "/a",
+            "value": null
+          },
+          {
+            "path": "/a_text",
+            "absent": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/a_text",
+      "value": "mine",
+      "expect": {
+        "choice_custom": [
+          {
+            "component": "few",
+            "chosen": true
+          }
+        ],
+        "model": [
+          {
+            "path": "/a",
+            "value": null
+          },
+          {
+            "path": "/a_text",
+            "value": "mine"
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/a",
+      "value": "o2",
+      "expect": {
+        "choice_custom": [
+          {
+            "component": "few",
+            "chosen": false
+          }
+        ],
+        "component_visible": [
+          {
+            "component": "few_text",
+            "visible": false
+          }
+        ],
+        "model": [
+          {
+            "path": "/a",
+            "value": "o2"
+          },
+          {
+            "path": "/a_text",
+            "value": ""
+          }
+        ]
+      }
+    },
+    {
+      "op": "wait",
+      "ms": 450,
+      "expect": {
+        "sent_in_order": [
+          {
+            "edit": "/a_text"
+          },
+          {
+            "edit": "/a"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "components": [
+            {
+              "id": "few",
+              "component": "ChoiceInput",
+              "label": "Model",
+              "options": [
+                {
+                  "label": "o01",
+                  "value": "o1"
+                },
+                {
+                  "label": "o02",
+                  "value": "o2"
+                }
+              ],
+              "custom": "few_text",
+              "value": {
+                "@path": "/a"
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "choice_custom": [
+          {
+            "component": "few",
+            "chosen": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "restart"
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "a": "o2",
+                  "a_text": "",
+                  "b_text": "written",
+                  "e": "o1",
+                  "e_text": "kept",
+                  "d": []
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "title": "Content",
+                    "children": [
+                      "few",
+                      "many",
+                      "listed",
+                      "multi",
+                      "both"
+                    ]
+                  },
+                  {
+                    "id": "few",
+                    "component": "ChoiceInput",
+                    "label": "Model",
+                    "options": [
+                      {
+                        "label": "o01",
+                        "value": "o1"
+                      },
+                      {
+                        "label": "o02",
+                        "value": "o2"
+                      }
+                    ],
+                    "custom": "few_text",
+                    "value": {
+                      "@path": "/a"
+                    }
+                  },
+                  {
+                    "id": "few_text",
+                    "component": "TextInput",
+                    "label": "Other…",
+                    "placeholder": "Write a model",
+                    "value": {
+                      "@path": "/a_text"
+                    }
+                  },
+                  {
+                    "id": "many",
+                    "component": "ChoiceInput",
+                    "label": "Size",
+                    "options": [
+                      {
+                        "label": "o01",
+                        "value": "o1"
+                      },
+                      {
+                        "label": "o02",
+                        "value": "o2"
+                      },
+                      {
+                        "label": "o03",
+                        "value": "o3"
+                      },
+                      {
+                        "label": "o04",
+                        "value": "o4"
+                      },
+                      {
+                        "label": "o05",
+                        "value": "o5"
+                      },
+                      {
+                        "label": "o06",
+                        "value": "o6"
+                      },
+                      {
+                        "label": "o07",
+                        "value": "o7"
+                      }
+                    ],
+                    "custom": "many_text",
+                    "value": {
+                      "@path": "/b"
+                    }
+                  },
+                  {
+                    "id": "many_text",
+                    "component": "TextInput",
+                    "label": "Other…",
+                    "value": {
+                      "@path": "/b_text"
+                    }
+                  },
+                  {
+                    "id": "listed",
+                    "component": "ChoiceInput",
+                    "label": "Note",
+                    "options": [
+                      {
+                        "label": "None",
+                        "value": "",
+                        "description": "Leave it out"
+                      },
+                      {
+                        "label": "o01",
+                        "value": "o1"
+                      }
+                    ],
+                    "custom": "listed_text",
+                    "value": {
+                      "@path": "/listed"
+                    }
+                  },
+                  {
+                    "id": "listed_text",
+                    "component": "TextInput",
+                    "label": "Write one…",
+                    "multiline": true,
+                    "value": {
+                      "@path": "/listed_text"
+                    },
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "length",
+                          "args": {
+                            "value": {
+                              "@path": "/listed_text"
+                            },
+                            "max": 20
+                          }
+                        },
+                        "message": "Keep it short"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "multi",
+                    "component": "ChoiceInput",
+                    "label": "Tags",
+                    "multiple": true,
+                    "options": [
+                      {
+                        "label": "o01",
+                        "value": "o1"
+                      },
+                      {
+                        "label": "o02",
+                        "value": "o2"
+                      }
+                    ],
+                    "custom": "multi_text",
+                    "value": {
+                      "@path": "/d"
+                    }
+                  },
+                  {
+                    "id": "multi_text",
+                    "component": "TextInput",
+                    "label": "Other…",
+                    "value": {
+                      "@path": "/d_text"
+                    }
+                  },
+                  {
+                    "id": "both",
+                    "component": "ChoiceInput",
+                    "label": "Both",
+                    "options": [
+                      {
+                        "label": "o01",
+                        "value": "o1"
+                      },
+                      {
+                        "label": "o02",
+                        "value": "o2"
+                      }
+                    ],
+                    "custom": "both_text",
+                    "value": {
+                      "@path": "/e"
+                    }
+                  },
+                  {
+                    "id": "both_text",
+                    "component": "TextInput",
+                    "label": "Other…",
+                    "value": {
+                      "@path": "/e_text"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "choice_custom": [
+          {
+            "component": "few",
+            "chosen": false
+          }
+        ],
+        "model": [
+          {
+            "path": "/a",
+            "value": "o2"
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "few",
+      "state": "choice-custom",
+      "value": true,
+      "expect": {
+        "choice_custom": [
+          {
+            "component": "few",
+            "chosen": true
+          }
+        ],
+        "model": [
+          {
+            "path": "/a",
+            "value": null
+          },
+          {
+            "path": "/a_text",
+            "value": "mine"
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "few",
+      "state": "choice-custom",
+      "value": false,
+      "expect": {
+        "choice_custom": [
+          {
+            "component": "few",
+            "chosen": false
+          }
+        ],
+        "model": [
+          {
+            "path": "/a",
+            "value": null
+          },
+          {
+            "path": "/a_text",
+            "value": ""
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/b_text",
+      "value": "o3",
+      "expect": {
+        "choice_custom": [
+          {
+            "component": "many",
+            "chosen": true
+          }
+        ],
+        "model": [
+          {
+            "path": "/b",
+            "absent": true
+          },
+          {
+            "path": "/b_text",
+            "value": "o3"
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/listed",
+      "value": "",
+      "expect": {
+        "choice_custom": [
+          {
+            "component": "listed",
+            "chosen": false
+          }
+        ],
+        "model": [
+          {
+            "path": "/listed",
+            "value": ""
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "listed",
+      "state": "choice-custom",
+      "value": true,
+      "expect": {
+        "choice_custom": [
+          {
+            "component": "listed",
+            "chosen": true
+          }
+        ],
+        "model": [
+          {
+            "path": "/listed",
+            "value": null
+          },
+          {
+            "path": "/listed_text",
+            "absent": true
+          }
+        ],
+        "check_messages": [
+          {
+            "component": "listed_text",
+            "messages": []
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/listed_text",
+      "value": "a first line\nand a second that runs long",
+      "expect": {
+        "choice_custom": [
+          {
+            "component": "listed",
+            "chosen": true
+          }
+        ],
+        "model": [
+          {
+            "path": "/listed",
+            "value": null
+          },
+          {
+            "path": "/listed_text",
+            "value": "a first line\nand a second that runs long"
+          }
+        ],
+        "check_messages": [
+          {
+            "component": "listed_text",
+            "messages": [
+              "Keep it short"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/d",
+      "value": [
+        "o1"
+      ],
+      "expect": {
+        "choice_custom": [
+          {
+            "component": "multi",
+            "chosen": false
+          }
+        ],
+        "model": [
+          {
+            "path": "/d",
+            "value": [
+              "o1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "multi",
+      "state": "choice-custom",
+      "value": true,
+      "expect": {
+        "choice_custom": [
+          {
+            "component": "multi",
+            "chosen": true
+          }
+        ],
+        "model": [
+          {
+            "path": "/d",
+            "value": [
+              "o1"
+            ]
+          },
+          {
+            "path": "/d_text",
+            "absent": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/d_text",
+      "value": "mine",
+      "expect": {
+        "choice_custom": [
+          {
+            "component": "multi",
+            "chosen": true
+          }
+        ],
+        "model": [
+          {
+            "path": "/d",
+            "value": [
+              "o1"
+            ]
+          },
+          {
+            "path": "/d_text",
+            "value": "mine"
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/d",
+      "value": [
+        "o1",
+        "o2"
+      ],
+      "expect": {
+        "choice_custom": [
+          {
+            "component": "multi",
+            "chosen": true
+          }
+        ],
+        "model": [
+          {
+            "path": "/d",
+            "value": [
+              "o1",
+              "o2"
+            ]
+          },
+          {
+            "path": "/d_text",
+            "value": "mine"
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "multi",
+      "state": "choice-custom",
+      "value": false,
+      "expect": {
+        "choice_custom": [
+          {
+            "component": "multi",
+            "chosen": false
+          }
+        ],
+        "model": [
+          {
+            "path": "/d",
+            "value": [
+              "o1",
+              "o2"
+            ]
+          },
+          {
+            "path": "/d_text",
+            "value": ""
+          }
+        ]
+      }
+    }
+  ]
+}

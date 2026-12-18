@@ -1,0 +1,144 @@
+{
+  "id": "data-model-a-stream-drops-rows-without-a-replacement",
+  "title": "An update that removes elements of an array drops their rows and moves the later ones up, each pointer naming the array as it was before the update.",
+  "wire": "afui-view",
+  "covers": [
+    "R-DATA-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "rows": [
+                    {
+                      "name": "a"
+                    },
+                    {
+                      "name": "b"
+                    },
+                    {
+                      "name": "c"
+                    },
+                    {
+                      "name": "d"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/rows"
+                      },
+                      "component": "row"
+                    }
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/name"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "remove": [
+            "/rows/1"
+          ],
+          "revision": 1
+        }
+      },
+      "expect": {
+        "instances": [
+          {
+            "component": "row",
+            "count": 3
+          }
+        ],
+        "text": [
+          {
+            "component": "row",
+            "instance": "/rows/0",
+            "text": "a"
+          },
+          {
+            "component": "row",
+            "instance": "/rows/1",
+            "text": "c"
+          },
+          {
+            "component": "row",
+            "instance": "/rows/2",
+            "text": "d"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "remove": [
+            "/rows/0",
+            "/rows/2"
+          ],
+          "revision": 2
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/rows",
+            "value": [
+              {
+                "name": "c"
+              }
+            ]
+          }
+        ],
+        "instances": [
+          {
+            "component": "row",
+            "count": 1
+          }
+        ],
+        "text": [
+          {
+            "component": "row",
+            "instance": "/rows/0",
+            "text": "c"
+          }
+        ]
+      }
+    }
+  ]
+}

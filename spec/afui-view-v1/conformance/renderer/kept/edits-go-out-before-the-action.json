@@ -1,0 +1,132 @@
+{
+  "id": "edits-go-out-before-the-action",
+  "title": "Every edit is sent, the newest for each path, before the action that follows it, and none is sent while the person is still typing.",
+  "wire": "afui-view",
+  "covers": [
+    "R-EDIT-7",
+    "R-EDIT-10"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "form": {
+                    "name": "",
+                    "note": ""
+                  },
+                  "other": ""
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "name",
+                      "note",
+                      "save"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/form/name"
+                    }
+                  },
+                  {
+                    "id": "note",
+                    "component": "TextInput",
+                    "label": "Note",
+                    "value": {
+                      "@path": "/form/note"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/form/name",
+      "value": "A",
+      "expect": {
+        "edits_sent": []
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/form/name",
+      "value": "Ada",
+      "expect": {
+        "edits_sent": []
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/form/note",
+      "value": "x",
+      "expect": {
+        "edits_sent": [],
+        "model": [
+          {
+            "path": "/form/name",
+            "value": "Ada"
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "edits_sent": [
+          {
+            "path": "/form/name",
+            "value": "Ada",
+            "revision": 0
+          },
+          {
+            "path": "/form/note",
+            "value": "x",
+            "revision": 0
+          }
+        ],
+        "actions_sent": 1
+      }
+    }
+  ]
+}

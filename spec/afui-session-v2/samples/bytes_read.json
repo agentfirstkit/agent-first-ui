@@ -1,0 +1,11 @@
+[
+  {
+    "bytes_read": {
+      "max_len": 4096,
+      "offset": 1099511627776,
+      "read_id": "b-1",
+      "ref_id": "ref-1"
+    },
+    "kind": "bytes_read"
+  }
+]

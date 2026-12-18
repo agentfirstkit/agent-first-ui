@@ -1,0 +1,150 @@
+{
+  "id": "tabs-keep-the-selected-child-on-reorder",
+  "title": "Tabs keep the selected tab through reorder and fall back to the first when it disappears.",
+  "wire": "afui-view",
+  "covers": [
+    "R-UISTATE-1",
+    "R-UISTATE-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Tabs",
+                    "children": [
+                      "tab_a",
+                      "tab_b",
+                      "tab_c"
+                    ]
+                  },
+                  {
+                    "id": "tab_a",
+                    "component": "Tab",
+                    "title": "a",
+                    "children": [
+                      "a"
+                    ]
+                  },
+                  {
+                    "id": "tab_b",
+                    "component": "Tab",
+                    "title": "b",
+                    "children": [
+                      "b"
+                    ]
+                  },
+                  {
+                    "id": "tab_c",
+                    "component": "Tab",
+                    "title": "c",
+                    "children": [
+                      "c"
+                    ]
+                  },
+                  {
+                    "id": "a",
+                    "component": "Text",
+                    "text": "a"
+                  },
+                  {
+                    "id": "b",
+                    "component": "Text",
+                    "text": "b"
+                  },
+                  {
+                    "id": "c",
+                    "component": "Text",
+                    "text": "c"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "root",
+      "state": "selected-tab",
+      "value": 1
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Tabs",
+              "children": [
+                "tab_c",
+                "tab_a",
+                "tab_b"
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ui_state": [
+          {
+            "component": "root",
+            "state": "selected-tab",
+            "value": 2
+          }
+        ],
+        "reports": [],
+        "edits_sent": []
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "remove": [
+            "tab_b",
+            "b"
+          ],
+          "components": [
+            {
+              "id": "root",
+              "component": "Tabs",
+              "children": [
+                "tab_c",
+                "tab_a"
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ui_state": [
+          {
+            "component": "root",
+            "state": "selected-tab",
+            "value": 0
+          }
+        ],
+        "reports": [],
+        "edits_sent": []
+      }
+    }
+  ]
+}

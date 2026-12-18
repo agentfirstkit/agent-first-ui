@@ -1,0 +1,178 @@
+{
+  "id": "input-composition",
+  "title": "While an input method composes, the intermediate text is not written to the data model; echoing the same text does not move the caret.",
+  "wire": "afui-view",
+  "covers": [
+    "R-INPUT-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "name": "",
+                  "other": ""
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "name",
+                      "echo"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/name"
+                    }
+                  },
+                  {
+                    "id": "echo",
+                    "component": "Text",
+                    "text": {
+                      "@path": "/other"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "name",
+      "state": "focus",
+      "value": true
+    },
+    {
+      "op": "edit",
+      "path": "/name",
+      "value": "ni",
+      "composition": "update",
+      "expect": {
+        "model": [
+          {
+            "path": "/name",
+            "value": ""
+          }
+        ],
+        "text": [
+          {
+            "component": "name",
+            "text": "ni"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/other",
+          "value": "x",
+          "revision": 1
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "name",
+            "text": "ni"
+          },
+          {
+            "component": "echo",
+            "text": "x"
+          }
+        ],
+        "model": [
+          {
+            "path": "/name",
+            "value": ""
+          }
+        ],
+        "ui_state": [
+          {
+            "component": "name",
+            "state": "selection",
+            "value": {
+              "start": 2,
+              "end": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/name",
+      "value": "你",
+      "composition": "commit",
+      "expect": {
+        "model": [
+          {
+            "path": "/name",
+            "value": "你"
+          }
+        ],
+        "text": [
+          {
+            "component": "name",
+            "text": "你"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/name",
+          "value": "你",
+          "revision": 2
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "name",
+            "text": "你"
+          }
+        ],
+        "ui_state": [
+          {
+            "component": "name",
+            "state": "selection",
+            "value": {
+              "start": 1,
+              "end": 1
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

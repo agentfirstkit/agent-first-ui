@@ -12,14 +12,14 @@
 //! taken, and everything in its own readiness event that is not a delivery
 //! fact.
 
-use agent_first_data::{ArgSpec, CliValue, ResolvedInvocation};
-#[cfg(feature = "session")]
+use agent_first_data::{ArgSpec, ResolvedInvocation};
+#[cfg(feature = "web")]
 use serde_json::{Map, Value};
 
-use crate::Result;
 use crate::delivery::UiDeliveryMode;
-#[cfg(feature = "session")]
+#[cfg(feature = "web")]
 use crate::delivery::{UiDeliveryFacts, UiDeliveryPlan};
+use crate::{Error, Result};
 
 /// The field a link delivery's URL is published under.
 ///
@@ -55,7 +55,7 @@ pub const LINK_URL_FIELD: &str = "link_url";
 /// the other half lived.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UiDeliveryOffer {
-    /// A window here, or a registered session. Nothing binds a network
+    /// A window here, or a hosted session. Nothing binds a network
     /// address, so nothing is reachable from off this machine without a
     /// person taking a further, explicit step.
     Local,
@@ -71,8 +71,8 @@ impl UiDeliveryOffer {
     #[must_use]
     pub fn words(self) -> &'static [&'static str] {
         match self {
-            Self::Local => &["window", "session"],
-            Self::WithLink => &["window", "link", "session"],
+            Self::Local => &["window", "hosted"],
+            Self::WithLink => &["window", "link", "hosted"],
         }
     }
 
@@ -81,7 +81,7 @@ impl UiDeliveryOffer {
     /// No default value, deliberately, and this is the reason the helper
     /// exists rather than a documented convention: a default here is
     /// indistinguishable from a person having typed `--mode window`, so
-    /// [`crate::DELIVERY_ENV`] would never be consulted and an unattended run
+    /// the launch file would never be consulted and an unattended run
     /// would always try to open a window. A comment can only ask for that; the
     /// helper enforces it.
     ///
@@ -105,10 +105,9 @@ impl UiDeliveryOffer {
             }
             about.push_str(&format!(" {} {}", mode.as_str(), mode.description()));
         }
-        about.push_str(&format!(
-            ". Falls back to {}, then window",
-            crate::DELIVERY_ENV
-        ));
+        about.push_str(
+            ". Defaults to hosted when AFUI_LAUNCH_FILE supplies a registry, or window otherwise",
+        );
         about
     }
 
@@ -126,7 +125,7 @@ impl UiDeliveryOffer {
     /// Behind `session` because a plan needs the executor; the flag above does
     /// not, and a Provider that declares its CLI in a build with the UI
     /// compiled out still needs to declare this flag.
-    #[cfg(feature = "session")]
+    #[cfg(feature = "web")]
     pub fn resolve(self, explicit: Option<UiDeliveryMode>) -> Result<UiDeliveryPlan> {
         match self {
             Self::Local => UiDeliveryPlan::resolve(explicit),
@@ -146,7 +145,12 @@ impl UiDeliveryOffer {
 /// than assumed away. The one Provider that assumed it away wrote
 /// `.unwrap_or(Window)`, which is precisely the silent typo this refuses.
 pub fn delivery_of(invocation: &ResolvedInvocation, flag: &str) -> Result<Option<UiDeliveryMode>> {
-    let Some(value) = invocation.optional(flag).and_then(CliValue::as_str) else {
+    // A flag the invoking program never declared is a defect in that program's
+    // binding, not a word the person typed, so it is not an invalid mode.
+    let value = invocation
+        .optional_text(flag)
+        .map_err(|error| Error::Io(std::io::Error::other(error.to_string())))?;
+    let Some(value) = value else {
         return Ok(None);
     };
     UiDeliveryMode::parse(value).map(Some)
@@ -160,9 +164,9 @@ pub fn delivery_of(invocation: &ResolvedInvocation, flag: &str) -> Result<Option
 /// event is exposed: a Provider's own secret-suffixed fields are masked by the
 /// same emitter as always.
 ///
-/// A delivery with no URL — every `window` and `session` one — publishes no
+/// A delivery with no URL — every `window` and `hosted` one — publishes no
 /// URL field at all rather than an empty one.
-#[cfg(feature = "session")]
+#[cfg(feature = "web")]
 #[must_use]
 pub fn ready_event_revealing_link(facts: &UiDeliveryFacts, fields: Value) -> Value {
     let mut event = ready_event(facts, fields);
@@ -182,7 +186,7 @@ pub fn ready_event_revealing_link(facts: &UiDeliveryFacts, fields: Value) -> Val
 /// For a Provider that emits through its own redacting path and has no link
 /// URL to hand over — a delivery that offers only [`UiDeliveryOffer::Local`]
 /// never produces one.
-#[cfg(feature = "session")]
+#[cfg(feature = "web")]
 #[must_use]
 pub fn ready_event(facts: &UiDeliveryFacts, fields: Value) -> Value {
     let mut object = match fields {
@@ -200,3 +204,6 @@ pub fn ready_event(facts: &UiDeliveryFacts, fields: Value) -> Value {
     }
     Value::Object(object)
 }
+
+#[cfg(feature = "template")]
+pub mod content;

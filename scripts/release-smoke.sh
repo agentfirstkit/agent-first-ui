@@ -32,21 +32,21 @@ case "$version_out" in
   ;;
 esac
 
-# The `session serve` probe. A deliberately unparseable address means the verb
+# The `host serve` probe. A deliberately unparseable address means the verb
 # reports its own rejection without binding a port, so this stays hermetic.
 set +e
-serve_out="$("$AFUI" session serve --listen not-an-address 2>&1)"
+serve_out="$("$AFUI" host serve --listen not-an-address 2>&1)"
 serve_status=$?
 set -e
 case "$serve_out" in
 *'"code":"session_serve_listen_invalid"'*) ;;
 *)
-  echo "afui session serve did not reject an invalid --listen address: $serve_out" >&2
+  echo "afui host serve did not reject an invalid --listen address: $serve_out" >&2
   exit 1
   ;;
 esac
 if [ "$serve_status" -eq 0 ]; then
-  echo "afui session serve accepted an invalid --listen address" >&2
+  echo "afui host serve accepted an invalid --listen address" >&2
   exit 1
 fi
 

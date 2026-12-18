@@ -1,0 +1,246 @@
+{
+  "id": "callout-levels",
+  "title": "Callouts announce their content as a status or alert according to the current level.",
+  "wire": "afui-view",
+  "covers": [
+    "R-CALLOUT-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Callout",
+                    "text": "Ready",
+                    "visible": true,
+                    "@accessibility": {
+                      "description": "Status"
+                    },
+                    "@metadata": {}
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "Ready"
+          }
+        ],
+        "accessible_names": [
+          {
+            "component": "root",
+            "name": "neutral",
+            "role": "status"
+          }
+        ],
+        "component_visible": [
+          {
+            "component": "root",
+            "visible": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 1,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "label": "Ready",
+                  "level": "info",
+                  "title": "Outcome"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Callout",
+                    "text": {
+                      "@path": "/label"
+                    },
+                    "level": {
+                      "@path": "/level"
+                    },
+                    "title": {
+                      "@path": "/title"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "Ready"
+          }
+        ],
+        "accessible_names": [
+          {
+            "component": "root",
+            "name": "Outcome",
+            "role": "status"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/level",
+          "value": "success",
+          "revision": 2
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "Ready"
+          }
+        ],
+        "accessible_names": [
+          {
+            "component": "root",
+            "name": "Outcome",
+            "role": "status"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/level",
+          "value": "warning",
+          "revision": 3
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "Ready"
+          }
+        ],
+        "accessible_names": [
+          {
+            "component": "root",
+            "name": "Outcome",
+            "role": "alert"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/level",
+          "value": "danger",
+          "revision": 4
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "Ready"
+          }
+        ],
+        "accessible_names": [
+          {
+            "component": "root",
+            "name": "Outcome",
+            "role": "alert"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/title",
+          "value": null,
+          "revision": 5
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "Ready"
+          }
+        ],
+        "accessible_names": [
+          {
+            "component": "root",
+            "name": "danger",
+            "role": "alert"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/level",
+          "value": "other",
+          "revision": 6
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal",
+            "code": "view_validation_failed",
+            "path": "/messages/1/update_components/components/0/level"
+          }
+        ]
+      }
+    }
+  ]
+}

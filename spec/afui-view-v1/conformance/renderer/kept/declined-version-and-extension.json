@@ -1,0 +1,51 @@
+{
+  "id": "declined-version-and-extension",
+  "title": "A renderer missing both a version and an extension explains the version mismatch.",
+  "wire": "afui-view",
+  "covers": [
+    "R-VERSION-1"
+  ],
+  "steps": [
+    {
+      "op": "declined",
+      "code": "ui_contract_unsupported",
+      "detail": {
+        "requires": {
+          "version": "1.1",
+          "extensions": {
+            "x:chart": "1.0"
+          }
+        },
+        "offered": {
+          "version": "1.0"
+        },
+        "missing": [
+          {
+            "kind": "version",
+            "requires": "1.1",
+            "offered": "1.0"
+          },
+          {
+            "kind": "extension",
+            "name": "x:chart",
+            "requires": "1.0",
+            "offered": null
+          }
+        ]
+      },
+      "expect": {
+        "displayed": false,
+        "faulted": true,
+        "reports": [],
+        "text_includes": [
+          "1.1",
+          "1.0",
+          "Update the app"
+        ],
+        "text_excludes": [
+          "x:chart"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,503 @@
+syntax = "proto3";
+
+// The session protocol, `afui-session-v2`: the frames a session's runtime and
+// the connections to it exchange. `session.md` beside this file says how they
+// are used; this file is their shape.
+package afui.session.v2;
+
+// One WebSocket binary message.
+message Batch {
+  repeated Frame frames = 1;
+}
+
+message Frame {
+  // Position on the ordered path. Zero for a frame that is not on it.
+  uint64 sequence = 1;
+  oneof kind {
+    Hello hello = 2;
+    Welcome welcome = 3;
+    Synced synced = 4;
+    Closed closed = 5;
+    Rejected rejected = 6;
+    Ping ping = 7;
+    Pong pong = 8;
+    Ack ack = 9;
+    Value value = 10;
+    Watch watch = 11;
+    Message message = 12;
+    Restart restart = 13;
+    Request request = 14;
+    RequestProgress request_progress = 15;
+    RequestResult request_result = 16;
+    RequestCancel request_cancel = 17;
+    Focus focus = 18;
+    Hosts hosts = 19;
+    ParticipantActive participant_active = 20;
+    BytesWanted bytes_wanted = 21;
+    BytesRead bytes_read = 22;
+    BytesChunk bytes_chunk = 23;
+    BytesFailed bytes_failed = 24;
+    BytesReadCancel bytes_read_cancel = 25;
+    BytesRelease bytes_release = 26;
+    Piece piece = 27;
+    Visibility visibility = 28;
+  }
+}
+
+// A value whose shape is not this protocol's: JSON or bytes, carried as it is.
+message Payload {
+  enum Encoding {
+    ENCODING_JSON = 0;
+    ENCODING_BINARY = 1;
+  }
+  Encoding encoding = 1;
+  bytes data = 2;
+}
+
+// One piece of an ordered frame that does not fit one WebSocket message.
+// The pieces contain an encoded Batch of one frame with its sequence left
+// at zero. Each piece is itself on the ordered path.
+message Piece {
+  // The length of the whole encoded batch on the first piece, zero thereafter.
+  uint32 total_bytes = 1;
+  bytes data = 2;
+}
+
+// Why something failed: one operation, one request, one read, or a whole
+// connection.
+message Error {
+  // The kind of failure, independent of transport. This enum defines the vocabulary.
+  enum Class {
+    CLASS_INTERNAL = 0;
+    CLASS_INVALID = 1;
+    CLASS_DENIED = 2;
+    CLASS_NOT_FOUND = 3;
+    CLASS_CONFLICT = 4;
+    CLASS_TOO_LARGE = 5;
+    CLASS_UNPROCESSABLE = 6;
+    CLASS_UNSUPPORTED = 7;
+    CLASS_UNAVAILABLE = 8;
+  }
+  // Stable, for a peer to branch on.
+  string code = 1;
+  // The same failure, worded for a person.
+  string message = 2;
+  // What the person might do about it; empty for nothing.
+  string hint = 3;
+  // Whether the same thing may succeed when tried again.
+  bool retryable = 4;
+  Class class = 5;
+  // Structured detail for a peer to act on without reading the words; absent
+  // for none.
+  Payload details = 6;
+  // How long to wait before trying again; zero for no advice.
+  uint64 retry_after_ms = 7;
+}
+
+message Limits {
+  // The largest encoded Batch sent in one WebSocket message.
+  uint32 max_message_bytes = 1;
+  // The largest encoded Batch of one ordered frame with a zero sequence.
+  uint32 max_frame_bytes = 2;
+  uint32 max_watch_keys = 3;
+  uint32 max_watch_key_bytes = 4;
+  uint32 max_participant_value_keys = 5;
+  uint32 max_participant_value_bytes = 6;
+  // Requests one asker may have open toward the Provider, or the Provider
+  // toward one participant.
+  uint32 max_provider_requests = 7;
+  // Requests one asker may have open toward the hosts. Counted apart, so host
+  // requests never use up what the Provider's requests may.
+  uint32 max_host_requests = 8;
+  // Ordered frames sent and not yet acknowledged, counting a frame sent in
+  // pieces once.
+  uint32 max_ordered_backlog = 9;
+  uint32 max_bytes_connections = 10;
+  uint32 max_concurrent_reads = 11;
+  uint32 max_read_bytes = 12;
+  uint32 keepalive_interval_ms = 13;
+  uint32 keepalive_timeout_ms = 14;
+  uint32 coalesce_interval_ms = 15;
+}
+
+// How a request for focus asks to be opened.
+enum Disposition {
+  // The host's ordinary way, which every host honours.
+  DISPOSITION_DEFAULT = 0;
+  // In a retained place of its own, which the host goes to.
+  DISPOSITION_NEW = 1;
+  // In a retained place of its own, leaving the current focus alone.
+  DISPOSITION_BACKGROUND = 2;
+}
+
+// The dispositions beyond `DISPOSITION_DEFAULT` one focus key can be opened
+// with. `DISPOSITION_DEFAULT` is implicit and never listed.
+message DispositionSet {
+  repeated Disposition dispositions = 1;
+}
+
+// A contract: its version and the extensions used with it. The same shape
+// says what one side requires and what the other implements. An
+// implementation satisfies a requirement when its version has the same major
+// number and a minor number at least as high, and it implements every
+// required extension the same way.
+message Contract {
+  // `major.minor`.
+  string version = 1;
+  // Each extension's opaque key, to its version,
+  // `major.minor`.
+  // Use namespace:name to avoid collisions across tools.
+  map<string, string> extensions = 2;
+}
+
+// What a host needs to draw a session and route its focus: the render
+// contract, the panels, and the focus keys each reads and requests. The
+// session's business identity is its `(provider_slug, ui_kind_slug)`, not this.
+message SurfaceDeclaration {
+  // How many sessions of this type one host context holds.
+  enum Cardinality {
+    // Each session is addressed by its own surface id.
+    CARDINALITY_MULTIPLE = 0;
+    // One live session per type, addressed by type and panel.
+    CARDINALITY_SINGLETON = 1;
+  }
+  // One independently mountable view of the session.
+  message Panel {
+    string id = 1;
+    string title = 2;
+    // Opaque focus keys. Use namespace:name to avoid collisions across tools.
+    repeated string reads_focus = 3;
+    // Opaque focus keys this panel can request.
+    repeated string requests_focus = 4;
+  }
+  // The render contract's name, which selects a renderer.
+  string contract = 1;
+  // The contract version and extensions a renderer must implement.
+  Contract requires = 2;
+  Cardinality cardinality = 3;
+  string default_panel = 4;
+  repeated Panel panels = 5;
+  // Schema references by name. AFUI carries them and never fetches them.
+  map<string, string> schemas = 6;
+}
+
+// What a session drawn with the View says to whatever draws it.
+message ViewMetadata {
+  // The Provider's wording of the renderer's own labels, by the label keys of
+  // the View catalog. A renderer shows its own default, in its own locale, for
+  // every key not here.
+  map<string, string> labels = 1;
+  // The session's assets: each name a URL property may reference as
+  // `asset:<name>`, and the byte offer it is. A renderer resolves the
+  // reference where it resolves the property's value, literal or bound, and
+  // loads the offer's `url`.
+  map<string, BytesRef> assets = 2;
+}
+
+// A reference to bytes a session offers: the one way bytes are named, as the
+// session's metadata carries it. An asset is a file of known length the
+// session offers, so its length and address are always set.
+message BytesRef {
+  // The offer's id within the session.
+  string ref_id = 1;
+  string media_type = 2;
+  uint64 size_bytes = 3;
+  // The session-relative address an element loads the bytes from.
+  string url = 4;
+}
+
+// What a session says about itself.
+message SessionMetadata {
+  string provider_slug = 1;
+  string ui_kind_slug = 2;
+  string session_id = 3;
+  // The Provider's renderer and focus contract; absent when it declared none.
+  SurfaceDeclaration declaration = 4;
+  // Provider labels and assets for View renderers, absent for a page.
+  ViewMetadata view = 5;
+  // The launcher's opaque, non-secret label; empty for none.
+  string context = 6;
+}
+
+// The first frame of every connection: who connects, and in which role.
+message Hello {
+  // Whether a person or a program drives the connection, as it says of itself.
+  // This is not authentication.
+  enum Caller {
+    CALLER_PERSON = 0;
+    CALLER_PROGRAM = 1;
+  }
+  // What a connection that takes part in the session, a viewer or a host,
+  // says about itself and the state it resumes.
+  message Participant {
+    // The last downlink sequence this instance received.
+    uint64 last_received = 1;
+    repeated string watch = 2;
+    // The key that marks the local window AFUI opened. Every other connection
+    // is remote.
+    string window_key = 3;
+    // Provider-owned content forwarded unchanged. The runtime reads no members.
+    Payload content = 4;
+    Caller caller = 5;
+  }
+  // A connection that shows one panel of the session. One connection shows
+  // one panel: a viewer that shows several opens one connection for each.
+  message Viewer {
+    Participant participant = 1;
+    // The declared panel it shows; empty for the declaration's default panel.
+    string panel = 2;
+    // The person's locale as the viewer shows it, a BCP 47 tag; empty when the
+    // viewer does not say. What a renderer formats for the person (numbers,
+    // dates, plurals) is formatted in this locale.
+    string locale = 3;
+    // The version and extensions of the session render contract implemented
+    // by this renderer, absent when it makes no declaration.
+    Contract implements = 4;
+  }
+  // The application that owns the session's place on screen: it pushes focus
+  // and answers the host requests it declares.
+  message Host {
+    Participant participant = 1;
+    HostOffer offer = 2;
+  }
+  // A bytes connection of the participant connected under the same participant and
+  // instance identity.
+  message Bytes {}
+
+  // The session protocol the connection implements: version `2.0` and the
+  // extensions it has. The runtime refuses one that does not satisfy what it
+  // requires.
+  Contract protocol = 1;
+  // Opaque key for the viewer or host, stable across reconnects (see session.md).
+  string participant_id = 2;
+  // Opaque key for this running instance (see session.md).
+  string instance_id = 3;
+  oneof role {
+    Viewer viewer = 4;
+    Host host = 5;
+    Bytes bytes = 6;
+  }
+}
+
+// Participant to runtime: whether a person can see its surface now. Sent
+// before Synced in every handshake and again whenever it changes.
+message Visibility {
+  enum State {
+    STATE_UNKNOWN = 0;
+    STATE_VISIBLE = 1;
+    STATE_HIDDEN = 2;
+  }
+  State state = 1;
+}
+
+// The first frame from the runtime on a main connection.
+message Welcome {
+  // The last uplink sequence the runtime received from this instance.
+  uint64 last_received = 1;
+  bool restarted = 2;
+  bool remote = 3;
+  // Absent on a connection whose endpoint hosts no session.
+  SessionMetadata metadata = 4;
+  Limits limits = 5;
+  // The session protocol the runtime implements. A connection uses nothing
+  // beyond it.
+  Contract protocol = 6;
+}
+
+// The state applicable to this connection has been sent: values, focus
+// if any, and host offers. Ordered replay follows.
+message Synced {}
+
+// The last frame on a connection. A refused connection receives this frame.
+// See “Keepalive and closing” in session.md for error codes.
+message Closed {
+  Error error = 1;
+}
+
+// One frame was refused. The connection continues.
+message Rejected {
+  Error error = 1;
+  // The sequence of the refused ordered frame; zero when it was not ordered.
+  uint64 sequence = 2;
+}
+
+message Ping {}
+
+message Pong {}
+
+// Cumulative: every ordered frame up to this sequence was received.
+message Ack {
+  uint64 sequence = 1;
+}
+
+message Value {
+  string key = 1;
+  uint64 version = 2;
+  bool cleared = 3;
+  Payload payload = 4;
+  // Downlink only. True for a value sent to the participants watching its key: it
+  // belongs to the watched namespace, which is separate from the shared one,
+  // so the same key may hold one value in each. False for a value sent to
+  // every participant or to one participant. Uplink values leave it false.
+  bool watched = 5;
+}
+
+// Replaces the participant's whole set.
+message Watch {
+  repeated string keys = 1;
+}
+
+message Message {
+  Payload payload = 1;
+}
+
+message Restart {}
+
+// One hop of a request: its asker's id for it on this connection, and the
+// method, whose kind says where it goes. A participant's `provider` request goes
+// to the Provider, and the Provider's to the participant it names; a `host` request
+// goes to a host. The runtime gives every hop its own id, so an id is only ever
+// read on the connection it travels on.
+message Request {
+  string request_id = 1;
+  oneof method {
+    ProviderMethod provider = 2;
+    HostMethod host = 3;
+  }
+}
+
+// A request whose meaning is the Provider's: what is asked, its method
+// included, is in the payload, which the runtime hands on unread.
+message ProviderMethod {
+  Payload payload = 1;
+}
+
+// A request a host answers. Each method has a corresponding field in HostOffer
+// and HostResult.
+message HostMethod {
+  oneof method {
+    FocusRequest focus = 1;
+    OpenExternalRequest open_external = 2;
+  }
+}
+
+// Take focus.
+message FocusRequest {
+  map<string, Payload> values = 1;
+  // The declared panel that asks. From a page, empty selects the panel it
+  // shows; to a host, the panel the runtime admitted, never empty.
+  string panel = 2;
+  // From a page, how it asks to be opened. The runtime forwards this disposition
+  // to a host that offers it for every key, or retries with DISPOSITION_DEFAULT.
+  // The Provider's own focus requests always use DISPOSITION_DEFAULT.
+  Disposition disposition = 3;
+}
+
+// Open a plain `http` or `https` URL in the person's own browser.
+message OpenExternalRequest {
+  string url = 1;
+}
+
+// What a request has done so far, from whoever answers it. Only a
+// `provider` request reports progress.
+message RequestProgress {
+  string request_id = 1;
+  Payload payload = 2;
+}
+
+// The end of a request: its answer, in the shape of its method, or why it
+// failed.
+message RequestResult {
+  string request_id = 1;
+  oneof outcome {
+    ProviderResult provider = 2;
+    HostResult host = 3;
+    Error error = 4;
+  }
+}
+
+message ProviderResult {
+  Payload payload = 1;
+}
+
+// A host method's answer, in the field of the same name.
+message HostResult {
+  oneof method {
+    FocusResult focus = 1;
+    OpenExternalResult open_external = 2;
+  }
+}
+
+message FocusResult {
+  // Whether the host took focus; a host may decline without failing.
+  bool accepted = 1;
+}
+
+// The URL was handed to the browser.
+message OpenExternalResult {}
+
+// The asker withdraws a request. It ends at the asker at once; whoever was
+// answering it stops, and an answer that crosses the cancel is dropped.
+message RequestCancel {
+  string request_id = 1;
+}
+
+// The current focus, by focus key, runtime to viewer; a host pushes focus with
+// the same frame.
+message Focus {
+  map<string, Payload> values = 1;
+}
+
+// What one host answers. Each present field matches a method in HostMethod
+// and HostResult and contains the capabilities particular to that method.
+message HostOffer {
+  FocusOffer focus = 1;
+  OpenExternalOffer open_external = 2;
+}
+
+message FocusOffer {
+  // What the host can distinguish when it opens a focus request, per focus key.
+  map<string, DispositionSet> dispositions = 1;
+}
+
+message OpenExternalOffer {}
+
+// One offer per listed host, in identity order. A local window gets the
+// runtime's own offer last. Sent before Synced and again whenever it changes.
+message Hosts {
+  repeated HostOffer offers = 1;
+}
+
+// Participant to runtime: a person is acting on this participant now.
+message ParticipantActive {}
+
+// Runtime to participant on the main connection: open a bytes connection.
+message BytesWanted {}
+
+message BytesRead {
+  string read_id = 1;
+  string ref_id = 2;
+  uint64 offset = 3;
+  uint32 max_len = 4;
+}
+
+message BytesChunk {
+  string read_id = 1;
+  bytes data = 2;
+  // True when the source has ended at the end of this chunk.
+  bool end = 3;
+}
+
+message BytesFailed {
+  string read_id = 1;
+  Error error = 2;
+}
+
+message BytesReadCancel {
+  string read_id = 1;
+}
+
+// The reader no longer needs this reference.
+message BytesRelease {
+  string ref_id = 1;
+}

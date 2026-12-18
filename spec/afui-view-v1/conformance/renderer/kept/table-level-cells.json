@@ -1,0 +1,130 @@
+{
+  "id": "table-level-cells",
+  "title": "Table status cells use Badge and sort by the displayed text.",
+  "wire": "afui-view",
+  "covers": [
+    "R-TABLE-3"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Table",
+                    "columns": [
+                      {
+                        "key": "status",
+                        "label": "Status",
+                        "text": {
+                          "@item": "/display"
+                        },
+                        "level": {
+                          "@item": "/level"
+                        }
+                      }
+                    ],
+                    "rows": [
+                      {
+                        "id": "first",
+                        "status": 1,
+                        "display": "Queued",
+                        "level": "warning"
+                      },
+                      {
+                        "id": "second",
+                        "status": 2,
+                        "display": "Accepted",
+                        "level": "success"
+                      }
+                    ],
+                    "row_key": "id"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": true,
+        "reports": [],
+        "table_badges": [
+          {
+            "component": "root",
+            "row": "first",
+            "column": "status",
+            "level": "warning",
+            "name": "Queued, warning"
+          },
+          {
+            "component": "root",
+            "row": "second",
+            "column": "status",
+            "level": "success",
+            "name": "Accepted, success"
+          }
+        ],
+        "table_rows": [
+          {
+            "component": "root",
+            "row_keys": [
+              "first",
+              "second"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "root",
+      "state": "sort",
+      "value": {
+        "key": "status",
+        "direction": "ascending"
+      },
+      "expect": {
+        "table_rows": [
+          {
+            "component": "root",
+            "row_keys": [
+              "second",
+              "first"
+            ]
+          }
+        ],
+        "table_badges": [
+          {
+            "component": "root",
+            "row": "first",
+            "column": "status",
+            "level": "warning",
+            "name": "Queued, warning"
+          },
+          {
+            "component": "root",
+            "row": "second",
+            "column": "status",
+            "level": "success",
+            "name": "Accepted, success"
+          }
+        ]
+      }
+    }
+  ]
+}

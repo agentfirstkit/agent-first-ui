@@ -1,0 +1,214 @@
+{
+  "id": "ui-state-bound-is-data",
+  "title": "The bound table sort follows provider writes and the local disclosure expands without editing the data model.",
+  "wire": "afui-view",
+  "covers": [
+    "R-UISTATE-4",
+    "R-UISTATE-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "expanded": false,
+                  "sort": null
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "d",
+                      "tbl"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "d",
+                    "component": "Disclosure",
+                    "title": "Details",
+                    "children": [
+                      "dtext"
+                    ]
+                  },
+                  {
+                    "id": "dtext",
+                    "component": "Text",
+                    "text": "Body"
+                  },
+                  {
+                    "id": "tbl",
+                    "component": "Table",
+                    "columns": [
+                      {
+                        "key": "n",
+                        "label": "N"
+                      }
+                    ],
+                    "rows": [
+                      {
+                        "id": "a",
+                        "n": 3
+                      },
+                      {
+                        "id": "b",
+                        "n": 1
+                      },
+                      {
+                        "id": "c",
+                        "n": 2
+                      }
+                    ],
+                    "row_key": "id",
+                    "sort": {
+                      "@path": "/sort"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ui_state": [
+          {
+            "component": "d",
+            "state": "open",
+            "value": false
+          }
+        ],
+        "model": [
+          {
+            "path": "/expanded",
+            "value": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "d",
+      "state": "open",
+      "value": true,
+      "expect": {
+        "model": [
+          {
+            "path": "/expanded",
+            "value": false
+          }
+        ],
+        "ui_state": [
+          {
+            "component": "d",
+            "state": "open",
+            "value": true
+          }
+        ],
+        "edits_sent": []
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/expanded",
+          "value": false,
+          "revision": 1
+        }
+      },
+      "expect": {
+        "ui_state": [
+          {
+            "component": "d",
+            "state": "open",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "tbl",
+      "state": "sort",
+      "value": {
+        "key": "n",
+        "direction": "ascending"
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/sort",
+            "value": {
+              "key": "n",
+              "direction": "ascending"
+            }
+          }
+        ],
+        "table_rows": [
+          {
+            "component": "tbl",
+            "row_keys": [
+              "b",
+              "c",
+              "a"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/sort",
+          "value": {
+            "key": "n",
+            "direction": "descending"
+          },
+          "revision": 2
+        }
+      },
+      "expect": {
+        "table_rows": [
+          {
+            "component": "tbl",
+            "row_keys": [
+              "a",
+              "c",
+              "b"
+            ]
+          }
+        ],
+        "ui_state": [
+          {
+            "component": "tbl",
+            "state": "sort",
+            "value": {
+              "key": "n",
+              "direction": "descending"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

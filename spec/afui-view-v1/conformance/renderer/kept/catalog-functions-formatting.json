@@ -1,0 +1,214 @@
+{
+  "id": "catalog-functions-formatting",
+  "title": "The formatting functions give the person a value, and pluralize and format_string and a date pattern give the same text everywhere.",
+  "wire": "afui-view",
+  "covers": [
+    "R-CATALOG-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "total": 1234.5,
+                  "count": 1,
+                  "name": "Ada"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "number",
+                      "money",
+                      "when",
+                      "long-date",
+                      "size",
+                      "items",
+                      "greeting"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "number",
+                    "component": "Text",
+                    "text": {
+                      "@call": "format_number",
+                      "args": {
+                        "value": {
+                          "@path": "/total"
+                        },
+                        "minimum_fraction_digits": 2,
+                        "maximum_fraction_digits": 2,
+                        "grouping": false,
+                        "notation": "standard"
+                      }
+                    }
+                  },
+                  {
+                    "id": "money",
+                    "component": "Text",
+                    "text": {
+                      "@call": "format_currency",
+                      "args": {
+                        "value": {
+                          "@path": "/total"
+                        },
+                        "currency": "USD",
+                        "minimum_fraction_digits": 2,
+                        "maximum_fraction_digits": 2,
+                        "grouping": true
+                      }
+                    }
+                  },
+                  {
+                    "id": "when",
+                    "component": "Text",
+                    "text": {
+                      "@call": "format_date",
+                      "args": {
+                        "value": "2026-03-04T10:00:00Z",
+                        "format": "yyyy-MM-dd"
+                      }
+                    }
+                  },
+                  {
+                    "id": "long-date",
+                    "component": "Text",
+                    "text": {
+                      "@call": "format_date",
+                      "args": {
+                        "value": "2026-03-04T10:00:00Z",
+                        "date_style": "long",
+                        "time_style": "short"
+                      }
+                    }
+                  },
+                  {
+                    "id": "size",
+                    "component": "Text",
+                    "text": {
+                      "@call": "format_quantity",
+                      "args": {
+                        "value": 2048,
+                        "unit": "byte",
+                        "style": "short",
+                        "maximum_fraction_digits": 1
+                      }
+                    }
+                  },
+                  {
+                    "id": "items",
+                    "component": "Text",
+                    "text": {
+                      "@call": "pluralize",
+                      "args": {
+                        "value": {
+                          "@path": "/count"
+                        },
+                        "one": "one item",
+                        "other": "many items"
+                      }
+                    }
+                  },
+                  {
+                    "id": "greeting",
+                    "component": "Text",
+                    "text": {
+                      "@call": "format_string",
+                      "args": {
+                        "value": "Hello {name}, you have {count}",
+                        "with": {
+                          "name": {
+                            "@path": "/name"
+                          },
+                          "count": {
+                            "@path": "/count"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": false,
+        "reports": [],
+        "text": [
+          {
+            "component": "number",
+            "shows": "value"
+          },
+          {
+            "component": "money",
+            "shows": "value"
+          },
+          {
+            "component": "when",
+            "text": "2026-03-04"
+          },
+          {
+            "component": "long-date",
+            "shows": "value"
+          },
+          {
+            "component": "size",
+            "shows": "value"
+          },
+          {
+            "component": "items",
+            "text": "one item"
+          },
+          {
+            "component": "greeting",
+            "text": "Hello Ada, you have 1"
+          }
+        ],
+        "displayed": true
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/count",
+          "value": 3,
+          "revision": 1
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "items",
+            "text": "many items"
+          },
+          {
+            "component": "greeting",
+            "text": "Hello Ada, you have 3"
+          }
+        ]
+      }
+    }
+  ]
+}

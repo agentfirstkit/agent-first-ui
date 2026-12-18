@@ -1,0 +1,325 @@
+{
+  "id": "file-input-value-is-a-list-and-the-bytes-are-offered",
+  "title": "A FileInput holds a list of files, one at most without multiple and added to with it, offers each file through the runtime, lists and removes them, and withdraws an offer the value no longer holds.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FILE-1",
+    "R-FILE-2",
+    "R-FILE-4"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {}
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "one",
+                      "many"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "one",
+                    "component": "FileInput",
+                    "label": "Cover",
+                    "value": {
+                      "@path": "/one"
+                    }
+                  },
+                  {
+                    "id": "many",
+                    "component": "FileInput",
+                    "label": "Attachments",
+                    "multiple": true,
+                    "value": {
+                      "@path": "/many"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "files": [
+          {
+            "path": "/one",
+            "entries": []
+          },
+          {
+            "path": "/many",
+            "entries": []
+          }
+        ],
+        "file_offers": [],
+        "reports": []
+      }
+    },
+    {
+      "op": "choose-files",
+      "component": "one",
+      "files": [
+        {
+          "name": "a.txt",
+          "media_type": "text/plain",
+          "content": "AAAA"
+        }
+      ],
+      "expect": {
+        "files": [
+          {
+            "path": "/one",
+            "entries": [
+              {
+                "name": "a.txt",
+                "ref": {
+                  "media_type": "text/plain",
+                  "size_bytes": 4
+                }
+              }
+            ],
+            "contents": [
+              "AAAA"
+            ]
+          }
+        ],
+        "file_offers": [
+          {
+            "name": "a.txt",
+            "withdrawn": false
+          }
+        ],
+        "text_includes": [
+          "a.txt"
+        ]
+      }
+    },
+    {
+      "op": "choose-files",
+      "component": "one",
+      "files": [
+        {
+          "name": "b.txt",
+          "media_type": "text/plain",
+          "content": "BB"
+        }
+      ],
+      "expect": {
+        "files": [
+          {
+            "path": "/one",
+            "entries": [
+              {
+                "name": "b.txt",
+                "ref": {
+                  "media_type": "text/plain",
+                  "size_bytes": 2
+                }
+              }
+            ],
+            "contents": [
+              "BB"
+            ]
+          }
+        ],
+        "file_offers": [
+          {
+            "name": "a.txt",
+            "withdrawn": true
+          },
+          {
+            "name": "b.txt",
+            "withdrawn": false
+          }
+        ],
+        "text_includes": [
+          "b.txt"
+        ],
+        "text_excludes": [
+          "a.txt"
+        ]
+      }
+    },
+    {
+      "op": "choose-files",
+      "component": "many",
+      "files": [
+        {
+          "name": "m1.bin",
+          "media_type": "application/octet-stream",
+          "content": "1"
+        },
+        {
+          "name": "m2.bin",
+          "media_type": "application/octet-stream",
+          "content": "22"
+        }
+      ]
+    },
+    {
+      "op": "choose-files",
+      "component": "many",
+      "files": [
+        {
+          "name": "m3.bin",
+          "media_type": "application/octet-stream",
+          "content": "333"
+        }
+      ],
+      "expect": {
+        "files": [
+          {
+            "path": "/many",
+            "entries": [
+              {
+                "name": "m1.bin",
+                "ref": {
+                  "media_type": "application/octet-stream",
+                  "size_bytes": 1
+                }
+              },
+              {
+                "name": "m2.bin",
+                "ref": {
+                  "media_type": "application/octet-stream",
+                  "size_bytes": 2
+                }
+              },
+              {
+                "name": "m3.bin",
+                "ref": {
+                  "media_type": "application/octet-stream",
+                  "size_bytes": 3
+                }
+              }
+            ],
+            "contents": [
+              "1",
+              "22",
+              "333"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "remove-file",
+      "component": "many",
+      "name": "m2.bin",
+      "expect": {
+        "files": [
+          {
+            "path": "/many",
+            "entries": [
+              {
+                "name": "m1.bin",
+                "ref": {
+                  "media_type": "application/octet-stream",
+                  "size_bytes": 1
+                }
+              },
+              {
+                "name": "m3.bin",
+                "ref": {
+                  "media_type": "application/octet-stream",
+                  "size_bytes": 3
+                }
+              }
+            ],
+            "contents": [
+              "1",
+              "333"
+            ]
+          }
+        ],
+        "file_offers": [
+          {
+            "name": "a.txt",
+            "withdrawn": true
+          },
+          {
+            "name": "b.txt",
+            "withdrawn": false
+          },
+          {
+            "name": "m1.bin",
+            "withdrawn": false
+          },
+          {
+            "name": "m2.bin",
+            "withdrawn": true
+          },
+          {
+            "name": "m3.bin",
+            "withdrawn": false
+          }
+        ],
+        "text_excludes": [
+          "m2.bin"
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/many",
+          "value": [],
+          "revision": 1
+        }
+      },
+      "expect": {
+        "files": [
+          {
+            "path": "/many",
+            "entries": []
+          }
+        ],
+        "file_offers": [
+          {
+            "name": "a.txt",
+            "withdrawn": true
+          },
+          {
+            "name": "b.txt",
+            "withdrawn": false
+          },
+          {
+            "name": "m1.bin",
+            "withdrawn": true
+          },
+          {
+            "name": "m2.bin",
+            "withdrawn": true
+          },
+          {
+            "name": "m3.bin",
+            "withdrawn": true
+          }
+        ]
+      }
+    }
+  ]
+}

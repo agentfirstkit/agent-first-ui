@@ -1,0 +1,138 @@
+{
+  "id": "fault-held-before-the-action",
+  "title": "A fault that could not be sent yet is held, and an action does not go behind it: it fails in a way the person can try again, and goes once the fault has.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FAULT-5",
+    "R-FAULT-6"
+  ],
+  "steps": [
+    {
+      "op": "runtime",
+      "backlog": "full"
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {}
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "broken",
+                      "save"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "broken",
+                    "component": "Text",
+                    "text": {
+                      "@call": "format_string",
+                      "args": {
+                        "value": "{check}",
+                        "with": {
+                          "check": {
+                            "@call": "regex",
+                            "args": {
+                              "value": "",
+                              "pattern": "("
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "sent_in_order": [],
+        "reports": [],
+        "displayed": true
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "actions_sent": 0,
+        "action_state": [
+          {
+            "component": "save",
+            "state": "failed"
+          }
+        ],
+        "sent_in_order": []
+      }
+    },
+    {
+      "op": "runtime",
+      "backlog": "free"
+    },
+    {
+      "op": "wait",
+      "ms": 500,
+      "expect": {
+        "sent_in_order": [
+          {
+            "fault": "non-fatal"
+          }
+        ],
+        "reports": [
+          {
+            "severity": "non-fatal",
+            "code": "view_expression_error"
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "actions_sent": 1,
+        "sent_in_order": [
+          {
+            "fault": "non-fatal"
+          },
+          {
+            "action": "save"
+          }
+        ]
+      }
+    }
+  ]
+}

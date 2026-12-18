@@ -1,0 +1,162 @@
+{
+  "id": "choice-option-descriptions",
+  "title": "A choice keeps its name while a dynamic description is shown below the option.",
+  "wire": "afui-view",
+  "covers": [
+    "R-CHOICE-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "advice": "Suggested for this review"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "list",
+                      "chips"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "list",
+                    "component": "ChoiceInput",
+                    "options": [
+                      {
+                        "value": "chosen",
+                        "label": "Choose",
+                        "description": {
+                          "@path": "/advice"
+                        }
+                      },
+                      {
+                        "value": "archive",
+                        "label": "Archive",
+                        "description": "Keep the previous copy"
+                      }
+                    ],
+                    "value": {
+                      "@path": "/choice"
+                    }
+                  },
+                  {
+                    "id": "chips",
+                    "component": "ChoiceInput",
+                    "options": [
+                      {
+                        "value": "chosen",
+                        "label": "Choose",
+                        "description": {
+                          "@path": "/advice"
+                        }
+                      },
+                      {
+                        "value": "archive",
+                        "label": "Archive",
+                        "description": "Keep the previous copy"
+                      }
+                    ],
+                    "value": {
+                      "@path": "/choice"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": true,
+        "reports": [],
+        "option_descriptions": [
+          {
+            "component": "list",
+            "value": "chosen",
+            "name": "Choose",
+            "description": "Suggested for this review"
+          },
+          {
+            "component": "chips",
+            "value": "chosen",
+            "name": "Choose",
+            "description": "Suggested for this review"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/advice",
+          "value": "Can be changed later",
+          "revision": 1
+        }
+      },
+      "expect": {
+        "option_descriptions": [
+          {
+            "component": "list",
+            "value": "chosen",
+            "name": "Choose",
+            "description": "Can be changed later"
+          },
+          {
+            "component": "chips",
+            "value": "chosen",
+            "name": "Choose",
+            "description": "Can be changed later"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/advice",
+          "value": null,
+          "revision": 2
+        }
+      },
+      "expect": {
+        "option_descriptions": [
+          {
+            "component": "list",
+            "value": "chosen",
+            "name": "Choose",
+            "description": null
+          },
+          {
+            "component": "chips",
+            "value": "chosen",
+            "name": "Choose",
+            "description": null
+          }
+        ]
+      }
+    }
+  ]
+}

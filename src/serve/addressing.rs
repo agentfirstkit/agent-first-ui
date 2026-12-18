@@ -7,8 +7,9 @@
 //! spelling would give one session several addresses, that a host nothing can
 //! be named under has to be refused before a port is bound.
 
-use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+use std::net::{IpAddr, SocketAddr};
 
+use crate::host_client::LABEL_ALPHABET;
 use crate::{Error, Result};
 
 /// The path segment every proxied Provider UI lives under.
@@ -62,42 +63,10 @@ pub(super) fn frame_address(secret: &str, shell_authority: Option<&str>) -> Opti
     match shell_authority {
         Some(authority) => Some(format!(
             "//{ORIGIN_LABEL_PREFIX}{}.{authority}/",
-            origin_label(secret)?
+            crate::host_client::origin_label(secret)?
         )),
         None => Some(format!("/{PROXY_SEGMENT}/{secret}/")),
     }
-}
-
-/// The alphabet a session's own name is written in.
-///
-/// RFC 4648 base32, lowercased: letters and digits that are all legal in a DNS
-/// label, in an encoding that is case-insensitive the way a hostname is. The
-/// credential is re-encoded rather than shortened because hex would spell it in
-/// 64 characters and a label may have 63.
-const LABEL_ALPHABET: &[u8; 32] = b"abcdefghijklmnopqrstuvwxyz234567";
-
-/// The label that names the mount this credential opens.
-pub(super) fn origin_label(secret: &str) -> Option<String> {
-    let bytes = hex::decode(secret).ok()?;
-    let mut label = String::with_capacity(bytes.len().div_ceil(5) * 8);
-    let mut buffer = 0_u16;
-    let mut bits = 0_u32;
-    for byte in bytes {
-        buffer = (buffer << 8) | u16::from(byte);
-        bits += 8;
-        while bits >= 5 {
-            bits -= 5;
-            label.push(char::from(
-                LABEL_ALPHABET[usize::from((buffer >> bits) & 0x1f)],
-            ));
-        }
-    }
-    if bits > 0 {
-        label.push(char::from(
-            LABEL_ALPHABET[usize::from((buffer << (5 - bits)) & 0x1f)],
-        ));
-    }
-    Some(label)
 }
 
 /// The credential a session's own name carries, in the form the mount table
@@ -182,40 +151,17 @@ fn is_host_label(label: &str) -> bool {
 /// anything, so it is the one case worth resolving to a real interface.
 pub(super) fn advertised_authority(local_addr: SocketAddr) -> String {
     if local_addr.ip().is_unspecified()
-        && let Some(lan) = primary_lan_ipv4()
+        && let Ok(lan) = crate::lan::primary_lan_ipv4()
     {
         return format!("{lan}:{}", local_addr.port());
     }
     local_addr.to_string()
 }
 
-/// This machine's address on the local network, as far as its routing table
-/// knows.
-///
-/// Probes the IPv4 all-hosts multicast route rather than a unicast default
-/// route: VPN and overlay interfaces commonly capture the latter without owning
-/// the route that reaches another device on the physical network. Nothing is
-/// sent — a connected UDP socket only fixes a source address.
-fn primary_lan_ipv4() -> Option<Ipv4Addr> {
-    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
-    socket.connect((Ipv4Addr::new(224, 0, 0, 1), 9)).ok()?;
-    match socket.local_addr().ok()?.ip() {
-        IpAddr::V4(ip)
-            if !ip.is_loopback()
-                && !ip.is_unspecified()
-                && !ip.is_multicast()
-                && !ip.is_broadcast()
-                && !ip.is_link_local() =>
-        {
-            Some(ip)
-        }
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::host_client::origin_label;
 
     #[test]
     fn a_host_nothing_can_be_named_under_is_refused_before_binding() {

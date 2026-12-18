@@ -1,0 +1,238 @@
+{
+  "id": "button-confirmation",
+  "title": "Confirmation survives replacement, cancels quietly and only then sends an action.",
+  "wire": "afui-view",
+  "covers": [
+    "R-CONFIRM-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "choose",
+                      "danger"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "choose",
+                    "component": "Button",
+                    "label": "Continue",
+                    "action": {
+                      "event": {
+                        "name": "continue",
+                        "context": {}
+                      }
+                    },
+                    "confirm": {
+                      "title": "Continue?",
+                      "message": "Continue to the next step?",
+                      "confirm_label": "Proceed"
+                    }
+                  },
+                  {
+                    "id": "danger",
+                    "component": "Button",
+                    "label": "Remove item",
+                    "variant": "danger",
+                    "action": {
+                      "event": {
+                        "name": "remove",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ui_state": [
+          {
+            "component": "choose",
+            "state": "confirmation-open",
+            "value": false
+          }
+        ],
+        "actions_sent": 0
+      }
+    },
+    {
+      "op": "activate",
+      "component": "choose",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "choose",
+            "state": "confirmation-open",
+            "value": true
+          }
+        ],
+        "actions_sent": 0,
+        "text_includes": [
+          "Continue to the next step?",
+          "Proceed"
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "choose",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "choose",
+            "state": "confirmation-open",
+            "value": false
+          }
+        ],
+        "actions_sent": 0
+      },
+      "target": "cancel"
+    },
+    {
+      "op": "activate",
+      "component": "choose",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "choose",
+            "state": "confirmation-open",
+            "value": true
+          }
+        ],
+        "actions_sent": 0
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 1,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "choose",
+                      "danger"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "choose",
+                    "component": "Button",
+                    "label": "Continue",
+                    "action": {
+                      "event": {
+                        "name": "continue",
+                        "context": {}
+                      }
+                    },
+                    "confirm": {
+                      "title": "Continue?",
+                      "message": "This message came from the replacement.",
+                      "confirm_label": "Proceed"
+                    }
+                  },
+                  {
+                    "id": "danger",
+                    "component": "Button",
+                    "label": "Remove item",
+                    "variant": "danger",
+                    "action": {
+                      "event": {
+                        "name": "remove",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ui_state": [
+          {
+            "component": "choose",
+            "state": "confirmation-open",
+            "value": true
+          }
+        ],
+        "actions_sent": 0,
+        "text_includes": [
+          "This message came from the replacement."
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "choose",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "choose",
+            "state": "confirmation-open",
+            "value": false
+          }
+        ],
+        "actions_sent": 1
+      },
+      "target": "confirm"
+    },
+    {
+      "op": "reply",
+      "kind": "result",
+      "expect": {
+        "actions_sent": 1
+      }
+    },
+    {
+      "op": "activate",
+      "component": "danger",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "choose",
+            "state": "confirmation-open",
+            "value": false
+          }
+        ],
+        "actions_sent": 2
+      }
+    }
+  ]
+}

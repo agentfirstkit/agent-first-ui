@@ -1,0 +1,16 @@
+[
+  {
+    "closed": {
+      "error": {
+        "class": "unsupported",
+        "code": "ui_protocol_unsupported",
+        "details": {
+          "data": "7b226d697373696e67223a5b7b226b696e64223a2276657273696f6e222c226f666665726564223a22312e30222c227265717569726573223a22322e30227d5d2c226f666665726564223a7b2276657273696f6e223a22312e30227d2c227265717569726573223a7b2276657273696f6e223a22322e30227d7d",
+          "encoding": "json"
+        },
+        "message": "this runtime requires session protocol 2.0; the hello offered 1.0"
+      }
+    },
+    "kind": "closed"
+  }
+]

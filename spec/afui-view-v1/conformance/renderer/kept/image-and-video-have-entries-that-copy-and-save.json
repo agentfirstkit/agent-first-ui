@@ -1,0 +1,90 @@
+{
+  "id": "image-and-video-have-entries-that-copy-and-save",
+  "title": "An Image and a Video open a menu with entries that copy the address and save, from the secondary gesture and from the keyboard.",
+  "wire": "afui-view",
+  "covers": [
+    "R-AFFORD-6"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {}
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "img",
+                      "vid"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "img",
+                    "component": "Image",
+                    "url": "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+                    "description": "A dot"
+                  },
+                  {
+                    "id": "vid",
+                    "component": "Video",
+                    "url": "data:video/mp4;base64,AAAA"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "menu",
+      "via": "contextmenu",
+      "component": "img",
+      "expect": {
+        "menu_items": [
+          "Copy address",
+          "Save"
+        ]
+      }
+    },
+    {
+      "op": "menu-choose",
+      "item": "Copy address",
+      "expect": {
+        "copied": [
+          "data:image/gif;base64,R0lGODlhAQABAAAAACw="
+        ]
+      }
+    },
+    {
+      "op": "menu",
+      "via": "keyboard",
+      "component": "vid",
+      "expect": {
+        "menu_items": [
+          "Copy address",
+          "Save"
+        ]
+      }
+    }
+  ]
+}

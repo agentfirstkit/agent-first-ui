@@ -1,0 +1,69 @@
+{
+  "id": "table-level-invalid",
+  "title": "An unrecognised resolved level fails the table at the column property.",
+  "wire": "afui-view",
+  "covers": [
+    "R-TABLE-3"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Table",
+                    "columns": [
+                      {
+                        "key": "status",
+                        "label": "Status",
+                        "text": {
+                          "@item": "/display"
+                        },
+                        "level": {
+                          "@item": "/level"
+                        }
+                      }
+                    ],
+                    "rows": [
+                      {
+                        "id": "first",
+                        "status": 1,
+                        "display": "Queued",
+                        "level": "stop"
+                      }
+                    ],
+                    "row_key": "id"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal",
+            "code": "view_validation_failed",
+            "path": "/messages/0/update_components/components/0/columns/0/level"
+          }
+        ]
+      }
+    }
+  ]
+}

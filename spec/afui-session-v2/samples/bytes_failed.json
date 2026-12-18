@@ -1,0 +1,13 @@
+[
+  {
+    "bytes_failed": {
+      "error": {
+        "class": "not_found",
+        "code": "ui_bytes_not_found",
+        "message": "gone"
+      },
+      "read_id": "b-1"
+    },
+    "kind": "bytes_failed"
+  }
+]

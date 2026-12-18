@@ -1,0 +1,54 @@
+{
+  "id": "fact-list-input-is-not-an-array",
+  "title": "A FactList rejects facts that are not an array.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FACT-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "FactList",
+                    "facts": "one",
+                    "visible": true,
+                    "@metadata": {},
+                    "@accessibility": {
+                      "label": "Review facts"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal",
+            "code": "view_validation_failed",
+            "path": "/messages/0/update_components/components/0/facts"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-first-ui"
+version = "0.10.0"
+description = "When an agent needs a person, AFUI gives it a place to put them: an interface the agent describes by meaning — questions, choices, forms, tables, actions — never by markup or styling, drawn by a renderer that owns the look, in an isolated session where both sides act and see each other's changes live, for as long as the work lasts."
+requires-python = ">=3.9"
+dependencies = ["agent-first-data>=0.43.0"]
+readme = "README.md"
+license = "MIT"
+
+[project.urls]
+Repository = "https://github.com/agentfirstkit/agent-first-ui"
+
+# The floor is the Python macOS ships; lint and format must not rewrite past it.
+[tool.ruff]
+target-version = "py39"

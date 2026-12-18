@@ -1,0 +1,93 @@
+{
+  "id": "badge-invalid-edited-level",
+  "title": "An edit producing an unknown level precedes the fatal fault it causes.",
+  "wire": "afui-view",
+  "covers": [
+    "R-BADGE-1",
+    "R-FAULT-6"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "label": "Ready",
+                  "level": "info"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "badge",
+                      "input"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "input",
+                    "component": "TextInput",
+                    "label": "Level",
+                    "value": {
+                      "@path": "/level"
+                    }
+                  },
+                  {
+                    "id": "badge",
+                    "component": "Badge",
+                    "text": {
+                      "@path": "/label"
+                    },
+                    "level": {
+                      "@path": "/level"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/level",
+      "value": "other",
+      "expect": {
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal",
+            "code": "view_validation_failed",
+            "path": "/messages/1/update_components/components/2/level"
+          }
+        ],
+        "sent_in_order": [
+          {
+            "edit": "/level"
+          },
+          {
+            "fault": "fatal"
+          }
+        ]
+      }
+    }
+  ]
+}

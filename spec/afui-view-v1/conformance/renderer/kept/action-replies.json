@@ -1,0 +1,188 @@
+{
+  "id": "action-replies",
+  "title": "A progress answer, a success and a refusal are shown to the person as their messages, and the error code is never shown.",
+  "wire": "afui-view",
+  "covers": [
+    "R-REPLY-1",
+    "R-REPLY-2",
+    "R-REPLY-3"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "save"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "action": {
+                      "event": {
+                        "name": "save"
+                      }
+                    },
+                    "label": "Save"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "action_state": [
+          {
+            "component": "save",
+            "state": "pending"
+          }
+        ],
+        "notice": null
+      }
+    },
+    {
+      "op": "reply",
+      "kind": "progress",
+      "code": "step_working",
+      "message": "Working",
+      "expect": {
+        "action_state": [
+          {
+            "component": "save",
+            "state": "progress"
+          }
+        ],
+        "notice": "Working",
+        "text_excludes": [
+          "step_working"
+        ]
+      }
+    },
+    {
+      "op": "reply",
+      "kind": "result",
+      "message": "Saved",
+      "expect": {
+        "action_state": [
+          {
+            "component": "save",
+            "state": "succeeded"
+          }
+        ],
+        "notice": "Saved"
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "action_state": [
+          {
+            "component": "save",
+            "state": "pending"
+          }
+        ],
+        "notice": null
+      }
+    },
+    {
+      "op": "reply",
+      "kind": "error",
+      "code": "name_taken",
+      "message": "That name is taken",
+      "expect": {
+        "action_state": [
+          {
+            "component": "save",
+            "state": "failed"
+          }
+        ],
+        "notice": "That name is taken",
+        "text_excludes": [
+          "name_taken"
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "action_state": [
+          {
+            "component": "save",
+            "state": "pending"
+          }
+        ],
+        "notice": null
+      }
+    },
+    {
+      "op": "reply",
+      "kind": "error",
+      "code": "internal_failure",
+      "expect": {
+        "action_state": [
+          {
+            "component": "save",
+            "state": "failed"
+          }
+        ],
+        "notice": {
+          "generic": true
+        },
+        "text_excludes": [
+          "internal_failure"
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "action_state": [
+          {
+            "component": "save",
+            "state": "pending"
+          }
+        ],
+        "notice": null
+      }
+    },
+    {
+      "op": "reply",
+      "kind": "result",
+      "expect": {
+        "action_state": [
+          {
+            "component": "save",
+            "state": "succeeded"
+          }
+        ],
+        "notice": null
+      }
+    }
+  ]
+}

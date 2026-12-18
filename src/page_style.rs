@@ -43,11 +43,23 @@ pub fn page_base_style_source() -> &'static str {
     BASE_STYLE
 }
 
-pub(crate) const BASE_STYLE: &str = include_str!("serve/assets/base.css");
+pub(crate) const BASE_STYLE: &str = include_str!("page_style.css");
 
 #[cfg(test)]
 mod tests {
     use super::BASE_STYLE;
+
+    /// A page's stylesheet shares the cascade with this one, so every custom
+    /// property the baseline declares is AFUI's and starts with `--afui`.
+    #[test]
+    fn every_custom_property_the_baseline_declares_starts_with_afui() {
+        for line in BASE_STYLE.lines() {
+            let line = line.trim_start();
+            if line.starts_with("--") {
+                assert!(line.starts_with("--afui-"), "not AFUI's name: {line}");
+            }
+        }
+    }
 
     /// The one declaration in the baseline that has to win outright, because
     /// the browser's own `[hidden]` rule loses to any author `display` and an
@@ -60,44 +72,56 @@ mod tests {
         );
     }
 
+    /// Web pages and native hosts fade a disabled control by the same amount,
+    /// so the stylesheet reads the theme parameter.
+    #[test]
+    fn disabled_controls_fade_by_the_theme_opacity() {
+        assert!(
+            BASE_STYLE.contains("opacity: var(--afui-control-disabled-opacity);"),
+            "the disabled rule must read `control.disabled_opacity_percent`",
+        );
+    }
+
     /// Everything a page might retune is a custom property, which is what
     /// makes a different palette one line in the page's own stylesheet rather
     /// than a fork of this file. The ones that describe a colour need a second
     /// value, because a page whose light theme comes from here and whose dark
-    /// theme does not is worse off than one that took neither.
+    /// theme does not is worse off than one that took neither. Every
+    /// presentation parameter has its baseline here.
     #[test]
     fn every_tunable_value_is_a_custom_property_and_every_colour_has_both_themes() {
-        for token in [
-            "--afui-page",
-            "--afui-panel",
-            "--afui-panel-strong",
-            "--afui-ink",
-            "--afui-muted",
-            "--afui-line",
-            "--afui-accent",
-            "--afui-accent-ink",
-            "--afui-focus",
-            "--afui-warn-ink",
-            "--afui-warn-bg",
-            "--afui-danger-ink",
-            "--afui-danger-bg",
-            "--afui-ok-ink",
-            "--afui-ok-bg",
-            "--afui-shadow",
-        ] {
-            assert_eq!(
-                BASE_STYLE.matches(&format!("{token}:")).count(),
-                2,
-                "`{token}` needs a light and a dark value",
-            );
+        use crate::theme::{ColorInputs, ColorPins, PARAMS, Scheme, resolve_colors};
+
+        let parameters: std::collections::BTreeSet<String> = PARAMS
+            .iter()
+            .map(crate::theme::Param::css_variable)
+            .collect();
+        for scheme in [Scheme::Light, Scheme::Dark] {
+            let indentation = match scheme {
+                Scheme::Light => "  ",
+                Scheme::Dark => "    ",
+            };
+            let colors = resolve_colors(&ColorInputs::default(), &ColorPins::default(), scheme);
+            let declarations = BASE_STYLE
+                .lines()
+                .filter_map(|line| line.strip_prefix(indentation))
+                .filter_map(|line| line.strip_suffix(';')?.split_once(": "))
+                .filter(|(token, _)| {
+                    token.starts_with("--afui-")
+                        && !parameters.contains(*token)
+                        && *token != "--afui-hit-target"
+                });
+            let mut tokens = std::collections::BTreeMap::new();
+            for (token, value) in declarations {
+                assert!(
+                    tokens.insert(token.to_owned(), value.to_owned()).is_none(),
+                    "duplicate {token}",
+                );
+            }
+            assert_eq!(tokens, colors.css_tokens());
         }
-        for token in [
-            "--afui-radius",
-            "--afui-font",
-            "--afui-mono",
-            "--afui-page-padding",
-        ] {
-            assert!(BASE_STYLE.contains(&format!("{token}:")), "`{token}`");
+        for token in &parameters {
+            assert!(BASE_STYLE.contains(&format!("  {token}:")), "`{token}`");
         }
         assert!(BASE_STYLE.contains("@media (prefers-color-scheme: dark)"));
         assert!(BASE_STYLE.contains("color-scheme: light dark;"));
@@ -111,7 +135,7 @@ mod tests {
         for edge in ["top", "right", "bottom", "left"] {
             assert!(
                 BASE_STYLE.contains(&format!(
-                    "padding-{edge}: max(var(--afui-page-padding), env(safe-area-inset-{edge}));"
+                    "padding-{edge}: max(var(--afui-space-page), env(safe-area-inset-{edge}));"
                 )),
                 "the `{edge}` inset must take the larger of the page's own and the hardware's",
             );

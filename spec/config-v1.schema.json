@@ -1,0 +1,39 @@
+{
+  "$defs": {
+    "AttentionConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "grace_period_s": {
+          "default": 300,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "idle_timeout_s": {
+          "default": 0,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "https://agentfirstkit.com/spec/agent-first-ui/config-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "attention": {
+      "$ref": "#/$defs/AttentionConfig"
+    },
+    "browser_binary_path": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "title": "Config",
+  "type": "object"
+}

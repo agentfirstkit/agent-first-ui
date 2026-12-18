@@ -1,0 +1,42 @@
+{
+  "id": "declined-lower-major",
+  "title": "A renderer with a lower major version tells the person to update the app.",
+  "wire": "afui-view",
+  "covers": [
+    "R-VERSION-1"
+  ],
+  "steps": [
+    {
+      "op": "declined",
+      "code": "ui_contract_unsupported",
+      "detail": {
+        "requires": {
+          "version": "1.1"
+        },
+        "offered": {
+          "version": "0.9"
+        },
+        "missing": [
+          {
+            "kind": "version",
+            "requires": "1.1",
+            "offered": "0.9"
+          }
+        ]
+      },
+      "expect": {
+        "displayed": false,
+        "faulted": true,
+        "reports": [],
+        "text_includes": [
+          "1.1",
+          "0.9",
+          "Update the app"
+        ],
+        "text_excludes": [
+          "Update the program"
+        ]
+      }
+    }
+  ]
+}

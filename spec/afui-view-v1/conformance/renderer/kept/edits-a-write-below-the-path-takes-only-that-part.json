@@ -1,0 +1,142 @@
+{
+  "id": "edits-a-write-below-the-path-takes-only-that-part",
+  "title": "A write of the provider below the path of an edit takes that part of the edit and leaves the rest of it.",
+  "wire": "afui-view",
+  "covers": [
+    "R-EDIT-9"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "sort": null
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "grid",
+                      "save"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "grid",
+                    "component": "Table",
+                    "columns": [
+                      {
+                        "key": "id",
+                        "label": "ID"
+                      },
+                      {
+                        "key": "n",
+                        "label": "N"
+                      }
+                    ],
+                    "rows": [
+                      {
+                        "id": "a",
+                        "n": 2
+                      },
+                      {
+                        "id": "b",
+                        "n": 1
+                      }
+                    ],
+                    "row_key": "id",
+                    "sort": {
+                      "@path": "/sort"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "grid",
+      "state": "sort",
+      "value": {
+        "key": "n",
+        "direction": "ascending"
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/sort",
+            "value": {
+              "key": "n",
+              "direction": "ascending"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/sort/direction",
+          "value": "descending",
+          "revision": 1
+        }
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "model": [
+          {
+            "path": "/sort",
+            "value": {
+              "key": "n",
+              "direction": "descending"
+            }
+          }
+        ],
+        "edits_sent": [
+          {
+            "path": "/sort/key",
+            "value": "n",
+            "revision": 1
+          }
+        ],
+        "actions_sent": 1
+      }
+    }
+  ]
+}

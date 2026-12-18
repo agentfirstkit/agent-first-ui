@@ -1,0 +1,30 @@
+{
+  "quantities": [
+    {"locale": "en-US", "value": 880803840, "unit": "byte", "text_contains": "MB", "detail_contains": "880,803,840"},
+    {"locale": "en-US", "value": 3725, "unit": "second", "text_contains": "2", "detail_contains": "3,725"},
+    {"locale": "en-US", "value": 38, "unit": "percent", "text_contains": "38", "detail_contains": null},
+    {"locale": "en-US", "value": 23.5, "unit": "celsius", "text_contains": "F", "detail_contains": "23.5"},
+    {"locale": "de-DE", "value": 23.5, "unit": "celsius", "text_contains": "23,5", "detail_contains": null},
+    {"locale": "en-US", "value": null, "unit": "byte", "text_contains": null, "detail_contains": null}
+  ],
+  "sorts": [
+    {
+      "rows": [
+        {"value": "2026-01-02T08:00:00.000001+08:00"},
+        {"value": "2026-01-02T00:00:00Z"},
+        {"value": "2026-01-02T00:00:00.500Z"},
+        {"value": "2026-01-01T18:00:00-06:00"},
+        {"value": "2026-01-02T00:00:00.0000001Z"},
+        {"value": null},
+        {}
+      ],
+      "ascending": [1, 3, 4, 0, 2, 5, 6],
+      "descending": [2, 0, 4, 1, 3, 5, 6]
+    },
+    {
+      "rows": [{"value": 20}, {"value": 3}, {"value": "item10"}, {"value": "item2"}, {"value": true}, {"value": false}, {}],
+      "ascending": [1, 0, 3, 2, 5, 4, 6],
+      "descending": [4, 5, 2, 3, 0, 1, 6]
+    }
+  ]
+}

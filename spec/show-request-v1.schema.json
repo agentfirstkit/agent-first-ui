@@ -1,0 +1,30 @@
+{
+  "$id": "https://agentfirstkit.com/spec/agent-first-ui/show-request-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "assets": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {},
+      "type": "object"
+    },
+    "messages": {
+      "items": true,
+      "type": "array"
+    },
+    "title": {
+      "default": null,
+      "description": "What the page is for, in the Provider's words; hosts show it as the name of the tab or window.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "messages"
+  ],
+  "title": "ShowRequest",
+  "type": "object"
+}

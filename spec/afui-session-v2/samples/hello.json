@@ -1,0 +1,33 @@
+[
+  {
+    "hello": {
+      "instance_id": "instance-1",
+      "kind": "viewer",
+      "participant_id": "reviewer",
+      "protocol": {
+        "version": "2.0"
+      },
+      "viewer": {
+        "implements": {
+          "version": "1.0"
+        },
+        "locale": "en-GB",
+        "panel": "detail",
+        "participant": {
+          "caller": "program",
+          "content": {
+            "data": "7b226e616d65223a227265766965776572227d",
+            "encoding": "json"
+          },
+          "last_received": 7,
+          "watch": [
+            "inspector",
+            "console"
+          ],
+          "window_key": "key"
+        }
+      }
+    },
+    "kind": "hello"
+  }
+]

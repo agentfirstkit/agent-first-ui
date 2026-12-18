@@ -1,0 +1,281 @@
+{
+  "id": "form-submits-only-when-every-visible-field-passes",
+  "title": "A Form's primary action carries the checks of every visible field in it: when one fails its message is at the field and nothing is sent; the edits the person made arrive before the one submission.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FORM-1",
+    "R-FORM-3",
+    "R-EDIT-10"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "a": "",
+                  "b": "",
+                  "c": ""
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Form",
+                    "primary_action": "save",
+                    "actions": [
+                      "reset"
+                    ],
+                    "children": [
+                      "s1",
+                      "s2",
+                      "s3"
+                    ]
+                  },
+                  {
+                    "id": "s1",
+                    "component": "Section",
+                    "title": "Source",
+                    "children": [
+                      "a"
+                    ]
+                  },
+                  {
+                    "id": "s2",
+                    "component": "Section",
+                    "title": "Output",
+                    "children": [
+                      "b"
+                    ]
+                  },
+                  {
+                    "id": "s3",
+                    "component": "Section",
+                    "title": "Hidden",
+                    "children": [
+                      "c"
+                    ]
+                  },
+                  {
+                    "id": "a",
+                    "component": "TextInput",
+                    "label": "Source",
+                    "value": {
+                      "@path": "/a"
+                    },
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "required",
+                          "args": {
+                            "value": {
+                              "@path": "/a"
+                            }
+                          }
+                        },
+                        "message": "Source is required"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "b",
+                    "component": "TextInput",
+                    "label": "Output",
+                    "value": {
+                      "@path": "/b"
+                    },
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "required",
+                          "args": {
+                            "value": {
+                              "@path": "/b"
+                            }
+                          }
+                        },
+                        "message": "Output is required"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "c",
+                    "component": "TextInput",
+                    "label": "Never shown",
+                    "value": {
+                      "@path": "/c"
+                    },
+                    "visible": false,
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "required",
+                          "args": {
+                            "value": {
+                              "@path": "/c"
+                            }
+                          }
+                        },
+                        "message": "Hidden is required"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "reset",
+                    "component": "Button",
+                    "label": "Reset",
+                    "action": {
+                      "event": {
+                        "name": "reset",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "geometry": [
+          {
+            "relation": "inside",
+            "targets": [
+              {
+                "component": "save"
+              },
+              {
+                "component": "root",
+                "part": "footer"
+              }
+            ]
+          },
+          {
+            "relation": "inside",
+            "targets": [
+              {
+                "component": "reset"
+              },
+              {
+                "component": "root",
+                "part": "footer"
+              }
+            ]
+          },
+          {
+            "relation": "below",
+            "targets": [
+              {
+                "component": "s2"
+              },
+              {
+                "component": "root",
+                "part": "footer"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "actions_sent": 0,
+        "check_messages": [
+          {
+            "component": "a",
+            "messages": [
+              "Source is required"
+            ]
+          },
+          {
+            "component": "b",
+            "messages": [
+              "Output is required"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/a",
+      "value": "in.mov"
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "actions_sent": 0,
+        "check_messages": [
+          {
+            "component": "a",
+            "messages": []
+          },
+          {
+            "component": "b",
+            "messages": [
+              "Output is required"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/b",
+      "value": "out"
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "actions_sent": 1,
+        "sent_in_order": [
+          {
+            "edit": "/a"
+          },
+          {
+            "edit": "/b"
+          },
+          {
+            "action": "save"
+          }
+        ],
+        "last_action": {
+          "name": "save",
+          "source_component": "save",
+          "context": {}
+        }
+      }
+    }
+  ]
+}

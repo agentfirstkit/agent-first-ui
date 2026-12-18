@@ -1,0 +1,90 @@
+{
+  "id": "unrecognised-enum",
+  "title": "A value that an enumerated property does not list is a fatal fault, and no part of the batch is displayed.",
+  "wire": "afui-view",
+  "covers": [
+    "R-UNKNOWN-1",
+    "R-UNKNOWN-4",
+    "R-FAULT-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "Other"
+                  }
+                ]
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "x"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "x",
+                    "component": "TextInput",
+                    "label": "Size",
+                    "value": "",
+                    "content_type": "diagonal"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal"
+          }
+        ],
+        "displayed": false
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Text",
+              "text": "Later"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "reports": [],
+        "displayed": false
+      }
+    }
+  ]
+}

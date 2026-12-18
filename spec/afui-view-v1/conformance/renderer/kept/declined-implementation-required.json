@@ -1,0 +1,30 @@
+{
+  "id": "declined-implementation-required",
+  "title": "A viewer without a renderer contract shows the generic refusal.",
+  "wire": "afui-view",
+  "covers": [
+    "R-VERSION-1"
+  ],
+  "steps": [
+    {
+      "op": "declined",
+      "code": "ui_implements_required",
+      "detail": {
+        "requires": {
+          "version": "1.0"
+        }
+      },
+      "expect": {
+        "displayed": false,
+        "faulted": true,
+        "reports": [],
+        "text_includes": [
+          "This session cannot be shown here."
+        ],
+        "text_excludes": [
+          "1.0"
+        ]
+      }
+    }
+  ]
+}

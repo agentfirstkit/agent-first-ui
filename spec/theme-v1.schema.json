@@ -1,0 +1,943 @@
+{
+  "$defs": {
+    "BorderTheme": {
+      "additionalProperties": false,
+      "description": "Border widths.",
+      "properties": {
+        "strong_width_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "width_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "CollectionTheme": {
+      "additionalProperties": false,
+      "description": "Lists, tables and toolbars.",
+      "properties": {
+        "avatar_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bar_height_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bar_threshold_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cell_max_width_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "media_column_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "media_max_height_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "media_min_height_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "narrow_threshold_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rail_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "row_min_height_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "trailing_max_width_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ColorInputsTheme": {
+      "additionalProperties": false,
+      "description": "Color identities a theme sets; the rest keep their defaults.",
+      "properties": {
+        "accent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "danger": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "info": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "neutral": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ok": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "warn": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rgb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ColorPins": {
+      "additionalProperties": false,
+      "properties": {
+        "dark": {
+          "$ref": "#/$defs/SchemePins",
+          "default": {
+            "opaque": {},
+            "overlays": {}
+          }
+        },
+        "light": {
+          "$ref": "#/$defs/SchemePins",
+          "default": {
+            "opaque": {},
+            "overlays": {}
+          }
+        }
+      },
+      "type": "object"
+    },
+    "ControlShape": {
+      "description": "The outline of a control: rounded corners of `radius.control_pt`, or ends\nthat are half circles.",
+      "enum": [
+        "rounded",
+        "capsule"
+      ],
+      "type": "string"
+    },
+    "ControlSizeTheme": {
+      "additionalProperties": false,
+      "description": "One control size.",
+      "properties": {
+        "height_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "icon_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "min_width_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "padding_x_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextRole"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ControlTheme": {
+      "additionalProperties": false,
+      "description": "Buttons, inputs, pickers, steppers, chips and checkboxes.",
+      "properties": {
+        "disabled_opacity_percent": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "large": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ControlSizeTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "menu_max_width_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "menu_min_width_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "number_width_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "regular": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ControlSizeTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "small": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ControlSizeTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Density": {
+      "description": "How roomy a theme is. Applied to the baseline before the theme's own\nvalues, it scales the `_pt` lengths of `space` and `control`.",
+      "enum": [
+        "compact",
+        "regular",
+        "comfortable"
+      ],
+      "type": "string"
+    },
+    "ElevationLevelTheme": {
+      "additionalProperties": false,
+      "description": "One shadow level. The color is always ink.",
+      "properties": {
+        "blur_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "opacity_percent": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "y_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ElevationTheme": {
+      "additionalProperties": false,
+      "description": "Shadow levels.",
+      "properties": {
+        "1": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElevationLevelTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "2": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElevationLevelTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "FocusTheme": {
+      "additionalProperties": false,
+      "description": "The keyboard focus ring.",
+      "properties": {
+        "offset_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "width_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "FontTheme": {
+      "additionalProperties": false,
+      "description": "Font families. Each is independent; an omitted one is the platform's.",
+      "properties": {
+        "mono": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ui": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "FormTheme": {
+      "additionalProperties": false,
+      "description": "Form layout.",
+      "properties": {
+        "dialog_width_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "label_max_width_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "label_min_width_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "label_width_percent": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "wide_threshold_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "RadiusTheme": {
+      "additionalProperties": false,
+      "description": "Corner radii.",
+      "properties": {
+        "control_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "field_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "group_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "icon_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tile_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Rgb": {
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "type": "string"
+    },
+    "Rgba": {
+      "pattern": "^#[0-9a-fA-F]{8}$",
+      "type": "string"
+    },
+    "SchemePins": {
+      "additionalProperties": false,
+      "description": "Fixed colors for one scheme. Role names use CSS spelling without the prefix.",
+      "properties": {
+        "opaque": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Rgb"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "overlays": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Rgba"
+          },
+          "default": {},
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "ShapeTheme": {
+      "additionalProperties": false,
+      "description": "Outlines: control shape, radii, borders, focus ring and shadows.",
+      "properties": {
+        "border": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BorderTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "control": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ControlShape"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "elevation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElevationTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "focus": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FocusTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "radius": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RadiusTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "SpaceTheme": {
+      "additionalProperties": false,
+      "description": "Insets and gaps.",
+      "properties": {
+        "field_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "grid_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "inline_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "inset_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "label_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "page_max_width_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "page_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "row_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "section_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "segment_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "stack_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "TextRole": {
+      "description": "A text role: the closed set of text styles a renderer maps its parts to.",
+      "enum": [
+        "title",
+        "title2",
+        "title3",
+        "headline",
+        "body",
+        "callout",
+        "caption",
+        "label",
+        "mono"
+      ],
+      "type": "string"
+    },
+    "TextRoleTheme": {
+      "additionalProperties": false,
+      "description": "One text role.",
+      "properties": {
+        "line_height_ratio": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "size_pt": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "weight": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Weight"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "TextTheme": {
+      "additionalProperties": false,
+      "description": "Text sizes, weights and line heights by role.",
+      "properties": {
+        "body": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextRoleTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "callout": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextRoleTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextRoleTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "headline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextRoleTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextRoleTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mono": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextRoleTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scale_ratio": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextRoleTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title2": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextRoleTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title3": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextRoleTheme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ThemeColors": {
+      "additionalProperties": false,
+      "description": "A theme's colors: identities and fixed roles.",
+      "properties": {
+        "inputs": {
+          "$ref": "#/$defs/ColorInputsTheme"
+        },
+        "pins": {
+          "$ref": "#/$defs/ColorPins"
+        }
+      },
+      "type": "object"
+    },
+    "Weight": {
+      "description": "A font weight. Pages write it as 400, 500, 600 and 700.",
+      "enum": [
+        "regular",
+        "medium",
+        "semibold",
+        "bold"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "https://agentfirstkit.com/spec/agent-first-ui/theme-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A theme: a partial assignment of presentation parameters.\n\nEvery field may be omitted. [`overlay`] is the only way two themes\ncombine, and [`resolve_theme`] the only way one becomes values.",
+  "properties": {
+    "collection": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CollectionTheme"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "colors": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ThemeColors"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "control": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ControlTheme"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "density": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Density"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "font": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FontTheme"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "form": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FormTheme"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "shape": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ShapeTheme"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "space": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SpaceTheme"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "text": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TextTheme"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "title": "Theme",
+  "type": "object"
+}

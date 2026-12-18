@@ -1,0 +1,66 @@
+{
+  "id": "declined-panel-draws-nothing",
+  "title": "A connection the session declines, because the panel it mounts is not declared, draws nothing: the person is told which panel is not offered, and what comes after is ignored.",
+  "wire": "afui-view",
+  "covers": [
+    "R-PANEL-1"
+  ],
+  "steps": [
+    {
+      "op": "declined",
+      "code": "ui_panel_undeclared",
+      "detail": {
+        "panel": "ghost",
+        "declared": [
+          "inventory",
+          "reviewer"
+        ]
+      },
+      "expect": {
+        "displayed": false,
+        "faulted": true,
+        "reports": [],
+        "text_includes": [
+          "ghost"
+        ],
+        "text_excludes": [
+          "ui_panel_undeclared"
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "Another panel"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": false,
+        "faulted": true,
+        "reports": []
+      }
+    }
+  ]
+}

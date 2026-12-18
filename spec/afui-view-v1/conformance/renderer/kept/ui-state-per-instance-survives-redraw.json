@@ -1,0 +1,127 @@
+{
+  "id": "ui-state-per-instance-survives-redraw",
+  "title": "When the view is drawn again, each instance of a repeated component still has its own local UI state.",
+  "wire": "afui-view",
+  "covers": [
+    "R-UISTATE-1",
+    "R-UISTATE-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "items": [
+                    {
+                      "name": "A"
+                    },
+                    {
+                      "name": "B"
+                    },
+                    {
+                      "name": "C"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/items"
+                      },
+                      "component": "entry"
+                    }
+                  },
+                  {
+                    "id": "entry",
+                    "component": "Item",
+                    "children": [
+                      "row"
+                    ]
+                  },
+                  {
+                    "id": "row",
+                    "component": "Disclosure",
+                    "title": {
+                      "@item": "/name"
+                    },
+                    "children": [
+                      "body"
+                    ]
+                  },
+                  {
+                    "id": "body",
+                    "component": "Text",
+                    "text": "Body"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "row",
+      "instance": "/items/1",
+      "state": "open",
+      "value": true
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "components": [
+            {
+              "id": "body",
+              "component": "Text",
+              "text": "Body again"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ui_state": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "state": "open",
+            "value": false
+          },
+          {
+            "component": "row",
+            "instance": "/items/1",
+            "state": "open",
+            "value": true
+          },
+          {
+            "component": "row",
+            "instance": "/items/2",
+            "state": "open",
+            "value": false
+          }
+        ]
+      }
+    }
+  ]
+}

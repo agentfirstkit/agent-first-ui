@@ -1,0 +1,205 @@
+{
+  "id": "menu-copy-takes-the-text-under-the-pointer-or-the-title",
+  "title": "Copy, the standard item of the menu of an activatable entry, copies the one text the pointer is over, and the title when the focus is on the entry; it never copies the whole entry.",
+  "wire": "afui-view",
+  "covers": [
+    "R-MENU-3",
+    "R-AFFORD-3"
+  ],
+  "host": {
+    "panel": "main",
+    "reads_focus": [
+      "inspector:item"
+    ],
+    "requests_focus": [
+      "inspector:item"
+    ],
+    "dispositions": {
+      "inspector:item": [
+        "new",
+        "background"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "items": [
+                    {
+                      "id": "a",
+                      "name": "Alpha",
+                      "note": "First"
+                    },
+                    {
+                      "id": "b",
+                      "name": "Beta"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/items"
+                      },
+                      "component": "row"
+                    }
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/name"
+                    },
+                    "description": {
+                      "@item": "/note"
+                    },
+                    "primary_action": "open",
+                    "actions": [
+                      {
+                        "actions": [
+                          "rename"
+                        ]
+                      },
+                      {
+                        "actions": [
+                          "remove"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "open",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": {
+                            "@item": "/id"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "rename",
+                    "component": "Button",
+                    "label": "Rename",
+                    "action": {
+                      "event": {
+                        "name": "rename",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "remove",
+                    "component": "Button",
+                    "label": "Remove",
+                    "action": {
+                      "event": {
+                        "name": "remove",
+                        "context": {}
+                      }
+                    },
+                    "variant": "danger"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "instance": "/items/0",
+      "via": "contextmenu",
+      "part": "description"
+    },
+    {
+      "op": "menu-choose",
+      "item": "Copy",
+      "expect": {
+        "copied": [
+          "First"
+        ]
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "instance": "/items/0",
+      "via": "contextmenu",
+      "part": "title"
+    },
+    {
+      "op": "menu-choose",
+      "item": "Copy",
+      "expect": {
+        "copied": [
+          "First",
+          "Alpha"
+        ]
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "instance": "/items/0",
+      "via": "keyboard"
+    },
+    {
+      "op": "menu-choose",
+      "item": "Copy",
+      "expect": {
+        "copied": [
+          "First",
+          "Alpha",
+          "Alpha"
+        ]
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "instance": "/items/1",
+      "via": "button"
+    },
+    {
+      "op": "menu-choose",
+      "item": "Copy",
+      "expect": {
+        "copied": [
+          "First",
+          "Alpha",
+          "Alpha",
+          "Beta"
+        ]
+      }
+    }
+  ]
+}

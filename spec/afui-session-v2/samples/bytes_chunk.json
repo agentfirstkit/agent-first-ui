@@ -1,0 +1,10 @@
+[
+  {
+    "bytes_chunk": {
+      "data": "010203",
+      "end": true,
+      "read_id": "b-1"
+    },
+    "kind": "bytes_chunk"
+  }
+]

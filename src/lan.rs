@@ -13,7 +13,7 @@ const LAN_ROUTE_PROBE_IPV4: Ipv4Addr = Ipv4Addr::new(224, 0, 0, 1);
 /// IPv6 address does. A bracketed address names a port only after its `]`, and
 /// a bare IPv6 address is bracketed so the port appended to it is not read as
 /// one more group of the address.
-#[cfg(feature = "session")]
+#[cfg(feature = "web")]
 pub(crate) fn authority_with_port(host: &str, port: u16) -> String {
     if let Some(bracketed) = host.strip_prefix('[') {
         let names_port = bracketed.split_once("]:").is_some_and(|(_, digits)| {
@@ -68,7 +68,7 @@ mod tests {
     use super::{LAN_ROUTE_PROBE_IPV4, usable_lan_ipv4};
     use std::net::Ipv4Addr;
 
-    #[cfg(feature = "session")]
+    #[cfg(feature = "web")]
     #[test]
     fn an_advertised_host_keeps_the_bound_port_unless_it_names_one() {
         for (host, expected) in [

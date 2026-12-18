@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "request",
+    "request": {
+      "host": {
+        "kind": "open_external",
+        "open_external": {
+          "url": "https://example.com/"
+        }
+      },
+      "kind": "host",
+      "request_id": "o-1"
+    }
+  }
+]

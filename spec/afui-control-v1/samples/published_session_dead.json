@@ -1,0 +1,10 @@
+{
+  "kind": "session",
+  "session": {
+    "dead": {},
+    "provider_slug": "inspector",
+    "session_id": "0123456789abcdef0123456789abcdef",
+    "state": "dead",
+    "ui_kind_slug": "inventory"
+  }
+}

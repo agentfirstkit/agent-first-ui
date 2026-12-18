@@ -13,21 +13,27 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
         with:
           components: rustfmt, clippy
 
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             target
           key: ${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+
+      # The ShellCheck installer and scripts/test.sh are written against the
+      # afdata Bash kit, and the gate reads the served URL back with `afdata
+      # value`, so afdata has to exist before the first script runs.
+      - name: Install afdata
+        run: cargo install agent-first-data --locked --features skill
 
       # The runner images ship whatever ShellCheck their distribution packages
       # — Ubuntu 24.04's is 0.9.0, two majors behind — and its rules differ from
@@ -37,12 +43,6 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: ./scripts/install-shellcheck.sh --install
-
-      # scripts/test.sh is written against the afdata Bash kit and reads the
-      # served URL back with `afdata value`, so afdata has to exist before the
-      # gate runs, not merely before the skill is validated.
-      - name: Install afdata
-        run: cargo install agent-first-data --locked --features skill
 
       - name: Validate Agent Skill
         run: afdata skill validate skills/agent-first-ui
@@ -73,13 +73,13 @@ jobs:
     runs-on: windows-2025
 
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
 
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -92,3 +92,34 @@ jobs:
 
       - name: Unit suites
         run: cargo test --lib --bins
+
+  # The Python SDK's floor is the Python macOS ships, so that interpreter itself
+  # runs its suite: a newer one accepts syntax and library calls the floor does not.
+  python-floor:
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the Python SDK on the system Python
+        run: |
+          /usr/bin/python3 --version
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/floor"
+          "$RUNNER_TEMP/floor/bin/python" -m pip install agent-first-data
+          PYTHONPATH="$PWD/python" "$RUNNER_TEMP/floor/bin/python" -m unittest discover -s python/tests
+
+  go-floor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - name: Test with the minimum Go toolchain
+        working-directory: go
+        env:
+          GOTOOLCHAIN: local
+        run: go test ./...

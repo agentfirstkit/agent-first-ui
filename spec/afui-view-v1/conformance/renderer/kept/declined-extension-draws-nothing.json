@@ -1,0 +1,41 @@
+{
+  "id": "declined-extension-draws-nothing",
+  "title": "A connection the session declines, because the renderer lacks an extension the session uses, draws nothing: the person is told which extension is missing.",
+  "wire": "afui-view",
+  "covers": [
+    "R-VERSION-1"
+  ],
+  "steps": [
+    {
+      "op": "declined",
+      "code": "ui_contract_unsupported",
+      "detail": {
+        "requires": {
+          "version": "1.0",
+          "extensions": {
+            "x:chart": "1.0"
+          }
+        },
+        "offered": {
+          "version": "1.0"
+        },
+        "missing": [
+          {
+            "kind": "extension",
+            "name": "x:chart",
+            "requires": "1.0",
+            "offered": null
+          }
+        ]
+      },
+      "expect": {
+        "displayed": false,
+        "faulted": true,
+        "reports": [],
+        "text_includes": [
+          "x:chart"
+        ]
+      }
+    }
+  ]
+}

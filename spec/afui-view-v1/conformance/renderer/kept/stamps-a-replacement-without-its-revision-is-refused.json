@@ -1,0 +1,58 @@
+{
+  "id": "stamps-a-replacement-without-its-revision-is-refused",
+  "title": "A replacement that does not say the revision it is as of is not one the session sends, and is refused whole.",
+  "wire": "afui-view",
+  "covers": [
+    "R-EDIT-14"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "title": "Hello"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "title",
+                    "component": "Text",
+                    "text": {
+                      "@path": "/title"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "title"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": false,
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal",
+            "code": "view_validation_failed",
+            "path": "/revision"
+          }
+        ]
+      }
+    }
+  ]
+}

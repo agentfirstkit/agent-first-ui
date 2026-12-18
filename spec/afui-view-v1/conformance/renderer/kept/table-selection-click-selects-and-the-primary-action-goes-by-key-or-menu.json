@@ -1,0 +1,335 @@
+{
+  "id": "table-selection-click-selects-and-the-primary-action-goes-by-key-or-menu",
+  "title": "In a Table with a selection a click only selects; Enter and the first item of the row's menu trigger the primary action; a control at the end of the row offers it to a coarse pointer; row actions are evaluated in the scope of the row.",
+  "wire": "afui-view",
+  "covers": [
+    "R-TABLE-4",
+    "R-TABLE-5"
+  ],
+  "host": {
+    "panel": "main",
+    "reads_focus": [
+      "inspector:item"
+    ],
+    "requests_focus": [
+      "inspector:item"
+    ],
+    "dispositions": {}
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "rows": [
+                    {
+                      "id": "a",
+                      "name": "Alpha",
+                      "can_remove": true
+                    },
+                    {
+                      "id": "b",
+                      "name": "Beta",
+                      "can_remove": false
+                    }
+                  ],
+                  "sel": null
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "tbl"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "tbl",
+                    "component": "Table",
+                    "row_key": "id",
+                    "rows": {
+                      "@path": "/rows"
+                    },
+                    "columns": [
+                      {
+                        "key": "id",
+                        "label": "Id"
+                      },
+                      {
+                        "key": "name",
+                        "label": "Name"
+                      }
+                    ],
+                    "selection": {
+                      "@path": "/sel"
+                    },
+                    "row_primary_action": "open",
+                    "row_actions": [
+                      {
+                        "actions": [
+                          "rename"
+                        ]
+                      },
+                      {
+                        "actions": [
+                          "remove"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "open",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": {
+                            "@item": "/id"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "rename",
+                    "component": "Button",
+                    "label": "Rename",
+                    "action": {
+                      "event": {
+                        "name": "rename",
+                        "context": {
+                          "id": {
+                            "@item": "/id"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "remove",
+                    "component": "Button",
+                    "label": "Remove",
+                    "variant": "danger",
+                    "action": {
+                      "event": {
+                        "name": "remove",
+                        "context": {
+                          "id": {
+                            "@item": "/id"
+                          }
+                        }
+                      }
+                    },
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@item": "/can_remove"
+                        },
+                        "message": "Not removable"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "activate",
+      "component": "tbl",
+      "row": "a",
+      "expect": {
+        "model": [
+          {
+            "path": "/sel",
+            "value": "a"
+          }
+        ],
+        "focus_requests": [],
+        "actions_sent": 0
+      }
+    },
+    {
+      "op": "activate",
+      "component": "tbl",
+      "row": "a",
+      "gesture": "new",
+      "expect": {
+        "focus_requests": [],
+        "model": [
+          {
+            "path": "/sel",
+            "value": null
+          }
+        ]
+      }
+    },
+    {
+      "op": "key",
+      "component": "tbl",
+      "row": "b",
+      "key": "Enter",
+      "expect": {
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "b"
+            },
+            "panel": "main"
+          }
+        ],
+        "model": [
+          {
+            "path": "/sel",
+            "value": null
+          }
+        ]
+      }
+    },
+    {
+      "op": "answer-focus",
+      "accepted": true
+    },
+    {
+      "op": "menu",
+      "component": "tbl",
+      "row": "a",
+      "via": "button",
+      "expect": {
+        "menu_items": [
+          "Open",
+          "-",
+          "Rename",
+          "-",
+          "Remove",
+          "-",
+          "Copy"
+        ]
+      }
+    },
+    {
+      "op": "menu",
+      "component": "tbl",
+      "row": "b",
+      "via": "button",
+      "expect": {
+        "menu_items": [
+          "Open",
+          "-",
+          "Rename",
+          "-",
+          "Remove (disabled)",
+          "-",
+          "Copy"
+        ]
+      }
+    },
+    {
+      "op": "menu-choose",
+      "item": "Rename",
+      "expect": {
+        "actions_sent": 1,
+        "last_action": {
+          "name": "rename",
+          "source_component": "rename",
+          "context": {
+            "id": "b"
+          }
+        }
+      }
+    },
+    {
+      "op": "menu",
+      "component": "tbl",
+      "row": "a",
+      "via": "button"
+    },
+    {
+      "op": "menu-choose",
+      "item": "Open",
+      "expect": {
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "b"
+            },
+            "panel": "main"
+          },
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          }
+        ]
+      }
+    },
+    {
+      "op": "answer-focus",
+      "accepted": true
+    },
+    {
+      "op": "activate",
+      "component": "tbl",
+      "row": "a",
+      "part": "open",
+      "expect": {
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "b"
+            },
+            "panel": "main"
+          },
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          },
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          }
+        ]
+      }
+    },
+    {
+      "op": "answer-focus",
+      "accepted": true,
+      "expect": {
+        "parts": [
+          {
+            "component": "tbl",
+            "row": "a",
+            "part": "open",
+            "present": true
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "id": "action-payload-shape",
+  "title": "An action carries its name, the component, an ISO 8601 timestamp and the context evaluated when it was triggered.",
+  "wire": "afui-view",
+  "covers": [
+    "R-ACTION-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "name": ""
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "name",
+                      "save"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/name"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {
+                          "who": {
+                            "@path": "/name"
+                          },
+                          "mode": "pending",
+                          "count": 3,
+                          "__proto__": "safe",
+                          "constructor": "also-safe"
+                        }
+                      }
+                    },
+                    "label": "Save"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/name",
+      "value": "Ada"
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "actions_sent": 1,
+        "last_action": {
+          "name": "save",
+          "source_component": "save",
+          "context": {
+            "who": "Ada",
+            "mode": "pending",
+            "count": 3,
+            "__proto__": "safe",
+            "constructor": "also-safe"
+          },
+          "timestamp": "iso-8601"
+        }
+      }
+    }
+  ]
+}

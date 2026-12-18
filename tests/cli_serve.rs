@@ -1,5 +1,8 @@
-#![cfg(feature = "session")]
+#![cfg(all(feature = "web", feature = "template", feature = "cli"))]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+#[path = "support/launch.rs"]
+mod launch;
 
 use std::net::TcpListener;
 use std::process::Command;
@@ -10,11 +13,10 @@ fn assert_serve_failure(args: &[&str]) {
     let workspace = tempfile::tempdir().expect("temporary workspace");
     let config = tempfile::tempdir().expect("temporary config");
     let output = Command::new(env!("CARGO_BIN_EXE_afui"))
-        .args(["session", "serve"])
+        .args(["host", "serve"])
         .args(args)
         .current_dir(workspace.path())
-        .env("AFUI_CONFIG_DIR", config.path())
-        .env("AFUI_SAFE_MODE", "1")
+        .env("AFUI_LAUNCH_FILE", launch::configuration(config.path()))
         .output()
         .expect("afui should run");
 
@@ -31,7 +33,7 @@ fn assert_serve_failure(args: &[&str]) {
 fn negative_attention_overrides_are_cli_errors_before_server_setup() {
     for flag in ["--idle-minutes", "--grace-minutes"] {
         let output = Command::new(env!("CARGO_BIN_EXE_afui"))
-            .args(["session", "serve", flag, "-1", "--listen", "not-an-address"])
+            .args(["host", "serve", flag, "-1", "--listen", "not-an-address"])
             .output()
             .unwrap();
         assert_eq!(output.status.code(), Some(2), "{flag}: {output:?}");
@@ -57,4 +59,21 @@ fn occupied_listen_port_exits_with_domain_failure() {
     let listener = TcpListener::bind("127.0.0.1:0").expect("reserve a local port");
     let address = listener.local_addr().expect("reserved address").to_string();
     assert_serve_failure(&["--listen", &address]);
+}
+
+#[test]
+fn session_origin_shapes_are_mutually_exclusive_before_binding() {
+    let output = Command::new(env!("CARGO_BIN_EXE_afui"))
+        .args([
+            "host",
+            "serve",
+            "--session-origin-ports",
+            "--session-origin-host",
+            "localhost",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    let event: Value = serde_json::from_slice(&output.stderr).unwrap();
+    assert_eq!(event["error"]["code"], "cli_unregistered_combination");
 }

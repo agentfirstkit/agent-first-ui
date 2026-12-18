@@ -1,0 +1,10 @@
+{
+  "name": "afui-test-tools",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pinned browser test and renderer bundle tools",
+  "devDependencies": {
+    "playwright": "1.66.0",
+    "terser": "5.51.4"
+  }
+}

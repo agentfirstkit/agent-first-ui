@@ -1,0 +1,85 @@
+{
+  "id": "action-cancelled-shows-its-own-notice",
+  "title": "An action whose request is cancelled before the provider answers ends as failed, with a notice of the renderer's own and not the cancellation's code.",
+  "wire": "afui-view",
+  "covers": [
+    "R-ACTION-4"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "save"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "actions_sent": 1,
+        "action_state": [
+          {
+            "component": "save",
+            "state": "pending"
+          }
+        ]
+      }
+    },
+    {
+      "op": "reply",
+      "kind": "error",
+      "code": "ui_request_cancelled",
+      "message": "the request was cancelled",
+      "expect": {
+        "action_state": [
+          {
+            "component": "save",
+            "state": "failed"
+          }
+        ],
+        "notice": {
+          "generic": true
+        },
+        "text_excludes": [
+          "ui_request_cancelled"
+        ]
+      }
+    }
+  ]
+}

@@ -1,20 +1,23 @@
 //! Whether a person is being waited on, as a fact the list can report.
 //!
-//! `afui session list` used to be unable to tell a stopped agent from an open
+//! `afui host list` used to be unable to tell a stopped agent from an open
 //! monitor (design notes §1.4): both looked like an entry with a
-//! `provider_id` and a `ui_kind`. `waits_for_decision` is the two-source OR
+//! `provider_slug` and a `ui_kind_slug`. `waits_for_decision` is the two-source OR
 //! this drives — `T != ()` automatically, `UiSession::awaiting_person` for
 //! the `T = ()` session that is still, unmistakably, waited on — and
 //! `announced_at_epoch_ms` is the ordering that makes "what has waited
 //! longest" answerable once several entries share that fact.
 //!
-//! In its own test binary because it sets `AFUI_CONFIG_DIR`, which is process
+//! In its own test binary because it sets `AFUI_LAUNCH_FILE`, which is process
 //! global — sharing a binary with other tests would let them race over it.
 
 // Every session affordance this drives is behind `session`, so a guard-tier
 // build has nothing here to compile.
-#![cfg(feature = "session")]
+#![cfg(feature = "web")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+#[path = "support/launch.rs"]
+mod launch;
 
 use agent_first_ui::{UiExpiry, UiHost, UiSession, list_sessions};
 use axum::Router;
@@ -23,7 +26,7 @@ use axum::Router;
 async fn waits_for_decision_is_the_or_of_its_two_sources_and_entries_still_sort_by_announcement() {
     let root = tempfile::tempdir().unwrap();
     // SAFETY: this binary contains exactly one test, so nothing races here.
-    unsafe { std::env::set_var("AFUI_CONFIG_DIR", root.path()) };
+    unsafe { std::env::set_var("AFUI_LAUNCH_FILE", launch::configuration(root.path())) };
 
     let host = UiHost::bind_local().await.unwrap();
 
@@ -68,7 +71,7 @@ async fn waits_for_decision_is_the_or_of_its_two_sources_and_entries_still_sort_
     tokio::time::sleep(std::time::Duration::from_millis(5)).await;
 
     // A second entry of the exact same kind as the first, so nothing but
-    // `announced_at_epoch_ms` can tell them apart: two same-`ui_kind`
+    // `announced_at_epoch_ms` can tell them apart: two same-`ui_kind_slug`
     // sessions that both wait for a decision must still sort in the order
     // they were announced.
     let second_review = host

@@ -1,0 +1,366 @@
+{
+  "id": "item-entries-line-up-whatever-state-they-are-in",
+  "title": "Entries of one List line up when some have media and some do not: tiles are of one size with a place for the media, and rows keep the media column.",
+  "wire": "afui-view",
+  "covers": [
+    "R-ITEM-2"
+  ],
+  "host": {
+    "panel": "main",
+    "reads_focus": [
+      "inspector:item"
+    ],
+    "requests_focus": [
+      "inspector:item"
+    ],
+    "dispositions": {
+      "inspector:item": [
+        "new",
+        "background"
+      ]
+    }
+  },
+  "viewport": {
+    "width": 900,
+    "height": 700
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": [
+                      "a",
+                      "b",
+                      "c"
+                    ]
+                  },
+                  {
+                    "id": "a",
+                    "component": "Item",
+                    "media": "thumb",
+                    "title": "Finished clip",
+                    "description": "Ready",
+                    "trailing": "done",
+                    "primary_action": "open_a"
+                  },
+                  {
+                    "id": "thumb",
+                    "component": "Image",
+                    "url": "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+                    "description": "Picture"
+                  },
+                  {
+                    "id": "done",
+                    "component": "Badge",
+                    "text": "Done",
+                    "level": "success"
+                  },
+                  {
+                    "id": "b",
+                    "component": "Item",
+                    "title": "A clip that is still being generated, with a title long enough to need more than two lines when it is shown in a tile",
+                    "primary_action": "open_b",
+                    "children": [
+                      "bar"
+                    ]
+                  },
+                  {
+                    "id": "bar",
+                    "component": "Progress",
+                    "value": 0.2,
+                    "label": "Generating"
+                  },
+                  {
+                    "id": "c",
+                    "component": "Item",
+                    "title": "Failed",
+                    "trailing": "failed",
+                    "primary_action": "open_c",
+                    "children": [
+                      "why"
+                    ]
+                  },
+                  {
+                    "id": "failed",
+                    "component": "Badge",
+                    "text": "Failed",
+                    "level": "danger"
+                  },
+                  {
+                    "id": "why",
+                    "component": "Text",
+                    "text": "The prompt was refused."
+                  },
+                  {
+                    "id": "open_a",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "a"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "open_b",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "b"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "open_c",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "c"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "geometry": [
+          {
+            "relation": "same-size",
+            "targets": [
+              {
+                "component": "a",
+                "part": "media"
+              },
+              {
+                "component": "b",
+                "part": "media"
+              },
+              {
+                "component": "c",
+                "part": "media"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 1,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": [
+                      "a",
+                      "b",
+                      "c"
+                    ]
+                  },
+                  {
+                    "id": "a",
+                    "component": "Item",
+                    "media": "thumb",
+                    "title": "Finished clip",
+                    "description": "Ready",
+                    "trailing": "done",
+                    "primary_action": "open_a"
+                  },
+                  {
+                    "id": "thumb",
+                    "component": "Image",
+                    "url": "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+                    "description": "Picture"
+                  },
+                  {
+                    "id": "done",
+                    "component": "Badge",
+                    "text": "Done",
+                    "level": "success"
+                  },
+                  {
+                    "id": "b",
+                    "component": "Item",
+                    "title": "A clip that is still being generated, with a title long enough to need more than two lines when it is shown in a tile",
+                    "primary_action": "open_b",
+                    "children": [
+                      "bar"
+                    ]
+                  },
+                  {
+                    "id": "bar",
+                    "component": "Progress",
+                    "value": 0.2,
+                    "label": "Generating"
+                  },
+                  {
+                    "id": "c",
+                    "component": "Item",
+                    "title": "Failed",
+                    "trailing": "failed",
+                    "primary_action": "open_c",
+                    "children": [
+                      "why"
+                    ]
+                  },
+                  {
+                    "id": "failed",
+                    "component": "Badge",
+                    "text": "Failed",
+                    "level": "danger"
+                  },
+                  {
+                    "id": "why",
+                    "component": "Text",
+                    "text": "The prompt was refused."
+                  },
+                  {
+                    "id": "open_a",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "a"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "open_b",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "b"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "open_c",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "c"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "geometry": [
+          {
+            "relation": "same-left",
+            "targets": [
+              {
+                "component": "a",
+                "part": "title"
+              },
+              {
+                "component": "b",
+                "part": "title"
+              },
+              {
+                "component": "c",
+                "part": "title"
+              }
+            ]
+          },
+          {
+            "relation": "same-size",
+            "targets": [
+              {
+                "component": "a",
+                "part": "media"
+              },
+              {
+                "component": "b",
+                "part": "media"
+              },
+              {
+                "component": "c",
+                "part": "media"
+              }
+            ]
+          },
+          {
+            "relation": "below",
+            "targets": [
+              {
+                "component": "c",
+                "part": "title"
+              },
+              {
+                "component": "c",
+                "part": "children"
+              }
+            ]
+          },
+          {
+            "relation": "same-right",
+            "targets": [
+              {
+                "component": "a",
+                "part": "trailing"
+              },
+              {
+                "component": "c",
+                "part": "trailing"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "covers": [
+    "R-THEME-4"
+  ],
+  "id": "a-coarse-pointer-reaches-small-controls",
+  "title": "Under a coarse pointer a small control keeps the size the theme gives it and is reachable over at least 44 points in both directions.",
+  "viewport": {
+    "width": 800,
+    "height": 600
+  },
+  "theme": "themes/full.json",
+  "messages": [
+    {
+      "update_components": {
+        "components": [
+          {
+            "id": "root",
+            "component": "Section",
+            "title": "Clips",
+            "primary_action": "add",
+            "children": [
+              "note"
+            ]
+          },
+          {
+            "id": "note",
+            "component": "Text",
+            "text": "Nothing yet."
+          },
+          {
+            "id": "add",
+            "component": "Button",
+            "label": "Add",
+            "action": {
+              "event": {
+                "name": "add",
+                "context": {}
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "update_view": {
+        "content": [
+          "root"
+        ]
+      }
+    }
+  ],
+  "expect": [
+    {
+      "component": "add",
+      "part": "button",
+      "drawn_height_param": "control.small.height_pt",
+      "hit_min_pt": 44
+    }
+  ]
+}

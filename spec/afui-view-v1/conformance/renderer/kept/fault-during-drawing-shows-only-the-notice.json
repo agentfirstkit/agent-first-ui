@@ -1,0 +1,91 @@
+{
+  "id": "fault-during-drawing-shows-only-the-notice",
+  "title": "A fault that arises only when a value is read, here an icon name that comes from the data model, leaves no view shown, current or not.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FAULT-3",
+    "R-UNKNOWN-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "icon": "home"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "label",
+                      "icon"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "label",
+                    "component": "Text",
+                    "text": "Fine"
+                  },
+                  {
+                    "id": "icon",
+                    "component": "Icon",
+                    "name": {
+                      "@path": "/icon"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": false,
+        "reports": [],
+        "displayed": true
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/icon",
+          "value": "not-an-icon",
+          "revision": 1
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal"
+          }
+        ],
+        "text_excludes": [
+          "not-an-icon",
+          "Fine"
+        ],
+        "displayed": false
+      }
+    }
+  ]
+}

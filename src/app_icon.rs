@@ -7,7 +7,7 @@ use crate::{Error, Result};
 /// its templates and stylesheet. A replacement frontend may therefore supply
 /// `assets/app-icon.svg`, and the exact bytes it supplies are already covered
 /// by that frontend's trusted fingerprint.
-pub const APP_ICON_ASSET_PATH: &str = "assets/app-icon.svg";
+pub(crate) const APP_ICON_ASSET_PATH: &str = "assets/app-icon.svg";
 
 const MAX_APP_ICON_BYTES: usize = 256 * 1024;
 

@@ -1,0 +1,236 @@
+{
+  "id": "form-enter-goes-to-the-nearest-primary-action-once",
+  "title": "Enter in a single-line field of a Form, in any of its sections, submits it once, with the edit first; the input method's Enter, a newline in a multi-line field, and Enter in a search field outside the Form send nothing.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FORM-2",
+    "R-INPUT-2",
+    "R-EDIT-10"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "q": "",
+                  "a": "x",
+                  "b": "",
+                  "notes": ""
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "q",
+                      "form"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "q",
+                    "component": "TextInput",
+                    "label": "Search",
+                    "value": {
+                      "@path": "/q"
+                    }
+                  },
+                  {
+                    "id": "form",
+                    "component": "Form",
+                    "primary_action": "save",
+                    "children": [
+                      "s1",
+                      "s2"
+                    ]
+                  },
+                  {
+                    "id": "s1",
+                    "component": "Section",
+                    "title": "One",
+                    "children": [
+                      "a",
+                      "notes"
+                    ]
+                  },
+                  {
+                    "id": "s2",
+                    "component": "Section",
+                    "title": "Two",
+                    "children": [
+                      "b"
+                    ]
+                  },
+                  {
+                    "id": "a",
+                    "component": "TextInput",
+                    "label": "A",
+                    "value": {
+                      "@path": "/a"
+                    },
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "required",
+                          "args": {
+                            "value": {
+                              "@path": "/a"
+                            }
+                          }
+                        },
+                        "message": "Required"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "b",
+                    "component": "TextInput",
+                    "label": "B",
+                    "value": {
+                      "@path": "/b"
+                    }
+                  },
+                  {
+                    "id": "notes",
+                    "component": "TextInput",
+                    "label": "Notes",
+                    "value": {
+                      "@path": "/notes"
+                    },
+                    "multiline": true
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/a",
+      "value": "valid"
+    },
+    {
+      "op": "key",
+      "component": "a",
+      "key": "Enter",
+      "expect": {
+        "actions_sent": 1,
+        "sent_in_order": [
+          {
+            "edit": "/a"
+          },
+          {
+            "action": "save"
+          }
+        ]
+      }
+    },
+    {
+      "op": "reply",
+      "kind": "result"
+    },
+    {
+      "op": "key",
+      "component": "b",
+      "key": "Enter",
+      "expect": {
+        "actions_sent": 2
+      }
+    },
+    {
+      "op": "reply",
+      "kind": "result"
+    },
+    {
+      "op": "key",
+      "component": "a",
+      "key": "Enter",
+      "composing": true,
+      "expect": {
+        "actions_sent": 2
+      }
+    },
+    {
+      "op": "key",
+      "component": "notes",
+      "key": "Enter",
+      "expect": {
+        "actions_sent": 2
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/q",
+      "value": "clips"
+    },
+    {
+      "op": "key",
+      "component": "q",
+      "key": "Enter",
+      "expect": {
+        "actions_sent": 2,
+        "edits_sent": [
+          {
+            "path": "/a",
+            "value": "valid"
+          },
+          {
+            "path": "/q",
+            "value": "clips"
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/a",
+      "value": ""
+    },
+    {
+      "op": "key",
+      "component": "b",
+      "key": "Enter",
+      "expect": {
+        "actions_sent": 2
+      }
+    },
+    {
+      "op": "key",
+      "component": "save",
+      "key": "Enter",
+      "expect": {
+        "actions_sent": 2
+      }
+    }
+  ]
+}

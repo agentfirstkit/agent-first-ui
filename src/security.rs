@@ -3,9 +3,8 @@ use axum::http::header::{
     X_CONTENT_TYPE_OPTIONS,
 };
 use axum::http::{HeaderMap, Request};
-use getrandom::fill;
 
-use crate::{Error, Result};
+use crate::Result;
 
 const PERMISSIONS_POLICY: HeaderName = HeaderName::from_static("permissions-policy");
 const NONCE_BYTES: usize = 16;
@@ -28,10 +27,7 @@ pub struct UiCspNonce(String);
 
 impl UiCspNonce {
     pub fn generate() -> Result<Self> {
-        let mut bytes = [0_u8; NONCE_BYTES];
-        fill(&mut bytes)
-            .map_err(|error| Error::Random(std::io::Error::other(error.to_string())))?;
-        Ok(Self(hex::encode(bytes)))
+        Ok(Self(crate::random::random_hex::<NONCE_BYTES>()?))
     }
 
     #[must_use]
@@ -85,6 +81,7 @@ pub enum UiPageScript {
 pub struct UiPagePolicy {
     script: UiPageScript,
     images: bool,
+    media: bool,
     fonts: bool,
     runtime: bool,
     form_submission: bool,
@@ -102,6 +99,7 @@ impl UiPagePolicy {
         Self {
             script,
             images: false,
+            media: false,
             fonts: false,
             runtime: false,
             form_submission: false,
@@ -129,6 +127,14 @@ impl UiPagePolicy {
         self
     }
 
+    /// Audio and video from this session's own origin, such as bytes a
+    /// Provider offered. `blob:` addresses are never admitted.
+    #[must_use]
+    pub fn allow_media(mut self) -> Self {
+        self.media = true;
+        self
+    }
+
     /// Fonts from this session's own origin, for a frontend that ships them.
     #[must_use]
     pub fn allow_fonts(mut self) -> Self {
@@ -147,9 +153,9 @@ impl UiPagePolicy {
         self
     }
 
-    /// Form submission back to this session. This is what a page carrying a
-    /// decision needs: the answer travels as a navigation to the Provider's
-    /// own route, which needs no network destination opened for it.
+    /// Form submission back to this session, for a page with an ordinary form
+    /// a Provider route receives. A decide page does not need it: its answer
+    /// travels on the runtime, under [`Self::allow_runtime`].
     #[must_use]
     pub fn allow_form_submission(mut self) -> Self {
         self.form_submission = true;
@@ -166,7 +172,7 @@ impl UiPagePolicy {
 
     /// Whether this page may connect to its AFUI runtime.
     #[must_use]
-    pub fn allows_runtime(&self) -> bool {
+    pub(crate) fn allows_runtime(&self) -> bool {
         self.runtime
     }
 
@@ -194,6 +200,9 @@ impl UiPagePolicy {
         }
         if self.images {
             policy.push_str("; img-src 'self'");
+        }
+        if self.media {
+            policy.push_str("; media-src 'self'");
         }
         if self.fonts {
             policy.push_str("; font-src 'self'");
@@ -229,7 +238,6 @@ impl UiPagePolicy {
 impl From<UiPagePolicy> for UiSecurityPolicy {
     fn from(page: UiPagePolicy) -> Self {
         Self {
-            allowed_origin: None,
             expected_host: None,
             content_security_policy: page.header_value(),
             page_allows_runtime: Some(page.allows_runtime()),
@@ -240,7 +248,6 @@ impl From<UiPagePolicy> for UiSecurityPolicy {
 /// Security headers and request-provenance checks shared by Provider UIs.
 #[derive(Debug, Clone)]
 pub struct UiSecurityPolicy {
-    allowed_origin: Option<HeaderValue>,
     expected_host: Option<String>,
     content_security_policy: HeaderValue,
     /// Whether this page may reach its own session, when that is knowable.
@@ -255,7 +262,6 @@ pub struct UiSecurityPolicy {
 impl UiSecurityPolicy {
     pub fn isolated() -> Self {
         Self {
-            allowed_origin: None,
             expected_host: None,
             content_security_policy: HeaderValue::from_static(
                 "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; \
@@ -269,11 +275,6 @@ impl UiSecurityPolicy {
     /// `None` when the policy came from a caller-written string.
     pub(crate) fn page_allows_runtime(&self) -> Option<bool> {
         self.page_allows_runtime
-    }
-
-    pub fn with_allowed_origin(mut self, origin: HeaderValue) -> Self {
-        self.allowed_origin = Some(origin);
-        self
     }
 
     /// Reject requests whose `Host` is not this exact authority.
@@ -318,13 +319,6 @@ impl UiSecurityPolicy {
         let Some(origin) = request.headers().get(ORIGIN) else {
             return OriginDecision::Allowed;
         };
-        if self
-            .allowed_origin
-            .as_ref()
-            .is_some_and(|allowed| origin == allowed)
-        {
-            return OriginDecision::Allowed;
-        }
         let same_http_origin = request
             .headers()
             .get(HOST)
@@ -442,13 +436,14 @@ mod tests {
         // written twice.
         assert!(!policy.contains("script-src"), "{policy}");
         assert!(!policy.contains("img-src"), "{policy}");
+        assert!(!policy.contains("media-src"), "{policy}");
         assert!(!policy.contains("font-src"), "{policy}");
     }
 
     #[test]
     fn each_switch_changes_exactly_the_directive_it_names() {
         let nonce = UiCspNonce::generate().unwrap();
-        let cases: [(UiPagePolicy, &str); 6] = [
+        let cases: [(UiPagePolicy, &str); 7] = [
             (
                 UiPagePolicy::new(UiPageScript::Nonce(nonce.clone())),
                 &format!("script-src 'nonce-{}'", nonce.as_str()),
@@ -460,6 +455,10 @@ mod tests {
             (
                 UiPagePolicy::new(UiPageScript::None).allow_images(),
                 "img-src 'self'",
+            ),
+            (
+                UiPagePolicy::new(UiPageScript::None).allow_media(),
+                "media-src 'self'",
             ),
             (
                 UiPagePolicy::new(UiPageScript::None).allow_fonts(),

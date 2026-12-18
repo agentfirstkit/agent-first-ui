@@ -6,3 +6,20 @@ target/
 
 # hypha spawn working directory
 .cmn
+/frontend/node_modules/
+
+/tests/node_modules/
+
+/typescript/dist/
+/typescript/node_modules/
+__pycache__/
+
+# Python package builds and the release venv
+/python/.venv/
+/python/build/
+/python/dist/
+*.egg-info/
+
+# The spore LICENSE, copied into each package by the release build
+/typescript/LICENSE
+/python/LICENSE

@@ -9,7 +9,7 @@
 
 // Every session affordance this drives is behind `session`, so a guard-tier
 // build has nothing here to compile.
-#![cfg(feature = "session")]
+#![cfg(feature = "web")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::io::{self, Write};
@@ -80,7 +80,7 @@ async fn ending_a_session_from_outside_it_is_closed_never_completed() {
     // Once the session has actually ended, the same request is a 404 —
     // indistinguishable from a credential that never existed, so a 404 here
     // can never be read as "there used to be a session".
-    let fake = format!("http://{}/{}/", host.local_addr(), "0".repeat(64));
+    let fake = format!("http://{}/{}/", host.local_addr().unwrap(), "0".repeat(64));
     assert_eq!(post_end(&url).await, post_end(&fake).await);
     assert_eq!(post_end(&url).await, 404);
 }

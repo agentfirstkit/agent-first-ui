@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "request_result",
+    "request_result": {
+      "host": {
+        "kind": "open_external",
+        "open_external": {}
+      },
+      "kind": "host",
+      "request_id": "o-1"
+    }
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "kind": "server",
+  "server": {
+    "isolation": "port_origin",
+    "live": {},
+    "state": "live"
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "id": "action-failure-can-be-tried-again",
+  "title": "An action that failed leaves the control ready: the person triggers it again and a new action goes, and the renderer never sends it again by itself.",
+  "wire": "afui-view",
+  "covers": [
+    "R-ACTION-5"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "save"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "actions_sent": 1,
+        "action_state": [
+          {
+            "component": "save",
+            "state": "pending"
+          }
+        ]
+      }
+    },
+    {
+      "op": "reply",
+      "kind": "error",
+      "code": "busy",
+      "message": "Try again in a moment",
+      "expect": {
+        "action_state": [
+          {
+            "component": "save",
+            "state": "failed"
+          }
+        ],
+        "notice": "Try again in a moment"
+      }
+    },
+    {
+      "op": "wait",
+      "ms": 500,
+      "expect": {
+        "actions_sent": 1,
+        "action_state": [
+          {
+            "component": "save",
+            "state": "failed"
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "actions_sent": 2,
+        "action_state": [
+          {
+            "component": "save",
+            "state": "pending"
+          }
+        ],
+        "notice": null
+      }
+    },
+    {
+      "op": "reply",
+      "kind": "result",
+      "message": "Saved",
+      "expect": {
+        "action_state": [
+          {
+            "component": "save",
+            "state": "succeeded"
+          }
+        ],
+        "notice": "Saved"
+      }
+    }
+  ]
+}

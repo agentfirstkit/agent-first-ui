@@ -36,6 +36,7 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
+use crate::transport::Dialer;
 use axum::body::{Body, Bytes, HttpBody};
 use axum::extract::Request;
 use axum::http::header::{
@@ -48,7 +49,6 @@ use axum::http::{HeaderMap, Method, Response, StatusCode, Uri};
 use axum::response::IntoResponse;
 use hyper::upgrade::OnUpgrade;
 use hyper_util::rt::TokioIo;
-use tokio::net::TcpStream;
 use tokio::sync::watch;
 
 use super::attention::{AttentionClock, UiAttentionPolicy};
@@ -64,7 +64,7 @@ const MAX_COOKIE_NAMES: usize = 256;
 /// 400 days RFC 6265bis lets a user agent cap it at. Without a cap, whether a
 /// huge `Max-Age` overflows the clock depends on the platform's time type, so
 /// one Provider's cookie would be dropped on one OS and kept on another.
-const MAX_COOKIE_AGE: Duration = Duration::from_secs(400 * 24 * 60 * 60);
+const MAX_COOKIE_AGE: Duration = Duration::from_hours(9600);
 
 type Unavailable = Pin<Box<dyn Future<Output = ()> + Send>>;
 
@@ -170,19 +170,23 @@ static HOP_BY_HOP_HEADERS: [HeaderName; 8] = [
 /// Where one proxied session is answered, from the point of view of the browser
 /// that asked.
 ///
-/// The two shapes differ in exactly two places, and both are here: what a
-/// Provider's own redirect has to be rewritten to, and which origin is allowed
-/// to frame it. Everything else about proxying a session is the same either way.
+/// Redirects, frame ancestry and opaque-origin connection sources are derived
+/// here; the upstream transport is shared by both shapes.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Framing<'a> {
     /// A path on the listener's own origin. The page framing it is served from
     /// that same origin, so `'self'` names it exactly.
-    Path { mounted_at: &'a str },
+    Path {
+        mounted_at: &'a str,
+        authority: Option<&'a str>,
+    },
     /// An origin of this session's own, one label under the page's. The page is
     /// therefore *not* `'self'` here — it is the authority left when this
     /// session's own label is taken off the front, which is where the browser
     /// just came from.
     Origin { shell_authority: &'a str },
+    /// A credential path on a dedicated port, for isolated native stores.
+    NativePort { mounted_at: &'a str },
 }
 
 impl Framing<'_> {
@@ -190,9 +194,32 @@ impl Framing<'_> {
     /// with an origin of its own owns the root of it.
     fn mounted_at(&self) -> &str {
         match self {
-            Self::Path { mounted_at } => mounted_at,
+            Self::Path { mounted_at, .. } | Self::NativePort { mounted_at } => mounted_at,
             Self::Origin { .. } => "/",
         }
+    }
+
+    /// An opaque document cannot rely on WebKit resolving a connection's
+    /// `'self'` source. Name only this mount, retaining the sandbox. HTTP and
+    /// WS sources also match their secure upgrades behind a TLS terminator.
+    fn connection_sources(&self) -> Option<String> {
+        let Self::Path {
+            mounted_at,
+            authority: Some(authority),
+        } = self
+        else {
+            return None;
+        };
+        if authority.parse::<axum::http::uri::Authority>().is_err()
+            || !authority.bytes().all(|byte| {
+                byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b':' | b'[' | b']')
+            })
+        {
+            return None;
+        }
+        Some(format!(
+            "http://{authority}{mounted_at} ws://{authority}{mounted_at}"
+        ))
     }
 
     /// Who may frame this session, as a `frame-ancestors` value.
@@ -202,6 +229,7 @@ impl Framing<'_> {
     /// listener never learns which.
     fn frame_ancestors(&self) -> Cow<'static, str> {
         match self {
+            Self::NativePort { .. } => Cow::Borrowed("'self'"),
             Self::Path { .. } => Cow::Borrowed("'self'"),
             // `'self'` too: a Provider UI that frames its own pages is their
             // ancestor, and on its own origin that is this session and nothing
@@ -227,7 +255,7 @@ impl Framing<'_> {
             Self::Path { .. } => Some(
                 "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox",
             ),
-            Self::Origin { .. } => None,
+            Self::Origin { .. } | Self::NativePort { .. } => None,
         }
     }
 }
@@ -238,6 +266,9 @@ impl Framing<'_> {
 /// jar that outlived its mount would hand one session's cookies to whatever
 /// took its place on the same path.
 pub(super) struct Proxied {
+    dialer: Arc<dyn Dialer>,
+    pub(super) registration_id: String,
+    pub(super) endpoint: crate::UiSessionEndpoint,
     pub(super) upstream: Upstream,
     pub(super) attention: AttentionClock,
     cookies: CookieJar,
@@ -245,8 +276,15 @@ pub(super) struct Proxied {
 }
 
 impl Proxied {
-    pub(super) fn new(upstream: Upstream) -> Self {
+    pub(super) fn new(
+        upstream: Upstream,
+        entry: &crate::UiSessionEntry,
+        dialer: Arc<dyn Dialer>,
+    ) -> Self {
         Self {
+            dialer,
+            registration_id: entry.registration_id.clone(),
+            endpoint: entry.endpoint.clone(),
             upstream,
             attention: AttentionClock::new(),
             cookies: CookieJar::default(),
@@ -304,7 +342,7 @@ struct ScopedBody {
 
 impl HttpBody for ScopedBody {
     type Data = Bytes;
-    type Error = hyper::Error;
+    type Error = axum::Error;
 
     fn poll_frame(
         self: Pin<&mut Self>,
@@ -317,7 +355,7 @@ impl HttpBody for ScopedBody {
         if body.unavailable.as_mut().poll(context).is_ready() {
             body.incoming = None;
             body.connection = None;
-            return Poll::Ready(None);
+            return Poll::Ready(Some(Err(crate::host::revoked_body())));
         }
         let Some(incoming) = body.incoming.as_mut() else {
             return Poll::Ready(None);
@@ -327,7 +365,7 @@ impl HttpBody for ScopedBody {
             body.incoming = None;
             body.connection = None;
         }
-        frame
+        frame.map(|frame| frame.map(|result| result.map_err(axum::Error::new)))
     }
 
     fn is_end_stream(&self) -> bool {
@@ -468,6 +506,8 @@ impl CookieJar {
 /// Where one proxied session actually lives.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Upstream {
+    origin: url::Origin,
+    /// Preserve the HTTP Host spelling, including an explicit default port.
     authority: String,
     /// The prefix this session's host routes on — for a session AFUI serves,
     /// that is its credential. Read from the registry, never leaves this
@@ -489,14 +529,15 @@ impl Upstream {
         let rest = access_url.strip_prefix("http://")?;
         let boundary = rest.find(['/', '?']).unwrap_or(rest.len());
         let (authority, remainder) = rest.split_at(boundary);
-        if authority.is_empty() {
-            return None;
-        }
+        let origin = crate::registry::endpoint_url(access_url, false)
+            .ok()?
+            .origin();
         let (path, query) = match remainder.split_once('?') {
             Some((path, query)) => (path, Some(query.to_owned()).filter(|q| !q.is_empty())),
             None => (remainder, None),
         };
         Some(Self {
+            origin,
             authority: authority.to_owned(),
             base_path: path.trim_end_matches('/').to_owned(),
             base_query: query,
@@ -573,8 +614,7 @@ pub(super) async fn forward(
                 headers.append(name, value.clone());
             }
         }
-        // Not the browser's cookies — it has none for this origin and its
-        // `Cookie` header has no line in the allowlist above. These are the
+        // Never the browser's cookies: `Cookie` has no line in the allowlist. These are the
         // ones this Provider set on this mount, coming back to it.
         if let Some(cookie) = proxied.cookies.header() {
             headers.insert(COOKIE, cookie);
@@ -597,7 +637,7 @@ pub(super) async fn forward(
     let connected = tokio::select! {
         biased;
         () = &mut unavailable => return super::not_found(),
-        result = tokio::time::timeout(UPSTREAM_CONNECT_TIMEOUT, TcpStream::connect(&upstream.authority)) => result,
+        result = tokio::time::timeout(UPSTREAM_CONNECT_TIMEOUT, proxied.dialer.dial(&upstream.origin)) => result,
     };
     let Ok(Ok(stream)) = connected else {
         return bad_gateway();
@@ -745,7 +785,7 @@ fn relocate(headers: &mut HeaderMap, upstream: &Upstream, mounted_at: &str) {
         }
     });
     let rewritten = match rest.filter(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#'])) {
-        Some(rest) => format!("{mounted_at}{}", rest.strip_prefix('/').unwrap_or(rest)),
+        Some(rest) => format!("{mounted_at}{}", rest.trim_prefix('/')),
         // Resolved against the address the browser is already at, which is
         // this session's.
         None if !names_an_authority(location) => location.to_owned(),
@@ -963,8 +1003,12 @@ fn copy_response_headers(from: &HeaderMap, to: &mut HeaderMap, framing: Framing<
 /// inside itself.
 fn framed_policy(policy: &str, framing: Framing<'_>) -> String {
     let ancestors = framing.frame_ancestors();
+    let connection_sources = framing.connection_sources();
     let mut directives: Vec<String> = Vec::new();
     let mut replaced = false;
+    let mut has_connect = false;
+    let mut default_connection = None;
+    let mut default_seen = false;
     for directive in policy.split(';') {
         let directive = directive.trim();
         if directive.is_empty() {
@@ -975,8 +1019,43 @@ fn framed_policy(policy: &str, framing: Framing<'_>) -> String {
             directives.push(format!("frame-ancestors {ancestors}"));
             replaced = true;
         } else {
+            let is_connect = name.eq_ignore_ascii_case("connect-src");
+            has_connect |= is_connect;
+            if let Some(sources) = &connection_sources {
+                let rewrite = || {
+                    directive
+                        .split_whitespace()
+                        .skip(1)
+                        .map(|source| {
+                            if source.eq_ignore_ascii_case("'self'") {
+                                sources.as_str()
+                            } else {
+                                source
+                            }
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                };
+                if name.eq_ignore_ascii_case("default-src") && !default_seen {
+                    default_seen = true;
+                    if directive
+                        .split_whitespace()
+                        .skip(1)
+                        .any(|source| source.eq_ignore_ascii_case("'self'"))
+                    {
+                        default_connection = Some(rewrite());
+                    }
+                }
+                if is_connect {
+                    directives.push(format!("{name} {}", rewrite()));
+                    continue;
+                }
+            }
             directives.push(directive.to_owned());
         }
+    }
+    if !has_connect && let Some(sources) = default_connection {
+        directives.push(format!("connect-src {sources}"));
     }
     if !replaced {
         // A Provider that said nothing about framing gets the same answer as
@@ -1002,6 +1081,7 @@ mod tests {
         assert_eq!(
             Upstream::parse("http://127.0.0.1:8080/abc123"),
             Some(Upstream {
+                origin: url::Url::parse("http://127.0.0.1:8080").unwrap().origin(),
                 authority: "127.0.0.1:8080".to_owned(),
                 base_path: "/abc123".to_owned(),
                 base_query: None,
@@ -1054,6 +1134,7 @@ mod tests {
     fn framing_is_narrowed_to_the_page_in_front_rather_than_removed() {
         let framing = Framing::Path {
             mounted_at: "/s/abc/",
+            authority: None,
         };
         assert_eq!(
             framed_policy(
@@ -1073,9 +1154,62 @@ mod tests {
     }
 
     #[test]
+    fn opaque_connections_name_only_the_public_mount_and_keep_other_policy() {
+        let framing = Framing::Path {
+            mounted_at: "/s/reviewer/",
+            authority: Some("phone.example:8787"),
+        };
+        assert_eq!(
+            framed_policy(
+                "default-src 'none'; script-src 'self'; connect-src 'self' https://api.example; frame-ancestors 'none'",
+                framing
+            ),
+            "default-src 'none'; script-src 'self'; connect-src http://phone.example:8787/s/reviewer/ ws://phone.example:8787/s/reviewer/ https://api.example; frame-ancestors 'self'"
+        );
+        assert_eq!(
+            framed_policy("default-src 'self'; img-src 'none'", framing),
+            "default-src 'self'; img-src 'none'; connect-src http://phone.example:8787/s/reviewer/ ws://phone.example:8787/s/reviewer/; frame-ancestors 'self'"
+        );
+        for policy in [
+            "default-src 'none'",
+            "default-src 'none'; default-src 'self'",
+            "default-src 'self'; connect-src 'none'",
+        ] {
+            let rendered = framed_policy(policy, framing);
+            assert!(!rendered.contains("http://"), "{rendered}");
+            assert!(!rendered.contains("ws://"), "{rendered}");
+        }
+    }
+
+    #[test]
+    fn opaque_connection_sources_do_not_accept_policy_syntax_from_an_authority() {
+        for authority in [
+            "",
+            "phone.example;script-src *",
+            "phone.example/path",
+            "user@phone.example",
+        ] {
+            assert!(
+                Framing::Path {
+                    mounted_at: "/s/reviewer/",
+                    authority: Some(authority),
+                }
+                .connection_sources()
+                .is_none()
+            );
+        }
+        let origin = Framing::Origin {
+            shell_authority: "phone.example:8787",
+        };
+        assert!(origin.connection_sources().is_none());
+        assert!(framed_policy("connect-src 'self'", origin).starts_with("connect-src 'self';"));
+    }
+
+    #[test]
     fn a_session_on_a_path_stays_sandboxed_when_opened_as_a_page() {
         let framing = Framing::Path {
             mounted_at: "/s/abc/",
+            authority: None,
         };
         // A Provider that sent no policy still gets the sandbox: opened
         // top-level, the frame's `sandbox` attribute is gone and only the
@@ -1372,6 +1506,8 @@ mod tests {
     async fn a_shell_deadline_ends_a_mount_whose_own_clock_is_still_attended() {
         let proxied = Arc::new(Proxied::new(
             Upstream::parse("http://127.0.0.1:8080/panel/").unwrap(),
+            &crate::serve::tests::entry("panel", "http://127.0.0.1:8080/panel/"),
+            Arc::new(crate::transport::TcpDialer),
         ));
         let shell = Arc::new(AttentionClock::new());
         let policy = UiAttentionPolicy::never()

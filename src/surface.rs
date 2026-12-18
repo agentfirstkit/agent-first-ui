@@ -34,8 +34,9 @@ use axum::routing::post;
 
 use crate::frontend::UiFrontend;
 use crate::{
-    ActiveUiDelivery, Outcome, Result, UiAppIcon, UiBlobPolicy, UiDeliveryFacts, UiDeliveryPlan,
-    UiPagePolicy, UiSecurityPolicy, UiSession, UiSessionMetadata, UiSessionRuntime, page_routes,
+    ActiveUiDelivery, Outcome, Result, UiAppIcon, UiDeliveryFacts, UiDeliveryPlan, UiPagePolicy,
+    UiRuntimeOptions, UiSecurityPolicy, UiSession, UiSessionMetadata, UiSessionRuntime,
+    page_routes,
 };
 
 /// What one submission means, and what the person who submitted it sees.
@@ -81,9 +82,9 @@ where
     T: Clone + Send + Sync + 'static,
 {
     /// A surface for one Provider and one kind of UI.
-    pub fn new(provider_id: impl Into<String>, ui_kind: impl Into<String>) -> Result<Self> {
+    pub fn new(provider_slug: impl Into<String>, ui_kind_slug: impl Into<String>) -> Result<Self> {
         Ok(Self {
-            session: UiSession::new(provider_id, ui_kind)?,
+            session: UiSession::new(provider_slug, ui_kind_slug)?,
             routes: Vec::new(),
             answer_page: None,
             extra: None,
@@ -170,50 +171,19 @@ where
         self
     }
 
-    /// Attach AFUI's typed, reconnecting runtime to this surface.
-    pub fn with_runtime<Action, Reply, SurfaceState>(
-        mut self,
-    ) -> Result<(Self, UiSessionRuntime<Action, Reply, SurfaceState>)> {
+    /// Attach AFUI's runtime to this surface.
+    pub fn with_runtime(mut self) -> Result<(Self, UiSessionRuntime)> {
         let (session, runtime) = self.session.with_runtime()?;
         self.session = session;
         Ok((self, runtime))
     }
 
-    /// Attach the runtime with explicit unacknowledged-call and event-replay bounds.
-    pub fn with_runtime_capacity<Action, Reply, SurfaceState>(
+    /// Attach the runtime with explicit options.
+    pub fn with_runtime_options(
         mut self,
-        call_capacity: usize,
-        event_capacity: usize,
-    ) -> Result<(Self, UiSessionRuntime<Action, Reply, SurfaceState>)> {
-        let (session, runtime) = self
-            .session
-            .with_runtime_capacity(call_capacity, event_capacity)?;
-        self.session = session;
-        Ok((self, runtime))
-    }
-
-    /// Attach the runtime with AFUI-managed, policy-bounded byte bodies.
-    pub fn with_runtime_and_blobs<Action, Reply, SurfaceState>(
-        mut self,
-        blob_policy: UiBlobPolicy,
-    ) -> Result<(Self, UiSessionRuntime<Action, Reply, SurfaceState>)> {
-        let (session, runtime) = self.session.with_runtime_and_blobs(blob_policy)?;
-        self.session = session;
-        Ok((self, runtime))
-    }
-
-    /// Attach a blob-enabled runtime with explicit call and event bounds.
-    pub fn with_runtime_capacity_and_blobs<Action, Reply, SurfaceState>(
-        mut self,
-        call_capacity: usize,
-        event_capacity: usize,
-        blob_policy: UiBlobPolicy,
-    ) -> Result<(Self, UiSessionRuntime<Action, Reply, SurfaceState>)> {
-        let (session, runtime) = self.session.with_runtime_capacity_and_blobs(
-            call_capacity,
-            event_capacity,
-            blob_policy,
-        )?;
+        options: UiRuntimeOptions,
+    ) -> Result<(Self, UiSessionRuntime)> {
+        let (session, runtime) = self.session.with_runtime_options(options)?;
         self.session = session;
         Ok((self, runtime))
     }

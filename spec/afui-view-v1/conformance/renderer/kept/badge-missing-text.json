@@ -1,0 +1,48 @@
+{
+  "id": "badge-missing-text",
+  "title": "A badge requires text.",
+  "wire": "afui-view",
+  "covers": [
+    "R-BADGE-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Badge"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal",
+            "code": "view_validation_failed",
+            "path": "/messages/0/update_components/components/0/text"
+          }
+        ]
+      }
+    }
+  ]
+}

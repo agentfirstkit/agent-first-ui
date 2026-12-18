@@ -1,0 +1,861 @@
+{
+  "title": "Media library",
+  "default_panel": "segments",
+  "panels": {
+    "segments": [
+      {
+        "update_data_model": {
+          "value": {
+            "clips": [
+              {
+                "id": "c0",
+                "name": "Harbour at dawn",
+                "note": "4 s, wide",
+                "state": "Done"
+              },
+              {
+                "id": "c1",
+                "name": "Night market",
+                "note": "Generating",
+                "state": "Running"
+              },
+              {
+                "id": "c2",
+                "name": "Desert road",
+                "note": "Refused by the model",
+                "state": "Failed"
+              },
+              {
+                "id": "c3",
+                "name": "Snow field",
+                "note": "6 s, slow pan",
+                "state": "Done"
+              }
+            ],
+            "sel": null,
+            "f": {
+              "prompt": "A harbour at dawn",
+              "seed": "7",
+              "dir": "clips/"
+            }
+          }
+        }
+      },
+      {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Section",
+              "children": [
+                "form",
+                "clips"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "form",
+              "component": "Form",
+              "primary_action": "generate",
+              "actions": [
+                "reset"
+              ],
+              "children": [
+                "source",
+                "output"
+              ]
+            },
+            {
+              "id": "source",
+              "component": "Section",
+              "title": "Source",
+              "description": "What the clip is made from.",
+              "children": [
+                "prompt",
+                "seed"
+              ]
+            },
+            {
+              "id": "output",
+              "component": "Section",
+              "title": "Output",
+              "description": "Where finished clips are written.",
+              "children": [
+                "dir"
+              ]
+            },
+            {
+              "id": "prompt",
+              "component": "TextInput",
+              "label": "Prompt",
+              "value": {
+                "@path": "/f/prompt"
+              }
+            },
+            {
+              "id": "seed",
+              "component": "TextInput",
+              "label": "Seed",
+              "value": {
+                "@path": "/f/seed"
+              }
+            },
+            {
+              "id": "dir",
+              "component": "TextInput",
+              "label": "Folder",
+              "value": {
+                "@path": "/f/dir"
+              }
+            },
+            {
+              "id": "generate",
+              "component": "Button",
+              "label": "Generate",
+              "action": {
+                "event": {
+                  "name": "generate",
+                  "context": {}
+                }
+              },
+              "variant": "primary"
+            },
+            {
+              "id": "reset",
+              "component": "Button",
+              "label": "Reset",
+              "action": {
+                "event": {
+                  "name": "reset",
+                  "context": {}
+                }
+              }
+            },
+            {
+              "id": "clips",
+              "component": "Section",
+              "title": "Clips",
+              "primary_action": "add_clip",
+              "children": [
+                "grid"
+              ]
+            },
+            {
+              "id": "add_clip",
+              "component": "Button",
+              "label": "Add clip",
+              "action": {
+                "event": {
+                  "name": "add_clip",
+                  "context": {}
+                }
+              }
+            },
+            {
+              "id": "grid",
+              "component": "List",
+              "children": {
+                "each": {
+                  "@path": "/clips"
+                },
+                "component": "entry"
+              }
+            },
+            {
+              "id": "entry",
+              "component": "Item",
+              "title": {
+                "@item": "/name"
+              },
+              "description": {
+                "@item": "/note"
+              },
+              "media": "thumb",
+              "trailing": "badge",
+              "primary_action": "open",
+              "actions": [
+                {
+                  "actions": [
+                    "reuse"
+                  ]
+                },
+                {
+                  "actions": [
+                    "remove"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "thumb",
+              "component": "Icon",
+              "name": "photo"
+            },
+            {
+              "id": "badge",
+              "component": "Badge",
+              "text": {
+                "@item": "/state"
+              }
+            },
+            {
+              "id": "open",
+              "component": "Button",
+              "label": "Open",
+              "action": {
+                "event": {
+                  "name": "open",
+                  "context": {}
+                }
+              }
+            },
+            {
+              "id": "reuse",
+              "component": "Button",
+              "label": "Reuse prompt",
+              "action": {
+                "event": {
+                  "name": "reuse",
+                  "context": {}
+                }
+              },
+              "icon": "duplicate"
+            },
+            {
+              "id": "remove",
+              "component": "Button",
+              "label": "Remove",
+              "action": {
+                "event": {
+                  "name": "remove",
+                  "context": {}
+                }
+              },
+              "variant": "danger",
+              "confirm": {
+                "message": "Remove this clip?"
+              }
+            },
+            {
+              "id": "new",
+              "component": "Button",
+              "label": "New clip",
+              "action": {
+                "event": {
+                  "name": "new",
+                  "context": {}
+                }
+              },
+              "icon": "add"
+            },
+            {
+              "id": "refresh",
+              "component": "Button",
+              "label": "Refresh",
+              "action": {
+                "event": {
+                  "name": "refresh",
+                  "context": {}
+                }
+              },
+              "icon": "refresh",
+              "icon_only": true
+            },
+            {
+              "id": "export",
+              "component": "Button",
+              "label": "Export",
+              "action": {
+                "event": {
+                  "name": "export",
+                  "context": {}
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "update_view": {
+          "content": [
+            "root"
+          ]
+        }
+      },
+      {
+        "update_view": {
+          "primary_action": "new",
+          "actions": [
+            {
+              "actions": [
+                "refresh"
+              ]
+            },
+            {
+              "actions": [
+                "export"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "rows": [
+      {
+        "update_data_model": {
+          "value": {
+            "clips": [
+              {
+                "id": "c0",
+                "name": "Harbour at dawn",
+                "note": "4 s, wide",
+                "state": "Done"
+              },
+              {
+                "id": "c1",
+                "name": "Night market",
+                "note": "Generating",
+                "state": "Running"
+              },
+              {
+                "id": "c2",
+                "name": "Desert road",
+                "note": "Refused by the model",
+                "state": "Failed"
+              },
+              {
+                "id": "c3",
+                "name": "Snow field",
+                "note": "6 s, slow pan",
+                "state": "Done"
+              }
+            ],
+            "sel": null,
+            "f": {
+              "prompt": "A harbour at dawn",
+              "seed": "7",
+              "dir": "clips/"
+            }
+          }
+        }
+      },
+      {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "List",
+              "children": {
+                "each": {
+                  "@path": "/clips"
+                },
+                "component": "entry"
+              }
+            },
+            {
+              "id": "entry",
+              "component": "Item",
+              "title": {
+                "@item": "/name"
+              },
+              "description": {
+                "@item": "/note"
+              },
+              "media": "thumb",
+              "trailing": "badge",
+              "primary_action": "open",
+              "actions": [
+                {
+                  "actions": [
+                    "reuse"
+                  ]
+                },
+                {
+                  "actions": [
+                    "remove"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "thumb",
+              "component": "Icon",
+              "name": "photo"
+            },
+            {
+              "id": "badge",
+              "component": "Badge",
+              "text": {
+                "@item": "/state"
+              }
+            },
+            {
+              "id": "open",
+              "component": "Button",
+              "label": "Open",
+              "action": {
+                "event": {
+                  "name": "open",
+                  "context": {}
+                }
+              }
+            },
+            {
+              "id": "reuse",
+              "component": "Button",
+              "label": "Reuse prompt",
+              "action": {
+                "event": {
+                  "name": "reuse",
+                  "context": {}
+                }
+              },
+              "icon": "duplicate"
+            },
+            {
+              "id": "remove",
+              "component": "Button",
+              "label": "Remove",
+              "action": {
+                "event": {
+                  "name": "remove",
+                  "context": {}
+                }
+              },
+              "variant": "danger",
+              "confirm": {
+                "message": "Remove this clip?"
+              }
+            },
+            {
+              "id": "new",
+              "component": "Button",
+              "label": "New clip",
+              "action": {
+                "event": {
+                  "name": "new",
+                  "context": {}
+                }
+              },
+              "icon": "add"
+            },
+            {
+              "id": "refresh",
+              "component": "Button",
+              "label": "Refresh",
+              "action": {
+                "event": {
+                  "name": "refresh",
+                  "context": {}
+                }
+              },
+              "icon": "refresh",
+              "icon_only": true
+            },
+            {
+              "id": "export",
+              "component": "Button",
+              "label": "Export",
+              "action": {
+                "event": {
+                  "name": "export",
+                  "context": {}
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "update_view": {
+          "content": [
+            "root"
+          ]
+        }
+      },
+      {
+        "update_view": {
+          "primary_action": "new",
+          "actions": [
+            {
+              "actions": [
+                "refresh"
+              ]
+            },
+            {
+              "actions": [
+                "export"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "table": [
+      {
+        "update_data_model": {
+          "value": {
+            "clips": [
+              {
+                "id": "c0",
+                "name": "Harbour at dawn",
+                "note": "4 s, wide",
+                "state": "Done"
+              },
+              {
+                "id": "c1",
+                "name": "Night market",
+                "note": "Generating",
+                "state": "Running"
+              },
+              {
+                "id": "c2",
+                "name": "Desert road",
+                "note": "Refused by the model",
+                "state": "Failed"
+              },
+              {
+                "id": "c3",
+                "name": "Snow field",
+                "note": "6 s, slow pan",
+                "state": "Done"
+              }
+            ],
+            "sel": null,
+            "f": {
+              "prompt": "A harbour at dawn",
+              "seed": "7",
+              "dir": "clips/"
+            }
+          }
+        }
+      },
+      {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Table",
+              "row_key": "id",
+              "rows": {
+                "@path": "/clips"
+              },
+              "selection": {
+                "@path": "/sel"
+              },
+              "row_primary_action": "open",
+              "row_actions": [
+                {
+                  "actions": [
+                    "reuse"
+                  ]
+                },
+                {
+                  "actions": [
+                    "remove"
+                  ]
+                }
+              ],
+              "columns": [
+                {
+                  "key": "name",
+                  "label": "Name"
+                },
+                {
+                  "key": "note",
+                  "label": "Note"
+                },
+                {
+                  "key": "state",
+                  "label": "State"
+                }
+              ]
+            },
+            {
+              "id": "open",
+              "component": "Button",
+              "label": "Open",
+              "action": {
+                "event": {
+                  "name": "open",
+                  "context": {}
+                }
+              }
+            },
+            {
+              "id": "reuse",
+              "component": "Button",
+              "label": "Reuse prompt",
+              "action": {
+                "event": {
+                  "name": "reuse",
+                  "context": {}
+                }
+              },
+              "icon": "duplicate"
+            },
+            {
+              "id": "remove",
+              "component": "Button",
+              "label": "Remove",
+              "action": {
+                "event": {
+                  "name": "remove",
+                  "context": {}
+                }
+              },
+              "variant": "danger",
+              "confirm": {
+                "message": "Remove this clip?"
+              }
+            },
+            {
+              "id": "new",
+              "component": "Button",
+              "label": "New clip",
+              "action": {
+                "event": {
+                  "name": "new",
+                  "context": {}
+                }
+              },
+              "icon": "add"
+            },
+            {
+              "id": "refresh",
+              "component": "Button",
+              "label": "Refresh",
+              "action": {
+                "event": {
+                  "name": "refresh",
+                  "context": {}
+                }
+              },
+              "icon": "refresh",
+              "icon_only": true
+            },
+            {
+              "id": "export",
+              "component": "Button",
+              "label": "Export",
+              "action": {
+                "event": {
+                  "name": "export",
+                  "context": {}
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "update_view": {
+          "content": [
+            "root"
+          ]
+        }
+      },
+      {
+        "update_view": {
+          "primary_action": "new",
+          "actions": [
+            {
+              "actions": [
+                "refresh"
+              ]
+            },
+            {
+              "actions": [
+                "export"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "form": [
+      {
+        "update_data_model": {
+          "value": {
+            "clips": [
+              {
+                "id": "c0",
+                "name": "Harbour at dawn",
+                "note": "4 s, wide",
+                "state": "Done"
+              },
+              {
+                "id": "c1",
+                "name": "Night market",
+                "note": "Generating",
+                "state": "Running"
+              },
+              {
+                "id": "c2",
+                "name": "Desert road",
+                "note": "Refused by the model",
+                "state": "Failed"
+              },
+              {
+                "id": "c3",
+                "name": "Snow field",
+                "note": "6 s, slow pan",
+                "state": "Done"
+              }
+            ],
+            "sel": null,
+            "f": {
+              "prompt": "A harbour at dawn",
+              "seed": "7",
+              "dir": "clips/"
+            }
+          }
+        }
+      },
+      {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Form",
+              "primary_action": "generate",
+              "actions": [
+                "reset"
+              ],
+              "children": [
+                "source",
+                "output"
+              ]
+            },
+            {
+              "id": "source",
+              "component": "Section",
+              "title": "Source",
+              "description": "What the clip is made from.",
+              "children": [
+                "prompt",
+                "seed"
+              ]
+            },
+            {
+              "id": "output",
+              "component": "Section",
+              "title": "Output",
+              "description": "Where finished clips are written.",
+              "children": [
+                "dir"
+              ]
+            },
+            {
+              "id": "prompt",
+              "component": "TextInput",
+              "label": "Prompt",
+              "value": {
+                "@path": "/f/prompt"
+              }
+            },
+            {
+              "id": "seed",
+              "component": "TextInput",
+              "label": "Seed",
+              "value": {
+                "@path": "/f/seed"
+              }
+            },
+            {
+              "id": "dir",
+              "component": "TextInput",
+              "label": "Folder",
+              "value": {
+                "@path": "/f/dir"
+              }
+            },
+            {
+              "id": "generate",
+              "component": "Button",
+              "label": "Generate",
+              "action": {
+                "event": {
+                  "name": "generate",
+                  "context": {}
+                }
+              },
+              "variant": "primary"
+            },
+            {
+              "id": "reset",
+              "component": "Button",
+              "label": "Reset",
+              "action": {
+                "event": {
+                  "name": "reset",
+                  "context": {}
+                }
+              }
+            },
+            {
+              "id": "new",
+              "component": "Button",
+              "label": "New clip",
+              "action": {
+                "event": {
+                  "name": "new",
+                  "context": {}
+                }
+              },
+              "icon": "add"
+            },
+            {
+              "id": "refresh",
+              "component": "Button",
+              "label": "Refresh",
+              "action": {
+                "event": {
+                  "name": "refresh",
+                  "context": {}
+                }
+              },
+              "icon": "refresh",
+              "icon_only": true
+            },
+            {
+              "id": "export",
+              "component": "Button",
+              "label": "Export",
+              "action": {
+                "event": {
+                  "name": "export",
+                  "context": {}
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "update_view": {
+          "content": [
+            "root"
+          ]
+        }
+      },
+      {
+        "update_view": {
+          "primary_action": "new",
+          "actions": [
+            {
+              "actions": [
+                "refresh"
+              ]
+            },
+            {
+              "actions": [
+                "export"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

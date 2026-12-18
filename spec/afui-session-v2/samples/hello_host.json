@@ -1,0 +1,41 @@
+[
+  {
+    "hello": {
+      "host": {
+        "offer": {
+          "focus": {
+            "dispositions": {
+              "inspector:item": {
+                "dispositions": [
+                  "new",
+                  "background"
+                ]
+              }
+            }
+          },
+          "open_external": {}
+        },
+        "participant": {
+          "caller": "program",
+          "content": {
+            "data": "7b226e616d65223a227265766965776572227d",
+            "encoding": "json"
+          },
+          "last_received": 7,
+          "watch": [
+            "inspector",
+            "console"
+          ],
+          "window_key": "key"
+        }
+      },
+      "instance_id": "instance-2",
+      "kind": "host",
+      "participant_id": "console",
+      "protocol": {
+        "version": "2.0"
+      }
+    },
+    "kind": "hello"
+  }
+]

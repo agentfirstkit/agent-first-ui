@@ -1,587 +1,529 @@
-//! The AFUI-owned protocol for one live UI session.
+//! The Provider's side of one live UI session.
 //!
-//! Providers declare typed state, actions, and replies. AFUI owns everything
-//! that makes those values a reliable browser conversation: the versioned
-//! envelope, request identity, latest-state coalescing, event sequence and
-//! replay, reconnect, cancellation, bounds, and session shutdown.
+//! AFUI owns the wire (see [`crate::session_protocol`]); this module is the thin layer a
+//! Provider holds. It speaks four things to the participants of a session:
+//!
+//! - **values**: the latest value of a key, for an audience ([`UiAudience`]):
+//!   every participant or one participant (a shared value), or the participants watching the
+//!   key (a watched value, in a namespace of its own);
+//! - **messages**: ordered, delivered once to an audience;
+//! - **requests**: a question with one answer, with progress and
+//!   cancellation: a participant's to the Provider, the Provider's to a participant, and
+//!   anyone's to a host (focus, opening a URL), all with one lifecycle;
+//! - **bytes**: content a Provider offers or reads, which never travels in a
+//!   value or message.
+//!
+//! Values and messages have no order between them: data that depends on each
+//! other belongs in one of them.
+//!
+//! A participant that starts from nothing (it connected for the first time, came
+//! back as a new page) is reported as [`UiIncoming::ParticipantRestarted`]. A participant
+//! whose downlink backlog dropped messages is reported as [`UiIncoming::ParticipantFellBehind`]
+//! and retains its values and requests. With the gate on, messages are held
+//! until the Provider hands it its full state with
+//! [`UiSessionRuntime::start_participant`]; preparing that state and handing it over
+//! must not have another send between them.
 
-use std::collections::{HashMap, VecDeque};
-use std::marker::PhantomData;
+use crate::UiFailure;
+use crate::codes;
+use crate::operations::UiOperationProgress;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex as StdMutex};
 
-use axum::Router;
-use axum::extract::State as AxumState;
-use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use bytes::Bytes;
 use getrandom::fill;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::{Value, json};
-use tokio::sync::{Mutex, broadcast, mpsc, oneshot, watch};
+use serde_json::Value;
+use tokio::sync::{Mutex, mpsc, oneshot, watch};
 
-mod events;
-use events::{EventFrame, EventHistory, EventReplay};
+use crate::lock;
+use crate::serving::UiBytesPolicy;
+use crate::session_protocol::bytes::UiBytesChunk;
+use crate::session_protocol::{
+    Forward, HostOutcome, ProviderEvent, ProviderEvents, SessionEndpoint, SessionEndpointConfig,
+    SessionLimits, decode_json,
+};
+use crate::wire::{self, frame};
+use crate::{Error, Result, UiFocusDisposition, UiFocusValues, UiHostOffer, UiParticipantRole};
 
-mod blob;
+use crate::UiBytesRef;
+mod endpoint;
+pub(crate) use endpoint::UiSessionRuntimeEndpoint;
 
-use crate::serving::UiBlobPolicy;
-use crate::{Error, Result};
-use blob::RuntimeBlobStore;
-
-/// The protocol spoken by [`UiSessionRuntime`] and `afui.connect()`.
-pub(crate) const UI_RUNTIME_PROTOCOL: &str = "afui-session-v1";
-
-/// Default number of unacknowledged calls one runtime admits.
-///
-/// Calls still in flight count fully. A call that has finished but whose
-/// surface never acknowledged it (a page reloaded between the reply and the
-/// ack takes a new client id with it) is only a replay cache: when the bound
-/// is reached the oldest such cache gives way to new work, so a runtime that
-/// outlives many surfaces never wedges into `ui_runtime_busy` for good. A
-/// surface that later resends an evicted call is answered `ui_call_expired`
-/// rather than having it run again.
-pub const DEFAULT_UI_RUNTIME_CALL_CAPACITY: usize = 32;
-
-/// How many evicted calls a runtime still recognises.
-///
-/// An evicted reply is gone, but the call it answered already ran. A surface
-/// that reconnects and resends it must be told it is over rather than have it
-/// registered, and run, a second time. Bounded so a runtime that outlives many
-/// surfaces does not grow without end; a key older than this is a reload's
-/// worth of history nobody is coming back for.
-const EVICTED_CALL_MEMORY: usize = 256;
-
-/// Default number of ordered events AFUI retains for reconnecting surfaces.
-pub const DEFAULT_UI_RUNTIME_EVENT_CAPACITY: usize = 128;
+pub use crate::session_protocol::UiValueStats;
+use crate::{UiAudience, UiParticipants};
+use crate::{UiBytesOffer, UiBytesSource};
 
 /// Maximum encoded size of one runtime frame.
-pub const MAX_UI_RUNTIME_MESSAGE_BYTES: usize = 1024 * 1024;
+pub const MAX_UI_RUNTIME_MESSAGE_BYTES: usize = crate::reserved::MAX_UI_RUNTIME_MESSAGE_BYTES;
 
-const RESPONSE_BROADCAST_CAPACITY: usize = 256;
-const MAX_RETAINED_CALL_FRAMES: usize = 64;
-const MAX_ID_BYTES: usize = 128;
-const RUNTIME_HELLO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
-const RUNTIME_WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 const RUNTIME_CLOSE_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(250);
 
-/// One AFUI-managed byte body a Provider can hand to its page.
-///
-/// The URL is session-relative, uncacheable, and valid only while this runtime
-/// retains the body. Providers supply bytes and an admitted media type; AFUI
-/// owns naming, bounds, serving headers, release, and session cleanup.
-#[derive(Debug, Clone, Serialize)]
-pub struct UiBlobRef {
-    blob_url: String,
-    media_type: String,
-    size_bytes: usize,
+/// The keys every connected participant is watching, as a union.
+pub type UiWatchedKeys = Arc<BTreeSet<String>>;
+
+use crate::UiPayload;
+
+impl UiPayload {
+    /// A JSON payload from any serializable value.
+    fn json<T: Serialize + ?Sized>(value: &T) -> Result<Self> {
+        serde_json::to_value(value)
+            .map(Self::Json)
+            .map_err(Error::SessionRuntimeEncode)
+    }
+
+    fn to_wire(&self) -> Result<wire::Payload> {
+        match self {
+            Self::Json(value) => Ok(wire::Payload {
+                encoding: wire::payload::Encoding::Json as i32,
+                data: serde_json::to_vec(value).map_err(Error::SessionRuntimeEncode)?,
+            }),
+            Self::Binary(bytes) => Ok(wire::Payload {
+                encoding: wire::payload::Encoding::Binary as i32,
+                data: bytes.to_vec(),
+            }),
+        }
+    }
+
+    fn from_wire(payload: &wire::Payload) -> std::result::Result<Self, UiFailure> {
+        if payload.encoding == wire::payload::Encoding::Binary as i32 {
+            return Ok(Self::Binary(Bytes::copy_from_slice(&payload.data)));
+        }
+        serde_json::from_slice(&payload.data)
+            .map(Self::Json)
+            .map_err(|_| codes::PAYLOAD_INVALID.error("the payload is not JSON"))
+    }
 }
 
-impl UiBlobRef {
-    #[must_use]
-    pub fn blob_url(&self) -> &str {
-        &self.blob_url
-    }
-
-    #[must_use]
-    pub fn media_type(&self) -> &str {
-        &self.media_type
-    }
-
-    #[must_use]
-    pub fn size_bytes(&self) -> usize {
-        self.size_bytes
-    }
-}
-
-/// One caller-safe failure completing a surface call.
+/// What a runtime may be created with.
 #[derive(Debug, Clone)]
-pub struct UiCallError {
-    code: String,
-    message: String,
-    hint: Option<String>,
-    retryable: bool,
+pub struct UiRuntimeOptions {
+    /// Bounds of the wire. Each may be raised above the baseline, never
+    /// lowered; see [`UiRuntimeOptions::validate`].
+    pub limits: SessionLimits,
+    /// Hold messages for a participant until [`UiSessionRuntime::start_participant`].
+    pub gated: bool,
+    /// Offer permessage-deflate to participants.
+    pub compress: bool,
+    /// What the Provider may offer as bytes. With none, nothing can be offered.
+    pub bytes_policy: Option<UiBytesPolicy>,
 }
 
-impl UiCallError {
-    #[must_use]
-    pub fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
+impl Default for UiRuntimeOptions {
+    fn default() -> Self {
         Self {
-            code: code.into(),
-            message: message.into(),
-            hint: None,
-            retryable: false,
+            limits: SessionLimits::default(),
+            gated: false,
+            compress: true,
+            bytes_policy: None,
         }
-    }
-
-    #[must_use]
-    pub fn with_hint(mut self, hint: impl Into<String>) -> Self {
-        self.hint = Some(hint.into());
-        self
-    }
-
-    #[must_use]
-    pub fn retryable(mut self, retryable: bool) -> Self {
-        self.retryable = retryable;
-        self
-    }
-
-    #[must_use]
-    pub fn code(&self) -> &str {
-        &self.code
-    }
-
-    #[must_use]
-    pub fn message(&self) -> &str {
-        &self.message
-    }
-
-    #[must_use]
-    pub fn hint(&self) -> Option<&str> {
-        self.hint.as_deref()
-    }
-
-    #[must_use]
-    pub fn is_retryable(&self) -> bool {
-        self.retryable
-    }
-
-    fn payload(&self, request_id: &str) -> Value {
-        let mut value = json!({
-            "request_id": request_id,
-            "code": self.code,
-            "message": self.message,
-            "retryable": self.retryable,
-        });
-        if let Some(hint) = &self.hint {
-            value["hint"] = Value::String(hint.clone());
-        }
-        value
     }
 }
 
-/// One typed action sent by a surface.
+impl UiRuntimeOptions {
+    /// Validate baseline limits and the wire representation of the frame limit.
+    pub fn validate(&self) -> Result<()> {
+        let floor = SessionLimits::default();
+        let limits = &self.limits;
+        let sizes = [
+            (limits.max_message_bytes, floor.max_message_bytes),
+            (limits.max_frame_bytes, floor.max_frame_bytes),
+            (limits.max_watch_keys, floor.max_watch_keys),
+            (limits.max_watch_key_bytes, floor.max_watch_key_bytes),
+            (
+                limits.max_participant_value_keys,
+                floor.max_participant_value_keys,
+            ),
+            (
+                limits.max_participant_value_bytes,
+                floor.max_participant_value_bytes,
+            ),
+            (limits.max_provider_requests, floor.max_provider_requests),
+            (limits.max_host_requests, floor.max_host_requests),
+            (limits.max_ordered_backlog, floor.max_ordered_backlog),
+            (limits.max_bytes_connections, floor.max_bytes_connections),
+            (limits.max_concurrent_reads, floor.max_concurrent_reads),
+            (limits.max_read_bytes, floor.max_read_bytes),
+        ];
+        // A zero interval panics the keepalive timer and a zero timeout drops
+        // every connection the moment it is established.
+        if limits.keepalive_interval_ms == 0 || limits.keepalive_timeout_ms == 0 {
+            return Err(Error::InvalidSessionRuntimeCapacity);
+        }
+        if limits.max_frame_bytes > u32::MAX as usize
+            || sizes.iter().any(|(set, baseline)| set < baseline)
+        {
+            return Err(Error::InvalidSessionRuntimeCapacity);
+        }
+        Ok(())
+    }
+}
+
+fn closed_error() -> UiFailure {
+    codes::RUNTIME_CLOSED.error("the UI session runtime is closed")
+}
+
+/// A value one participant set for itself.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UiParticipantValue {
+    pub participant_id: String,
+    pub version: u64,
+    pub payload: UiPayload,
+}
+
+/// Every participant's current value, by key.
+pub type UiParticipantValues = Arc<BTreeMap<String, Vec<UiParticipantValue>>>;
+
+/// What a Provider receives.
+pub enum UiIncoming {
+    /// A participant asks something; answer it through the handle.
+    Request(UiRequest),
+    /// A participant told the Provider something that needs no answer.
+    Message(UiParticipantMessage),
+    /// The participant starts from nothing: hand it the full state.
+    ParticipantRestarted { participant_id: String },
+    /// The participant missed downlink messages: hand it a fresh state.
+    ParticipantFellBehind { participant_id: String },
+    /// A connection was declined before it joined, by the judge the session
+    /// installed. The participant was never listed and will not be.
+    ParticipantRefused(UiParticipantRefusal),
+}
+
+/// A connection the session declined to admit, as the Provider is told.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UiParticipantRefusal {
+    /// The identity the refused connection offered. Not a credential, and not
+    /// in the participant list.
+    pub participant_id: String,
+    /// The complete failure sent to the refused connection.
+    pub error: UiFailure,
+}
+
+/// A message from one participant.
+pub struct UiParticipantMessage {
+    participant_id: String,
+    payload: wire::Payload,
+}
+
+impl UiParticipantMessage {
+    #[must_use]
+    pub fn participant_id(&self) -> &str {
+        &self.participant_id
+    }
+
+    /// The message decoded as `T`.
+    pub fn payload<T: DeserializeOwned>(&self) -> std::result::Result<T, UiFailure> {
+        decode_json(&self.payload)
+    }
+
+    pub fn payload_raw(&self) -> std::result::Result<UiPayload, UiFailure> {
+        UiPayload::from_wire(&self.payload)
+    }
+}
+
+/// One request from a participant, waiting for the Provider's answer.
 ///
-/// Transport identity deliberately is not exposed. A Provider answers through
-/// this handle, so it cannot copy AFUI's `request_id` into a domain reply.
-pub struct UiCall<Action, Reply> {
-    action: Action,
-    key: CallKey,
-    shared: Arc<RuntimeShared>,
+/// Transport identity deliberately is not exposed. Dropping the handle without
+/// answering fails the request with `ui_request_abandoned`.
+pub struct UiRequest {
+    participant_id: String,
+    request_id: String,
+    payload: wire::Payload,
+    shared: Arc<Shared>,
     cancelled: watch::Receiver<bool>,
-    shutdown: watch::Receiver<bool>,
     finished: bool,
-    _reply: PhantomData<fn() -> Reply>,
 }
 
-impl<Action, Reply> UiCall<Action, Reply> {
+fn message_body(payload: wire::Payload) -> frame::Kind {
+    frame::Kind::Message(wire::Message {
+        payload: Some(payload),
+    })
+}
+
+fn send_request_progress<T: Serialize>(
+    shared: &Shared,
+    participant_id: &str,
+    request_id: &str,
+    progress: &T,
+) -> Result<()> {
+    let payload = UiPayload::json(progress)?;
+    let payload = shared.open_payload(&payload, |payload| {
+        frame::Kind::RequestProgress(wire::RequestProgress {
+            request_id: request_id.to_owned(),
+            payload: Some(payload),
+        })
+    })?;
+    shared
+        .endpoint
+        .progress_request(participant_id, request_id, payload);
+    Ok(())
+}
+
+impl UiRequest {
+    /// Whether this request was opened on `runtime`, not on another session's.
     #[must_use]
-    pub fn action(&self) -> &Action {
-        &self.action
+    pub fn belongs_to(&self, runtime: &UiSessionRuntime) -> bool {
+        Arc::ptr_eq(&self.shared, &runtime.shared)
+    }
+
+    #[must_use]
+    pub fn participant_id(&self) -> &str {
+        &self.participant_id
+    }
+
+    /// The request's payload decoded as `T`. A failure is the Provider's to
+    /// answer: [`Self::fail`] it.
+    pub fn payload<T: DeserializeOwned>(&self) -> std::result::Result<T, UiFailure> {
+        decode_json(&self.payload)
+    }
+
+    pub fn payload_raw(&self) -> std::result::Result<UiPayload, UiFailure> {
+        UiPayload::from_wire(&self.payload)
     }
 
     #[must_use]
     pub fn is_cancelled(&self) -> bool {
-        *self.cancelled.borrow() || *self.shutdown.borrow()
+        *self.cancelled.borrow() || *self.shared.shutdown.borrow()
     }
 
+    /// Observe cancellation while keeping the request available for answers.
+    /// Session shutdown is observed separately by the Provider's lifecycle.
+    #[must_use]
+    pub fn subscribe_cancellation(&self) -> watch::Receiver<bool> {
+        self.cancelled.clone()
+    }
+
+    /// Resolves when the participant cancels or leaves, or the session ends.
     pub async fn cancelled(&mut self) {
         if self.is_cancelled() {
             return;
         }
+        let mut shutdown = self.shared.shutdown.clone();
         tokio::select! {
             _changed = self.cancelled.changed() => {}
-            _changed = self.shutdown.changed() => {}
+            _changed = shutdown.changed() => {}
         }
     }
 
-    /// Retain bytes under this call's session and return their AFUI reference.
-    pub fn store_blob(&self, media_type: impl Into<String>, bytes: Vec<u8>) -> Result<UiBlobRef> {
-        self.shared.store_blob(media_type.into(), bytes)
+    pub(crate) fn operation_progress(&self) -> UiOperationProgress {
+        let participant_id = self.participant_id.clone();
+        let request_id = self.request_id.clone();
+        let shared = Arc::clone(&self.shared);
+        let cancelled = self.cancelled.clone();
+        let shutdown = self.shared.shutdown.clone();
+        UiOperationProgress::new(
+            move || *cancelled.borrow() || *shutdown.borrow(),
+            move |progress| send_request_progress(&shared, &participant_id, &request_id, &progress),
+        )
+    }
+
+    /// A non-terminal update.
+    pub fn progress<T: Serialize>(&self, progress: &T) -> Result<()> {
+        self.progress_raw(&UiPayload::json(progress)?)
+    }
+
+    fn progress_raw(&self, progress: &UiPayload) -> Result<()> {
+        let payload = self.shared.open_payload(progress, |payload| {
+            frame::Kind::RequestProgress(wire::RequestProgress {
+                request_id: self.request_id.clone(),
+                payload: Some(payload),
+            })
+        })?;
+        self.shared
+            .endpoint
+            .progress_request(&self.participant_id, &self.request_id, payload);
+        Ok(())
+    }
+
+    /// Complete the request successfully.
+    pub fn finish<T: Serialize>(self, result: &T) -> Result<()> {
+        self.finish_raw(&UiPayload::json(result)?)
+    }
+
+    pub fn finish_raw(mut self, result: &UiPayload) -> Result<()> {
+        let payload = self.shared.open_payload(result, |payload| {
+            frame::Kind::RequestResult(wire::RequestResult {
+                request_id: self.request_id.clone(),
+                outcome: Some(wire::request_result::Outcome::Provider(
+                    wire::ProviderResult {
+                        payload: Some(payload),
+                    },
+                )),
+            })
+        })?;
+        self.end(Ok(payload));
+        Ok(())
+    }
+
+    /// Give the terminal answer a bounded chance to reach the participant before
+    /// the session ends. An absent participant cannot hold completion up.
+    pub async fn finish_before_session_end<T: Serialize>(self, result: &T) -> Result<()> {
+        let participant = self.participant_id.clone();
+        let shared = Arc::clone(&self.shared);
+        self.finish(result)?;
+        shared
+            .endpoint
+            .wait_acknowledged(&participant, RUNTIME_CLOSE_TIMEOUT)
+            .await;
+        Ok(())
+    }
+
+    /// Complete the request with a caller-safe error.
+    pub fn fail(mut self, failure: UiFailure) -> Result<()> {
+        self.shared.ensure_open()?;
+        self.shared
+            .check_ordered(&frame::Kind::RequestResult(wire::RequestResult {
+                request_id: self.request_id.clone(),
+                outcome: Some(wire::request_result::Outcome::Error((&failure).into())),
+            }))?;
+        self.end(Err(failure));
+        Ok(())
+    }
+
+    fn end(&mut self, result: std::result::Result<wire::Payload, UiFailure>) {
+        self.finished = true;
+        self.shared
+            .endpoint
+            .finish_request(&self.participant_id, &self.request_id, result);
+        self.shared
+            .forget_cancel(&self.participant_id, &self.request_id);
     }
 }
 
-impl<Action, Reply> UiCall<Action, Reply>
-where
-    Reply: Serialize,
-{
-    /// Send a non-terminal update for this call.
-    pub async fn progress(&self, reply: &Reply) -> Result<()> {
-        let payload = serde_json::to_value(reply).map_err(Error::SessionRuntimeEncode)?;
-        self.shared
-            .send_call_frame(&self.key, "call_progress", payload, false)
-            .await
-    }
-
-    /// Complete this call successfully.
-    pub async fn finish(mut self, reply: &Reply) -> Result<()> {
-        let payload = serde_json::to_value(reply).map_err(Error::SessionRuntimeEncode)?;
-        self.shared
-            .send_call_frame(&self.key, "call_result", payload, true)
-            .await?;
-        self.finished = true;
-        Ok(())
-    }
-
-    /// Give the terminal call reply a bounded chance to reach the surface
-    /// before ending its whole session. Ordinary calls retain their existing
-    /// non-blocking finish semantics. An absent peer cannot hold completion up.
-    pub(crate) async fn finish_before_session_end(self, reply: &Reply) -> Result<()> {
-        let (acknowledged, receipt) = oneshot::channel();
-        {
-            let mut records = self.shared.call_records.lock().await;
-            let record = records
-                .get_mut(&self.key)
-                .ok_or(Error::SessionRuntimeCallClosed)?;
-            record.acknowledged = Some(acknowledged);
-        }
-        self.finish(reply).await?;
-        let _bounded_delivery = tokio::time::timeout(RUNTIME_CLOSE_TIMEOUT, receipt).await;
-        Ok(())
-    }
-
-    /// Complete this call with a caller-safe error.
-    pub async fn fail(mut self, failure: UiCallError) -> Result<()> {
-        self.shared.fail_call(&self.key, failure).await?;
-        self.finished = true;
-        Ok(())
-    }
-}
-
-impl<Action, Reply> Drop for UiCall<Action, Reply> {
+impl Drop for UiRequest {
     fn drop(&mut self) {
         if self.finished || self.shared.is_closed() {
             return;
         }
-        let key = self.key.clone();
-        let shared = Arc::clone(&self.shared);
-        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            let _task = runtime.spawn(async move {
-                let _ignored = shared
-                    .fail_call(
-                        &key,
-                        UiCallError::new(
-                            "ui_call_abandoned",
-                            "the UI action ended without a result",
-                        ),
-                    )
-                    .await;
-            });
-        }
+        self.end(Err(
+            codes::REQUEST_ABANDONED.error("the UI request ended without an answer")
+        ));
     }
 }
 
-/// The Provider side of a session's UI runtime.
-pub struct UiSessionRuntime<Action, Reply, SurfaceState> {
-    calls: Mutex<mpsc::Receiver<IncomingCall>>,
-    shared: Arc<RuntimeShared>,
-    shutdown: watch::Receiver<bool>,
-    closer: UiSessionRuntimeCloser,
-    _types: PhantomData<fn(Action) -> (Reply, SurfaceState)>,
-}
-
-pub(crate) struct UiSessionRuntimeMount {
-    pub(crate) endpoint: UiSessionRuntimeEndpoint,
-    pub(crate) closer: UiSessionRuntimeCloser,
-}
-
-#[derive(Clone)]
-pub(crate) struct UiSessionRuntimeEndpoint {
-    shared: Arc<RuntimeShared>,
-    state: watch::Receiver<Option<Arc<str>>>,
-    shutdown: watch::Receiver<bool>,
-}
-
-#[derive(Clone)]
-pub(crate) struct UiSessionRuntimeCloser {
-    shutdown: watch::Sender<bool>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct CallKey {
-    client_id: String,
+/// A request the Provider sent to one participant.
+pub struct UiParticipantRequest {
+    shared: Arc<Shared>,
+    participant_id: String,
     request_id: String,
+    progress: mpsc::UnboundedReceiver<UiPayload>,
+    result: oneshot::Receiver<std::result::Result<UiPayload, UiFailure>>,
 }
 
-struct IncomingCall {
-    key: CallKey,
-    payload: Value,
-    cancelled: watch::Receiver<bool>,
-}
+impl UiParticipantRequest {
+    /// The next progress update, or `None` once the request has ended.
+    pub async fn recv_progress(&mut self) -> Option<UiPayload> {
+        self.progress.recv().await
+    }
 
-struct CallRecord {
-    frames: VecDeque<Arc<str>>,
-    terminal: bool,
-    /// When the terminal frame was retained; what decides which finished
-    /// record yields first when the call bound is reached.
-    finished_at: Option<std::time::Instant>,
-    cancel: watch::Sender<bool>,
-    acknowledged: Option<oneshot::Sender<()>>,
-}
-
-impl CallRecord {
-    fn retain_frame(&mut self, encoded: &Arc<str>, terminal: bool) {
-        if self.frames.len() == MAX_RETAINED_CALL_FRAMES {
-            self.frames.pop_front();
+    /// The participant's JSON answer, or why there is none: `ui_request_unhandled`
+    /// when the page registered no handler, `ui_request_timeout`,
+    /// `ui_request_cancelled`, `ui_participant_left` when the participant's grace period
+    /// ran out first, and `ui_runtime_closed` when the session ended.
+    pub async fn result(self) -> std::result::Result<Value, UiFailure> {
+        match self.result_raw().await? {
+            UiPayload::Json(value) => Ok(value),
+            UiPayload::Binary(_) => Err(codes::PAYLOAD_INVALID.error("expected a JSON answer")),
         }
-        self.frames.push_back(Arc::clone(encoded));
-        self.terminal = terminal;
-        if terminal && self.finished_at.is_none() {
-            self.finished_at = Some(std::time::Instant::now());
+    }
+
+    pub async fn result_raw(mut self) -> std::result::Result<UiPayload, UiFailure> {
+        let mut shutdown = self.shared.shutdown.clone();
+        if *shutdown.borrow() {
+            return Err(closed_error());
         }
+        tokio::select! {
+            answer = &mut self.result => answer.unwrap_or_else(|_| Err(closed_error())),
+            _ended = shutdown.wait_for(|ended| *ended) => Err(closed_error()),
+        }
+    }
+
+    /// Withdraw the request. The participant is told, and the result fails with
+    /// `ui_request_cancelled`. Does nothing once the request is answered.
+    pub fn cancel(&self) {
+        self.shared
+            .endpoint
+            .cancel_request(&self.participant_id, &self.request_id);
     }
 }
 
-/// The finished, unacknowledged record that has waited longest for an ack
-/// that may never come.
-fn oldest_finished_call(records: &HashMap<CallKey, CallRecord>) -> Option<CallKey> {
-    records
-        .iter()
-        .filter_map(|(key, record)| record.finished_at.map(|at| (at, key)))
-        .min_by_key(|(at, _)| *at)
-        .map(|(_, key)| key.clone())
+struct OpenRequest {
+    progress: mpsc::UnboundedSender<UiPayload>,
+    done: oneshot::Sender<std::result::Result<UiPayload, UiFailure>>,
 }
 
-#[derive(Clone)]
-struct TargetFrame {
-    client_id: String,
-    encoded: Arc<str>,
+#[derive(Default)]
+struct Requests {
+    next: u64,
+    open: BTreeMap<(String, String), OpenRequest>,
 }
 
-struct RuntimeShared {
-    calls: mpsc::Sender<IncomingCall>,
-    state: watch::Sender<Option<Arc<str>>>,
-    state_revision: StdMutex<u64>,
-    responses: broadcast::Sender<TargetFrame>,
-    call_records: Mutex<HashMap<CallKey, CallRecord>>,
-    call_capacity: usize,
-    /// Calls whose finished record was evicted, oldest first. See
-    /// [`EVICTED_CALL_MEMORY`].
-    evicted_calls: StdMutex<VecDeque<CallKey>>,
-    events: broadcast::Sender<EventFrame>,
-    event_history: StdMutex<EventHistory>,
-    blobs: Option<RuntimeBlobStore>,
+enum Incoming {
+    Request {
+        participant_id: String,
+        request_id: String,
+        payload: wire::Payload,
+        cancelled: watch::Receiver<bool>,
+    },
+    Message {
+        participant_id: String,
+        payload: wire::Payload,
+    },
+    Restarted {
+        participant_id: String,
+    },
+    FellBehind {
+        participant_id: String,
+    },
+    Refused(UiParticipantRefusal),
+}
+
+/// What the Provider side of the runtime shares between its handle, the
+/// endpoint the host mounts, and the task that reads the endpoint's events.
+struct Shared {
+    endpoint: SessionEndpoint,
+    max_message_bytes: usize,
+    max_frame_bytes: usize,
+    max_ordered_backlog: usize,
+    gated: bool,
+    bytes_policy: Option<UiBytesPolicy>,
+    incoming: mpsc::UnboundedSender<Incoming>,
+    focus: watch::Sender<UiFocusValues>,
+    metadata: StdMutex<Option<crate::UiSessionMetadata>>,
+    input_recorder: StdMutex<crate::registry::InputRecorder>,
+    roster: watch::Sender<UiParticipants>,
+    watched: watch::Sender<UiWatchedKeys>,
+    participant_values: watch::Sender<UiParticipantValues>,
+    values: StdMutex<BTreeMap<String, BTreeMap<String, UiParticipantValue>>>,
+    requests: StdMutex<Requests>,
+    cancels: StdMutex<BTreeMap<(String, String), watch::Sender<bool>>>,
+    /// Host requests the Provider itself made, waiting for their end.
+    provider_asks: StdMutex<BTreeMap<String, oneshot::Sender<HostOutcome>>>,
+    next_ask: std::sync::atomic::AtomicU64,
     shutdown: watch::Receiver<bool>,
+    last_input_epoch_ms: StdMutex<Option<u64>>,
+    last_registry_input_write_ms: StdMutex<u64>,
     /// Proof that a surface is the local window AFUI itself opened. Only a
     /// window launched through AFUI is handed it, in the URL fragment, which
     /// never reaches a server; see [`window_url`].
     window_key: String,
 }
 
-impl<Action, Reply, SurfaceState> UiSessionRuntime<Action, Reply, SurfaceState> {
-    pub(crate) fn bounded(
-        call_capacity: usize,
-        event_capacity: usize,
-    ) -> Result<(Self, UiSessionRuntimeMount)> {
-        Self::bounded_with_blobs(call_capacity, event_capacity, None)
-    }
-
-    pub(crate) fn bounded_with_blob_policy(
-        call_capacity: usize,
-        event_capacity: usize,
-        blob_policy: UiBlobPolicy,
-    ) -> Result<(Self, UiSessionRuntimeMount)> {
-        Self::bounded_with_blobs(call_capacity, event_capacity, Some(blob_policy))
-    }
-
-    fn bounded_with_blobs(
-        call_capacity: usize,
-        event_capacity: usize,
-        blob_policy: Option<UiBlobPolicy>,
-    ) -> Result<(Self, UiSessionRuntimeMount)> {
-        if call_capacity == 0 || event_capacity == 0 {
-            return Err(Error::InvalidSessionRuntimeCapacity);
+fn link_error(error: UiFailure) -> Error {
+    match error.code() {
+        code if code == codes::PARTICIPANT_UNKNOWN.code => Error::SessionRuntimeParticipantUnknown,
+        code if code == codes::BACKLOG_FULL.code || code == codes::REQUESTS_FULL.code => {
+            Error::SessionRuntimeBusy
         }
-        let (call_tx, call_rx) = mpsc::channel(call_capacity);
-        let (state_tx, state_rx) = watch::channel(None);
-        let (response_tx, _response_rx) = broadcast::channel(RESPONSE_BROADCAST_CAPACITY);
-        let (event_tx, _event_rx) = broadcast::channel(event_capacity);
-        let (shutdown_tx, shutdown_rx) = watch::channel(false);
-        let closer = UiSessionRuntimeCloser {
-            shutdown: shutdown_tx,
-        };
-        let shared = Arc::new(RuntimeShared {
-            calls: call_tx,
-            state: state_tx,
-            state_revision: StdMutex::new(0),
-            responses: response_tx,
-            call_records: Mutex::new(HashMap::new()),
-            call_capacity,
-            evicted_calls: StdMutex::new(VecDeque::new()),
-            events: event_tx,
-            event_history: StdMutex::new(EventHistory::new(event_capacity)),
-            blobs: blob_policy.map(RuntimeBlobStore::new),
-            shutdown: shutdown_rx.clone(),
-            window_key: random_window_key()?,
-        });
-        Ok((
-            Self {
-                calls: Mutex::new(call_rx),
-                shared: Arc::clone(&shared),
-                shutdown: shutdown_rx.clone(),
-                closer: closer.clone(),
-                _types: PhantomData,
-            },
-            UiSessionRuntimeMount {
-                endpoint: UiSessionRuntimeEndpoint {
-                    shared,
-                    state: state_rx,
-                    shutdown: shutdown_rx,
-                },
-                closer,
-            },
-        ))
-    }
-
-    /// Retain a bounded byte body under this session.
-    pub fn store_blob(&self, media_type: impl Into<String>, bytes: Vec<u8>) -> Result<UiBlobRef> {
-        self.shared.store_blob(media_type.into(), bytes)
-    }
-
-    /// Release one body before bounded eviction or session shutdown does.
-    pub fn release_blob(&self, reference: &UiBlobRef) -> bool {
-        self.shared.release_blob_url(reference.blob_url())
-    }
-
-    /// Replace the session's current state.
-    ///
-    /// This never waits for a surface. AFUI retains exactly the newest state
-    /// and sends it on every initial connection and reconnect.
-    pub fn publish_state(&self, state: &SurfaceState) -> Result<u64>
-    where
-        SurfaceState: Serialize,
-    {
-        self.shared.ensure_open()?;
-        let payload = serde_json::to_value(state).map_err(Error::SessionRuntimeEncode)?;
-        let mut current_revision = self
-            .shared
-            .state_revision
-            .lock()
-            .map_err(|_| Error::SessionRuntimeBusy)?;
-        self.shared.ensure_open()?;
-        let revision = current_revision.saturating_add(1);
-        let encoded = encode(
-            "state",
-            json!({
-                "revision": revision,
-                "payload": payload,
-            }),
-        )?;
-        self.shared.state.send_replace(Some(encoded));
-        *current_revision = revision;
-        Ok(revision)
-    }
-
-    /// Publish one ordered event, retained within the runtime's bounded replay
-    /// window. Most live UI data should use [`Self::publish_state`] instead.
-    pub fn publish_event<Event>(&self, event: &Event) -> Result<u64>
-    where
-        Event: Serialize,
-    {
-        self.shared.ensure_open()?;
-        let payload = serde_json::to_value(event).map_err(Error::SessionRuntimeEncode)?;
-        let mut history = self
-            .shared
-            .event_history
-            .lock()
-            .map_err(|_| Error::SessionRuntimeBusy)?;
-        self.shared.ensure_open()?;
-        let sequence = history.next_sequence();
-        let encoded = encode(
-            "event",
-            json!({
-                "sequence": sequence,
-                "payload": payload,
-            }),
-        )?;
-        let frame = EventFrame { sequence, encoded };
-        history.retain(frame.clone());
-        let _no_surface_is_normal = self.shared.events.send(frame);
-        drop(history);
-        Ok(sequence)
-    }
-
-    /// Receive the next typed surface call.
-    ///
-    /// Invalid payloads are rejected by AFUI with a stable call error and are
-    /// never handed to Provider code.
-    pub async fn recv(&self) -> Result<Option<UiCall<Action, Reply>>>
-    where
-        Action: DeserializeOwned,
-    {
-        let mut calls = self.calls.lock().await;
-        let mut shutdown = self.shutdown.clone();
-        loop {
-            if *shutdown.borrow() {
-                return Ok(None);
-            }
-            tokio::select! {
-                incoming = calls.recv() => {
-                    let Some(incoming) = incoming else {
-                        return Ok(None);
-                    };
-                    if *shutdown.borrow() {
-                        return Ok(None);
-                    }
-                    if *incoming.cancelled.borrow() {
-                        continue;
-                    }
-                    match serde_json::from_value(incoming.payload) {
-                        Ok(action) => {
-                            return Ok(Some(UiCall {
-                                action,
-                                key: incoming.key,
-                                shared: Arc::clone(&self.shared),
-                                cancelled: incoming.cancelled,
-                                shutdown: self.shutdown.clone(),
-                                finished: false,
-                                _reply: PhantomData,
-                            }));
-                        }
-                        Err(_error) => {
-                            let failed = self.shared.fail_call(
-                                &incoming.key,
-                                UiCallError::new(
-                                    "ui_action_invalid",
-                                    "the UI action did not match the declared action type",
-                                ),
-                            ).await;
-                            if let Err(error) = failed
-                                && !matches!(error, Error::SessionRuntimeCallClosed)
-                            {
-                                return Err(error);
-                            }
-                        }
-                    }
-                }
-                changed = shutdown.changed() => {
-                    if changed.is_err() || *shutdown.borrow() {
-                        return Ok(None);
-                    }
-                }
-            }
-        }
+        code => Error::SessionRuntimeRefused {
+            code: code.to_string(),
+            message: error.message().to_owned(),
+        },
     }
 }
 
-impl<Action, Reply, SurfaceState> Drop for UiSessionRuntime<Action, Reply, SurfaceState> {
-    fn drop(&mut self) {
-        self.closer.close();
-    }
-}
-
-impl RuntimeShared {
-    fn presents_window_key(&self, candidate: Option<&str>) -> bool {
-        use subtle::ConstantTimeEq;
-        candidate.is_some_and(|candidate| {
-            candidate
-                .as_bytes()
-                .ct_eq(self.window_key.as_bytes())
-                .into()
-        })
-    }
-
+impl Shared {
     fn is_closed(&self) -> bool {
         *self.shutdown.borrow()
     }
@@ -594,193 +536,958 @@ impl RuntimeShared {
         }
     }
 
-    fn store_blob(&self, media_type: String, bytes: Vec<u8>) -> Result<UiBlobRef> {
+    fn offer_bytes(&self, source: UiBytesSource, media_type: &str) -> Result<UiBytesOffer> {
         self.ensure_open()?;
-        let Some(blobs) = &self.blobs else {
-            return Err(Error::SessionRuntimeBlobsDisabled);
-        };
-        blobs.store(media_type, bytes)
+        let policy = self.policy()?;
+        let size_bytes = source
+            .length()
+            .map_or(0, |length| usize::try_from(length).unwrap_or(usize::MAX));
+        self.endpoint
+            .offer_bytes(source, media_type)
+            .map_err(|error| bytes_error(error, media_type, size_bytes, policy))
     }
 
-    fn release_blob_url(&self, blob_url: &str) -> bool {
-        self.blobs
+    fn policy(&self) -> Result<&UiBytesPolicy> {
+        self.bytes_policy
             .as_ref()
-            .is_some_and(|blobs| blobs.release_url(blob_url))
+            .ok_or(Error::SessionRuntimeBlobsDisabled)
     }
 
-    async fn send_call_frame(
-        &self,
-        key: &CallKey,
-        kind: &'static str,
-        payload: Value,
-        terminal: bool,
-    ) -> Result<()> {
-        self.ensure_open()?;
-        let encoded = encode(
-            kind,
-            json!({
-                "request_id": key.request_id,
-                "payload": payload,
-            }),
-        )?;
-        let mut records = self.call_records.lock().await;
-        let Some(record) = records.get_mut(key) else {
-            return Err(Error::SessionRuntimeCallClosed);
-        };
-        if record.terminal {
-            return Err(Error::SessionRuntimeCallClosed);
-        }
-        record.retain_frame(&encoded, terminal);
-        let _no_surface_is_normal = self.responses.send(TargetFrame {
-            client_id: key.client_id.clone(),
-            encoded,
-        });
-        drop(records);
-        Ok(())
-    }
-
-    async fn fail_call(&self, key: &CallKey, failure: UiCallError) -> Result<()> {
-        let payload = failure.payload(&key.request_id);
-        self.ensure_open()?;
-        let encoded = encode("call_error", payload)?;
-        let mut records = self.call_records.lock().await;
-        let Some(record) = records.get_mut(key) else {
-            return Err(Error::SessionRuntimeCallClosed);
-        };
-        if record.terminal {
-            return Err(Error::SessionRuntimeCallClosed);
-        }
-        record.retain_frame(&encoded, true);
-        let _no_surface_is_normal = self.responses.send(TargetFrame {
-            client_id: key.client_id.clone(),
-            encoded,
-        });
-        drop(records);
-        Ok(())
-    }
-
-    async fn register_call(&self, key: CallKey, payload: Value) -> Result<Vec<Arc<str>>> {
-        self.ensure_open()?;
-        let mut records = self.call_records.lock().await;
-        if let Some(record) = records.get(&key) {
-            return Ok(record.frames.iter().cloned().collect());
-        }
-        if self
-            .evicted_calls
-            .lock()
-            .map_err(|_| Error::SessionRuntimeBusy)?
-            .contains(&key)
-        {
-            return Ok(vec![call_error_frame(
-                &key.request_id,
-                &UiCallError::new(
-                    "ui_call_expired",
-                    "this action already ran, and its reply is no longer kept",
-                ),
-            )?]);
-        }
-        if records.len() >= self.call_capacity {
-            // Only live work is allowed to refuse new work. A finished reply
-            // waiting on an ack is kept for a surface that may reconnect; it
-            // yields to a surface that is here now.
-            match oldest_finished_call(&records) {
-                Some(evicted) => {
-                    records.remove(&evicted);
-                    let mut remembered = self
-                        .evicted_calls
-                        .lock()
-                        .map_err(|_| Error::SessionRuntimeBusy)?;
-                    if remembered.len() >= EVICTED_CALL_MEMORY {
-                        remembered.pop_front();
-                    }
-                    remembered.push_back(evicted);
-                }
-                None => {
-                    return Ok(vec![call_error_frame(
-                        &key.request_id,
-                        &UiCallError::new(
-                            "ui_runtime_busy",
-                            "the UI runtime has reached its unacknowledged call bound",
-                        )
-                        .retryable(true),
-                    )?]);
-                }
-            }
-        }
-        let (cancel_tx, cancel_rx) = watch::channel(false);
-        records.insert(
-            key.clone(),
-            CallRecord {
-                frames: VecDeque::new(),
-                terminal: false,
-                finished_at: None,
-                cancel: cancel_tx,
-                acknowledged: None,
-            },
-        );
-        drop(records);
-        let rejected = match self.calls.try_send(IncomingCall {
-            key: key.clone(),
-            payload,
-            cancelled: cancel_rx,
-        }) {
-            Ok(()) => return Ok(Vec::new()),
-            Err(mpsc::error::TrySendError::Full(_incoming)) => UiCallError::new(
-                "ui_runtime_busy",
-                "the UI runtime has reached its call inbox bound",
-            )
-            .retryable(true),
-            Err(mpsc::error::TrySendError::Closed(_incoming)) => {
-                UiCallError::new("ui_runtime_closed", "the UI session runtime is closed")
-            }
-        };
-        self.call_records.lock().await.remove(&key);
-        Ok(vec![call_error_frame(&key.request_id, &rejected)?])
-    }
-
-    async fn cancel_call(&self, key: &CallKey) -> Result<()> {
-        self.ensure_open()?;
-        let encoded = call_error_frame(
-            &key.request_id,
-            &UiCallError::new("ui_call_cancelled", "the UI action was cancelled"),
-        )?;
-        let mut records = self.call_records.lock().await;
-        let Some(record) = records.get_mut(key) else {
-            // A call this runtime never received — sent on a wire that dropped
-            // before it arrived, then cancelled. Nothing ran, and saying so is
-            // what lets the surface stop resending the cancel on every
-            // reconnect. Not retained: there is no record to acknowledge.
-            let _no_surface_is_normal = self.responses.send(TargetFrame {
-                client_id: key.client_id.clone(),
-                encoded,
+    fn check_ordered(&self, frame: &frame::Kind) -> Result<()> {
+        let size_bytes = crate::session_protocol::ordered::frame_len(frame);
+        if size_bytes > self.max_frame_bytes {
+            return Err(Error::SessionRuntimeFrameTooLarge {
+                size_bytes,
+                max_bytes: self.max_frame_bytes,
             });
-            return Ok(());
-        };
-        let _ignored = record.cancel.send(true);
-        if record.terminal {
-            return Ok(());
         }
-        record.retain_frame(&encoded, true);
-        let _no_surface_is_normal = self.responses.send(TargetFrame {
-            client_id: key.client_id.clone(),
-            encoded,
-        });
         Ok(())
     }
 
-    async fn acknowledge_call(&self, key: &CallKey) {
-        let mut records = self.call_records.lock().await;
-        if records.get(key).is_some_and(|record| record.terminal)
-            && let Some(record) = records.remove(key)
-            && let Some(acknowledged) = record.acknowledged
+    fn open_payload(
+        &self,
+        payload: &UiPayload,
+        frame: impl FnOnce(wire::Payload) -> frame::Kind,
+    ) -> Result<wire::Payload> {
+        self.ensure_open()?;
+        let payload = payload.to_wire()?;
+        self.check_ordered(&frame(payload.clone()))?;
+        Ok(payload)
+    }
+
+    /// The wire form of a value, once the session is known to be open and the
+    /// value frame within `max_message_bytes`: a value is off the ordered path
+    /// and never travels in pieces.
+    fn open_value(&self, key: &str, payload: &UiPayload) -> Result<wire::Payload> {
+        use prost::Message as _;
+        self.ensure_open()?;
+        let payload = payload.to_wire()?;
+        let frame = wire::Frame {
+            sequence: 0,
+            kind: Some(wire::frame::Kind::Value(wire::Value {
+                key: key.to_owned(),
+                version: u64::MAX,
+                cleared: false,
+                payload: Some(payload),
+                watched: true,
+            })),
+        };
+        let frame_bytes = frame.encoded_len();
+        let size_bytes = 1 + prost::length_delimiter_len(frame_bytes) + frame_bytes;
+        if size_bytes > self.max_message_bytes {
+            return Err(Error::SessionRuntimeFrameTooLarge {
+                size_bytes,
+                max_bytes: self.max_message_bytes,
+            });
+        }
+        match frame.kind {
+            Some(wire::frame::Kind::Value(value)) => Ok(value.payload.unwrap_or_default()),
+            _ => Ok(wire::Payload::default()),
+        }
+    }
+
+    fn forget_cancel(&self, participant: &str, request_id: &str) {
+        lock(&self.cancels).remove(&(participant.to_string(), request_id.to_string()));
+    }
+
+    fn publish_participant_values(&self) {
+        let snapshot: BTreeMap<String, Vec<UiParticipantValue>> = {
+            let values = lock(&self.values);
+            let mut by_key: BTreeMap<String, Vec<UiParticipantValue>> = BTreeMap::new();
+            for entries in values.values() {
+                for (key, value) in entries {
+                    by_key.entry(key.clone()).or_default().push(value.clone());
+                }
+            }
+            by_key
+        };
+        self.participant_values.send_replace(Arc::new(snapshot));
+    }
+
+    fn drop_participant_values(&self, participant: &str) {
+        if lock(&self.values).remove(participant).is_some() {
+            self.publish_participant_values();
+        }
+    }
+
+    fn declaration(&self) -> Option<crate::UiSurfaceDeclaration> {
+        lock(&self.metadata)
+            .as_ref()
+            .and_then(|metadata| metadata.declaration.clone())
+    }
+
+    fn record_input(&self) {
+        let now = crate::clock::epoch_millis();
+        *lock(&self.last_input_epoch_ms) = Some(now);
+        let should_write = {
+            let mut last = lock(&self.last_registry_input_write_ms);
+            if now.saturating_sub(*last) >= 10_000 {
+                *last = now;
+                true
+            } else {
+                false
+            }
+        };
+        if !should_write {
+            return;
+        }
+        let recorder = lock(&self.input_recorder).clone();
+        let _ = recorder.record(now);
+    }
+
+    fn reject(&self, participant: &str, error: UiFailure) {
+        self.endpoint.send_frame(
+            participant,
+            frame::Kind::Rejected(wire::Rejected {
+                error: Some((&error).into()),
+                ..Default::default()
+            }),
+        );
+    }
+
+    /// Act on one event of the endpoint.
+    fn handle(&self, event: ProviderEvent) {
+        match event {
+            ProviderEvent::ParticipantRestarted { participant_id } => {
+                self.drop_participant_values(&participant_id);
+                let _ = self.incoming.send(Incoming::Restarted { participant_id });
+            }
+            ProviderEvent::ParticipantFellBehind { participant_id } => {
+                let _ = self.incoming.send(Incoming::FellBehind { participant_id });
+            }
+            ProviderEvent::Refused {
+                participant_id,
+                error,
+            } => {
+                let _ = self.incoming.send(Incoming::Refused(UiParticipantRefusal {
+                    participant_id,
+                    error,
+                }));
+            }
+            ProviderEvent::ParticipantLeft { participant_id } => {
+                self.drop_participant_values(&participant_id)
+            }
+            ProviderEvent::Connected { .. } => {}
+            ProviderEvent::RosterChanged(roster) => {
+                self.roster.send_replace(roster);
+            }
+            ProviderEvent::WatchedChanged(keys) => {
+                self.watched.send_replace(Arc::new(keys));
+            }
+            ProviderEvent::Value {
+                participant_id,
+                key,
+                version,
+                payload,
+            } => {
+                {
+                    let mut values = lock(&self.values);
+                    let entries = values.entry(participant_id.clone()).or_default();
+                    match payload.as_ref().map(UiPayload::from_wire) {
+                        Some(Ok(payload)) => {
+                            entries.insert(
+                                key,
+                                UiParticipantValue {
+                                    participant_id,
+                                    version,
+                                    payload,
+                                },
+                            );
+                        }
+                        _ => {
+                            entries.remove(&key);
+                        }
+                    }
+                }
+                self.publish_participant_values();
+            }
+            ProviderEvent::Message {
+                participant_id,
+                payload,
+            } => {
+                let _ = self.incoming.send(Incoming::Message {
+                    participant_id,
+                    payload,
+                });
+            }
+            ProviderEvent::Request {
+                participant_id,
+                request_id,
+                payload,
+            } => {
+                let (tx, cancelled) = watch::channel(false);
+                lock(&self.cancels).insert((participant_id.clone(), request_id.clone()), tx);
+                let _ = self.incoming.send(Incoming::Request {
+                    participant_id,
+                    request_id,
+                    payload,
+                    cancelled,
+                });
+            }
+            ProviderEvent::RequestCancelled {
+                participant_id,
+                request_id,
+            } => {
+                if let Some(tx) = lock(&self.cancels).get(&(participant_id, request_id)) {
+                    let _ = tx.send(true);
+                }
+            }
+            ProviderEvent::RequestProgress {
+                participant_id,
+                request_id,
+                payload,
+            } => {
+                let requests = lock(&self.requests);
+                if let (Some(open), Ok(payload)) = (
+                    requests.open.get(&(participant_id, request_id)),
+                    UiPayload::from_wire(&payload),
+                ) {
+                    let _ = open.progress.send(payload);
+                }
+            }
+            ProviderEvent::RequestSettled {
+                participant_id,
+                request_id,
+                result,
+            } => {
+                let open = lock(&self.requests)
+                    .open
+                    .remove(&(participant_id, request_id));
+                if let Some(open) = open {
+                    let answer = match result {
+                        Ok(payload) => UiPayload::from_wire(&payload),
+                        Err(failure) => Err(failure),
+                    };
+                    let _ = open.done.send(answer);
+                }
+            }
+            ProviderEvent::ParticipantActive { .. } => self.record_input(),
+            ProviderEvent::Focus {
+                participant_id,
+                values,
+            } => {
+                self.on_focus(&participant_id, wire::focus_from_wire(values));
+            }
+            ProviderEvent::HostRequest {
+                participant_id,
+                request_id,
+                method,
+            } => self.on_host_request(&participant_id, &request_id, method),
+            ProviderEvent::HostSettled { request_id, result } => {
+                if let Some(waiting) = lock(&self.provider_asks).remove(&request_id) {
+                    let _ = waiting.send(result);
+                }
+            }
+        }
+    }
+
+    /// A host request, from a participant or (as the empty asker) from the
+    /// Provider: admitted by what its method requires, then handed to a host
+    /// that offers the method, answered by the runtime for its own window, or
+    /// ended as unsupported.
+    fn on_host_request(&self, asker: &str, request_id: &str, method: wire::HostMethod) {
+        let mut method = match self.admit_host_request(asker, method) {
+            Ok(method) => method,
+            Err(failure) => {
+                self.endpoint
+                    .finish_host_request(asker, request_id, Err(failure));
+                return;
+            }
+        };
+        let name = method
+            .method
+            .as_ref()
+            .map_or("", wire::host_method::Method::name)
+            .to_owned();
+        let mut forward = self
+            .endpoint
+            .forward_host_request(asker, request_id, method.clone());
+        if matches!(forward, Forward::Unoffered)
+            && let Some(wire::host_method::Method::Focus(focus)) = &mut method.method
+            && wire::disposition(focus.disposition) != UiFocusDisposition::Default
         {
-            let _observer_gone_is_normal = acknowledged.send(());
+            focus.disposition = wire::Disposition::Default as i32;
+            forward = self
+                .endpoint
+                .forward_host_request(asker, request_id, method.clone());
+        }
+        let outcome = match forward {
+            Forward::Sent | Forward::Closed => return,
+            Forward::TooLarge => {
+                Err(codes::FRAME_TOO_LARGE.error("the forwarded request exceeds max_frame_bytes"))
+            }
+            Forward::Unoffered
+                if matches!(
+                    method.method,
+                    Some(wire::host_method::Method::OpenExternal(_))
+                ) && self.endpoint.answer_host_request_locally(asker, request_id) =>
+            {
+                answer_as_window(&method)
+            }
+            Forward::Unoffered => Err(codes::REQUEST_UNSUPPORTED
+                .error(format!("no host of this session answers {name:?}"))),
+        };
+        self.endpoint
+            .finish_host_request(asker, request_id, outcome);
+    }
+
+    /// What a method requires before any host sees it. A focus request must
+    /// name only keys its panel may request. The Provider always requests the default disposition.
+    fn admit_host_request(
+        &self,
+        asker: &str,
+        method: wire::HostMethod,
+    ) -> std::result::Result<wire::HostMethod, UiFailure> {
+        let Some(wire::host_method::Method::Focus(focus)) = method.method else {
+            return Ok(method);
+        };
+        let invalid = || codes::FOCUS_INVALID.error(FOCUS_REQUEST_INVALID);
+        // A request that names no panel asks from the one its viewer shows.
+        let shown = match self
+            .endpoint
+            .roster()
+            .get(asker)
+            .map(|participant| participant.role.clone())
+        {
+            Some(UiParticipantRole::Viewer {
+                panel: Some(shown), ..
+            }) if focus.panel.is_empty() => shown,
+            _ => focus.panel.clone(),
+        };
+        let values = wire::focus_from_wire(focus.values.clone()).ok_or_else(invalid)?;
+        let panel = self.request_panel(&shown, &values).ok_or_else(invalid)?;
+        let disposition = if asker.is_empty() {
+            UiFocusDisposition::Default
+        } else {
+            wire::disposition(focus.disposition)
+        };
+        Ok(wire::HostMethod {
+            method: Some(wire::host_method::Method::Focus(wire::FocusRequest {
+                values: focus.values,
+                panel,
+                disposition: wire::Disposition::from(disposition) as i32,
+            })),
+        })
+    }
+
+    fn on_focus(&self, participant: &str, values: Option<UiFocusValues>) {
+        let allowed = values.as_ref().is_some_and(|values| {
+            self.declaration().is_some_and(|declaration| {
+                values.keys().all(|key| {
+                    declaration
+                        .panels
+                        .iter()
+                        .any(|panel| panel.reads_focus.contains(key))
+                })
+            })
+        });
+        let Some(values) = values.filter(|_| allowed) else {
+            self.reject(
+                participant,
+                codes::FOCUS_INVALID.error("focus contains an undeclared key"),
+            );
+            return;
+        };
+        let focus = wire::Focus {
+            values: wire::focus_to_wire(&values),
+        };
+        self.focus.send_replace(values);
+        self.endpoint.set_focus(focus.clone());
+        self.endpoint.send_to_all(&frame::Kind::Focus(focus));
+    }
+
+    fn request_panel(&self, panel: &str, values: &UiFocusValues) -> Option<String> {
+        let declaration = self.declaration()?;
+        let panel = declaration.panel(if panel.is_empty() {
+            &declaration.default_panel
+        } else {
+            panel
+        })?;
+        values
+            .keys()
+            .all(|key| panel.requests_focus.contains(key))
+            .then(|| panel.id.clone())
+    }
+}
+
+/// The task that reads the endpoint's events until the session ends.
+async fn pump(shared: Arc<Shared>, mut events: ProviderEvents) {
+    let mut shutdown = shared.shutdown.clone();
+    loop {
+        tokio::select! {
+            biased;
+            _changed = shutdown.changed() => return,
+            event = events.recv_uncounted() => {
+                let Some(event) = event else { return };
+                shared.handle(event);
+            }
         }
     }
 }
 
+/// The Provider side of a session's UI runtime.
+pub struct UiSessionRuntime {
+    incoming: Mutex<mpsc::UnboundedReceiver<Incoming>>,
+    shared: Arc<Shared>,
+    closer: UiSessionRuntimeCloser,
+}
+
+pub(crate) struct UiSessionRuntimeMount {
+    pub(crate) endpoint: UiSessionRuntimeEndpoint,
+    pub(crate) closer: UiSessionRuntimeCloser,
+}
+
+#[derive(Clone)]
+pub(crate) struct UiSessionRuntimeCloser {
+    shutdown: watch::Sender<bool>,
+    endpoint: SessionEndpoint,
+    operation_offers: Arc<StdMutex<Vec<UiBytesOffer>>>,
+}
+
+impl UiSessionRuntime {
+    pub(crate) fn new(options: UiRuntimeOptions) -> Result<(Self, UiSessionRuntimeMount)> {
+        options.validate()?;
+        let runtime =
+            tokio::runtime::Handle::try_current().map_err(|_| Error::SessionRuntimeClosed)?;
+        let window_key = random_window_key()?;
+        let max_message_bytes = options.limits.max_message_bytes;
+        let max_frame_bytes = options.limits.max_frame_bytes;
+        let max_ordered_backlog = options.limits.max_ordered_backlog;
+        let bytes_policy = options.bytes_policy.clone();
+        let mut config = SessionEndpointConfig {
+            limits: options.limits,
+            gated: options.gated,
+            compress: options.compress,
+            window_key: Some(window_key.clone()),
+            window_host: UiHostOffer::default().with_open_external(),
+            ..SessionEndpointConfig::default()
+        };
+        if let Some(policy) = options.bytes_policy {
+            config.bytes_policy = policy;
+        }
+        let (endpoint, events) = SessionEndpoint::new(config);
+        let (incoming_tx, incoming_rx) = mpsc::unbounded_channel();
+        let (shutdown_tx, shutdown_rx) = watch::channel(false);
+        let shared = Arc::new(Shared {
+            endpoint: endpoint.clone(),
+            max_message_bytes,
+            max_frame_bytes,
+            max_ordered_backlog,
+            gated: options.gated,
+            bytes_policy,
+            incoming: incoming_tx,
+            focus: watch::channel(BTreeMap::new()).0,
+            metadata: StdMutex::new(None),
+            input_recorder: StdMutex::default(),
+            roster: watch::channel(Arc::new(BTreeMap::new())).0,
+            watched: watch::channel(Arc::new(BTreeSet::new())).0,
+            participant_values: watch::channel(Arc::new(BTreeMap::new())).0,
+            values: StdMutex::new(BTreeMap::new()),
+            requests: StdMutex::new(Requests::default()),
+            cancels: StdMutex::new(BTreeMap::new()),
+            provider_asks: StdMutex::new(BTreeMap::new()),
+            next_ask: std::sync::atomic::AtomicU64::new(0),
+            shutdown: shutdown_rx,
+            last_input_epoch_ms: StdMutex::new(None),
+            last_registry_input_write_ms: StdMutex::new(0),
+            window_key,
+        });
+        drop(runtime.spawn(pump(Arc::clone(&shared), events)));
+        let closer = UiSessionRuntimeCloser {
+            shutdown: shutdown_tx,
+            endpoint,
+            operation_offers: Arc::default(),
+        };
+        Ok((
+            Self {
+                incoming: Mutex::new(incoming_rx),
+                shared: Arc::clone(&shared),
+                closer: closer.clone(),
+            },
+            UiSessionRuntimeMount {
+                endpoint: UiSessionRuntimeEndpoint::new(shared),
+                closer,
+            },
+        ))
+    }
+
+    /// The timestamp in epoch milliseconds of the last human interaction with this surface.
+    pub fn last_input_epoch_ms(&self) -> Option<u64> {
+        *lock(&self.shared.last_input_epoch_ms)
+    }
+
+    /// Observe the host's latest focus independently of values and messages.
+    /// Focus only identifies a selection; providers fetch its data themselves.
+    pub fn subscribe_focus(&self) -> watch::Receiver<UiFocusValues> {
+        self.shared.focus.subscribe()
+    }
+
+    /// The keys every connected participant is showing, as a union. Publish a
+    /// key's value once when it enters the union, then again on each change.
+    pub fn subscribe_watched(&self) -> watch::Receiver<UiWatchedKeys> {
+        self.shared.watched.subscribe()
+    }
+
+    /// Everyone currently looking at this session, by participant identity.
+    ///
+    /// A participant joins when its hello is accepted. A dropped connection does
+    /// not remove it: it is listed as not connected and leaves only when it
+    /// has had no connection for the grace period
+    /// ([`Self::set_participant_grace`]), so a reload or a network blip is not a
+    /// departure.
+    pub fn subscribe_participants(&self) -> watch::Receiver<UiParticipants> {
+        self.shared.roster.subscribe()
+    }
+
+    /// How long a participant without a connection stays in the list. Applies to
+    /// disconnections from now on. Defaults to [`crate::DEFAULT_UI_PARTICIPANT_GRACE`].
+    pub fn set_participant_grace(&self, grace: std::time::Duration) {
+        self.shared.endpoint.set_grace(grace);
+    }
+
+    /// Each participant's latest values, by key.
+    pub fn subscribe_participant_values(&self) -> watch::Receiver<UiParticipantValues> {
+        self.shared.participant_values.subscribe()
+    }
+
+    /// Assign the value of a key for an audience.
+    ///
+    /// `All` and `Participant` publish a shared value, which a page reads with
+    /// `onValue`; a shared key keeps the audience it was first published to.
+    /// `Watching(key)` publishes a watched value under that same key, which
+    /// only the participants watching it read, through `watch`. The two are separate
+    /// namespaces: a watched `"state"` never touches the shared `"state"`.
+    /// Nothing is kept for a watched key nobody watches; a participant that starts
+    /// watching it later is sent the value kept for it.
+    pub fn publish_value<T: Serialize>(
+        &self,
+        audience: UiAudience,
+        key: &str,
+        value: &T,
+    ) -> Result<()> {
+        self.publish_value_raw(audience, key, &UiPayload::json(value)?)
+    }
+
+    pub fn publish_value_raw(
+        &self,
+        audience: UiAudience,
+        key: &str,
+        payload: &UiPayload,
+    ) -> Result<()> {
+        let payload = self.shared.open_value(key, payload)?;
+        self.shared
+            .endpoint
+            .publish_value(audience, key, payload)
+            .map_err(link_error)
+    }
+
+    /// What each value key has cost since the runtime started, by key name.
+    ///
+    /// A key appears once it has been published to. `published` counts its
+    /// publishes and `bytes` their total payload size; the runtime does not
+    /// compare values, so an equal republish counts too. A shared and a watched
+    /// value of the same key name are counted together. A key with many
+    /// publishes or many bytes is the first place to look for data stored at
+    /// the wrong rate.
+    #[must_use]
+    pub fn value_stats(&self) -> std::collections::BTreeMap<String, UiValueStats> {
+        self.shared.endpoint.value_stats()
+    }
+
+    /// Remove the value of a key for an audience.
+    pub fn clear_value(&self, audience: UiAudience, key: &str) -> Result<()> {
+        self.shared.ensure_open()?;
+        self.shared
+            .endpoint
+            .clear_value(audience, key)
+            .map_err(link_error)
+    }
+
+    /// Whether this runtime holds messages for a participant until
+    /// [`Self::start_participant`], as [`UiRuntimeOptions::gated`] asked.
+    #[must_use]
+    pub fn is_gated(&self) -> bool {
+        self.shared.gated
+    }
+
+    /// How many ordered messages may wait for a participant that has not read them.
+    #[must_use]
+    pub fn max_ordered_backlog(&self) -> usize {
+        self.shared.max_ordered_backlog
+    }
+
+    /// Whether `message` is within `max_frame_bytes`, as [`Self::send_message`]
+    /// would send it; `SessionRuntimeFrameTooLarge` when it is not. A message
+    /// over `max_message_bytes` is within it: it travels in pieces.
+    pub fn validate_message_size(&self, message: &impl Serialize) -> Result<()> {
+        self.shared
+            .open_payload(&UiPayload::json(message)?, message_body)
+            .map(drop)
+    }
+
+    /// Send a message to an audience, in order and once.
+    pub fn send_message<T: Serialize>(&self, audience: UiAudience, message: &T) -> Result<()> {
+        self.send_message_raw(audience, &UiPayload::json(message)?)
+    }
+
+    pub fn send_message_raw(&self, audience: UiAudience, payload: &UiPayload) -> Result<()> {
+        let payload = self.shared.open_payload(payload, message_body)?;
+        self.shared
+            .endpoint
+            .send_message(audience, payload)
+            .map_err(link_error)
+    }
+
+    /// Hand a participant its full state and open the gate for it. Without a gate
+    /// this is an ordinary message.
+    pub fn start_participant<T: Serialize>(&self, participant_id: &str, full: &T) -> Result<()> {
+        self.start_participant_raw(participant_id, &UiPayload::json(full)?)
+    }
+
+    pub fn start_participant_raw(&self, participant_id: &str, payload: &UiPayload) -> Result<()> {
+        let payload = self.shared.open_payload(payload, message_body)?;
+        self.shared
+            .endpoint
+            .start_participant(participant_id, payload)
+            .map_err(link_error)
+    }
+
+    /// Ask one participant something and wait for its single answer.
+    pub fn request<T: Serialize>(
+        &self,
+        participant_id: &str,
+        payload: &T,
+        timeout: std::time::Duration,
+    ) -> Result<UiParticipantRequest> {
+        self.request_raw(participant_id, &UiPayload::json(payload)?, timeout)
+    }
+
+    pub fn request_raw(
+        &self,
+        participant_id: &str,
+        payload: &UiPayload,
+        timeout: std::time::Duration,
+    ) -> Result<UiParticipantRequest> {
+        let request_id = {
+            let mut requests = lock(&self.shared.requests);
+            requests.next = requests.next.saturating_add(1);
+            format!("r{}", requests.next)
+        };
+        let payload = self.shared.open_payload(payload, |payload| {
+            frame::Kind::Request(wire::Request {
+                request_id: request_id.clone(),
+                method: Some(wire::request::Method::Provider(wire::ProviderMethod {
+                    payload: Some(payload),
+                })),
+            })
+        })?;
+        let (progress_tx, progress) = mpsc::unbounded_channel();
+        let (done, result) = oneshot::channel();
+        lock(&self.shared.requests).open.insert(
+            (participant_id.to_owned(), request_id.clone()),
+            OpenRequest {
+                progress: progress_tx,
+                done,
+            },
+        );
+        if let Err(error) =
+            self.shared
+                .endpoint
+                .open_request(participant_id, &request_id, payload, timeout)
+        {
+            lock(&self.shared.requests)
+                .open
+                .remove(&(participant_id.to_string(), request_id));
+            return Err(link_error(error));
+        }
+        Ok(UiParticipantRequest {
+            shared: Arc::clone(&self.shared),
+            participant_id: participant_id.to_string(),
+            request_id,
+            progress,
+            result,
+        })
+    }
+
+    /// Ask a host, as the Provider itself, and wait for the end of the
+    /// request. A host that offers the method answers it; with none, it fails
+    /// with `ui_request_unsupported`. Dropping the future withdraws the
+    /// request, and the host holding it is told.
+    pub async fn request_host(
+        &self,
+        method: wire::HostMethod,
+    ) -> std::result::Result<wire::HostResult, UiFailure> {
+        self.shared.ensure_open().map_err(|_| closed_error())?;
+        let request_id = format!(
+            "p{}",
+            self.shared
+                .next_ask
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+                + 1
+        );
+        self.shared.endpoint.open_host_request(&request_id)?;
+        let (answer, waiting) = oneshot::channel();
+        lock(&self.shared.provider_asks).insert(request_id.clone(), answer);
+        struct Withdraw<'a> {
+            shared: &'a Shared,
+            request_id: String,
+            answered: bool,
+        }
+        impl Drop for Withdraw<'_> {
+            fn drop(&mut self) {
+                if self.answered {
+                    return;
+                }
+                lock(&self.shared.provider_asks).remove(&self.request_id);
+                self.shared.endpoint.cancel_host_request(&self.request_id);
+            }
+        }
+        let mut guard = Withdraw {
+            shared: &self.shared,
+            request_id,
+            answered: false,
+        };
+        self.shared.on_host_request("", &guard.request_id, method);
+        let mut shutdown = self.shared.shutdown.clone();
+        let outcome = tokio::select! {
+            answer = waiting => answer.unwrap_or_else(|_| Err(closed_error())),
+            _ended = shutdown.wait_for(|ended| *ended) => Err(closed_error()),
+        };
+        guard.answered = true;
+        outcome
+    }
+
+    /// Ask the host to take focus, as the Provider itself, and wait for its
+    /// answer: [`Self::request_host`] with the `focus` method. Fails with
+    /// `ui_focus_invalid` for a key the declaration does not let this session
+    /// request.
+    pub async fn request_focus(
+        &self,
+        values: &UiFocusValues,
+    ) -> std::result::Result<bool, UiFailure> {
+        self.request_panel_focus("", values).await
+    }
+
+    /// Ask from a named panel. An empty panel selects the session default.
+    pub async fn request_panel_focus(
+        &self,
+        panel: &str,
+        values: &UiFocusValues,
+    ) -> std::result::Result<bool, UiFailure> {
+        let result = self
+            .request_host(wire::HostMethod {
+                method: Some(wire::host_method::Method::Focus(wire::FocusRequest {
+                    values: wire::focus_to_wire(values),
+                    panel: panel.to_owned(),
+                    disposition: wire::Disposition::Default as i32,
+                })),
+            })
+            .await?;
+        match result.method {
+            Some(wire::host_result::Method::Focus(focus)) => Ok(focus.accepted),
+            _ => Err(codes::PROTOCOL_INVALID
+                .error("the host answered a focus request with another method's result")),
+        }
+    }
+
+    /// What this runtime may offer as bytes, when it may offer any.
+    #[cfg(feature = "template")]
+    pub(crate) fn bytes_policy(&self) -> Option<UiBytesPolicy> {
+        self.shared.bytes_policy.clone()
+    }
+
+    /// Offer bytes the participants can read. Dropping the offer withdraws it.
+    pub fn offer_bytes(
+        &self,
+        source: UiBytesSource,
+        media_type: impl AsRef<str>,
+    ) -> Result<UiBytesOffer> {
+        self.shared.offer_bytes(source, media_type.as_ref())
+    }
+
+    pub(crate) fn operation_file_issuer(
+        &self,
+    ) -> impl FnOnce(crate::UiFileResult) -> std::result::Result<UiBytesRef, UiFailure> + use<>
+    {
+        let shared = Arc::clone(&self.shared);
+        let offers = Arc::clone(&self.closer.operation_offers);
+        move |file| {
+            let mut offers = lock(&offers);
+            offers.retain(|offer| !offer.is_revoked());
+            let offer = shared
+                .offer_bytes(UiBytesSource::File(file.file), &file.media_type)
+                .map_err(|error| match error {
+                    Error::SessionRuntimeRefused { code, message } => UiFailure::new(code, message),
+                    _ => UiFailure::new(error.kind().as_str(), error.to_string()),
+                })?
+                .revoke_on_release();
+            let reference = offer.reference();
+            offers.push(offer);
+            Ok(reference)
+        }
+    }
+
+    /// Offer a file under `root`, read by position and never whole.
+    pub fn offer_file(
+        &self,
+        root: &std::path::Path,
+        relative: &std::path::Path,
+        media_type: impl AsRef<str>,
+    ) -> Result<UiBytesOffer> {
+        self.shared.ensure_open()?;
+        let policy = self.shared.policy()?;
+        let file = policy
+            .open(root, relative)
+            .map_err(|refusal| match refusal {
+                crate::serving::OpenRefusal::TooLarge(length) => {
+                    Error::SessionRuntimeBlobRejected {
+                        media_type: media_type.as_ref().to_string(),
+                        size_bytes: usize::try_from(length).unwrap_or(usize::MAX),
+                        max_bytes: policy.max_bytes(),
+                    }
+                }
+                crate::serving::OpenRefusal::Missing => Error::SessionRuntimeRefused {
+                    code: codes::BYTES_NOT_FOUND.code.to_string(),
+                    message: "the file is missing or is not a regular file under the root"
+                        .to_string(),
+                },
+            })?;
+        self.shared
+            .offer_bytes(UiBytesSource::File(file), media_type.as_ref())
+    }
+
+    /// Read bytes a participant offered.
+    pub async fn read_bytes(
+        &self,
+        participant_id: &str,
+        reference: &UiBytesRef,
+        offset: u64,
+        max_len: usize,
+    ) -> std::result::Result<UiBytesChunk, UiFailure> {
+        self.shared
+            .endpoint
+            .read_participant_bytes(participant_id, reference, offset, max_len)
+            .await
+    }
+
+    /// Tell a participant the Provider no longer needs a reference it offered.
+    pub fn release_bytes(&self, participant_id: &str, reference: &UiBytesRef) {
+        self.shared
+            .endpoint
+            .release_participant_bytes(participant_id, reference);
+    }
+
+    /// Receive the next thing a participant did, or `None` once the session has
+    /// ended.
+    pub async fn recv(&self) -> Result<Option<UiIncoming>> {
+        let mut incoming = self.incoming.lock().await;
+        let mut shutdown = self.shared.shutdown.clone();
+        loop {
+            if *shutdown.borrow() {
+                return Ok(None);
+            }
+            tokio::select! {
+                next = incoming.recv() => {
+                    let Some(next) = next else { return Ok(None) };
+                    if *shutdown.borrow() {
+                        return Ok(None);
+                    }
+                    match next {
+                        Incoming::FellBehind { participant_id } => {
+                            return Ok(Some(UiIncoming::ParticipantFellBehind { participant_id }));
+                        }
+                        Incoming::Restarted { participant_id } => {
+                            return Ok(Some(UiIncoming::ParticipantRestarted { participant_id }));
+                        }
+                        Incoming::Refused(refusal) => {
+                            return Ok(Some(UiIncoming::ParticipantRefused(refusal)));
+                        }
+                        Incoming::Message { participant_id, payload } => {
+                            self.shared.endpoint.inbox_taken();
+                            return Ok(Some(UiIncoming::Message(UiParticipantMessage {
+                                participant_id,
+                                payload,
+                            })));
+                        }
+                        Incoming::Request { participant_id, request_id, payload, cancelled } => {
+                            self.shared.endpoint.inbox_taken();
+                            if *cancelled.borrow() {
+                                self.shared.forget_cancel(&participant_id, &request_id);
+                                continue;
+                            }
+                            return Ok(Some(UiIncoming::Request(UiRequest {
+                                participant_id,
+                                request_id,
+                                payload,
+                                shared: Arc::clone(&self.shared),
+                                cancelled,
+                                finished: false,
+                            })));
+                        }
+                    }
+                }
+                changed = shutdown.changed() => {
+                    if changed.is_err() || *shutdown.borrow() {
+                        return Ok(None);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Why a focus request was refused: the map is not a focus map, or it names a
+/// key the panel does not request.
+const FOCUS_REQUEST_INVALID: &str = "focus request contains an undeclared key or invalid map";
+
+fn bytes_error(
+    error: UiFailure,
+    media_type: &str,
+    size_bytes: usize,
+    policy: &UiBytesPolicy,
+) -> Error {
+    if matches!(error.code(), code if code == codes::LIMIT_EXCEEDED.code || code == codes::BYTES_MEDIA_TYPE_DENIED.code)
+    {
+        return Error::SessionRuntimeBlobRejected {
+            media_type: media_type.to_string(),
+            size_bytes,
+            max_bytes: policy.max_bytes(),
+        };
+    }
+    Error::SessionRuntimeRefused {
+        code: error.code().to_owned(),
+        message: error.message().to_owned(),
+    }
+}
+
+impl Drop for UiSessionRuntime {
+    fn drop(&mut self) {
+        self.closer.close();
+    }
+}
+
 /// The fragment parameter a local window's URL carries its key in.
-pub(crate) const WINDOW_KEY_FRAGMENT: &str = "afui-window";
+const WINDOW_KEY_FRAGMENT: &str = "afui-window";
 const WINDOW_KEY_BYTES: usize = 32;
 
 fn random_window_key() -> Result<String> {
@@ -793,552 +1500,57 @@ fn random_window_key() -> Result<String> {
     Ok(hex::encode(bytes))
 }
 
-/// The URL AFUI opens its own local window on: the access URL plus the
-/// runtime's window key in the fragment, so the key reaches the page's script
-/// and never a server, a proxy, or a log.
-pub(crate) fn window_url(access_url: &str, endpoint: &UiSessionRuntimeEndpoint) -> String {
-    format!(
-        "{access_url}#{WINDOW_KEY_FRAGMENT}={}",
-        endpoint.shared.window_key
-    )
-}
-
-impl UiSessionRuntimeEndpoint {
-    pub(crate) fn router(self) -> Router {
-        Router::new()
-            .route("/", get(upgrade_runtime))
-            .with_state(self)
-    }
-
-    pub(crate) fn blob_response(&self, id: &str) -> Response {
-        self.shared.blobs.as_ref().map_or_else(
-            || StatusCode::NOT_FOUND.into_response(),
-            |blobs| blobs.response(id),
-        )
-    }
-
-    async fn serve(self, mut socket: WebSocket, proxied: bool) {
-        let mut shutdown = self.shutdown.clone();
-        if *shutdown.borrow() {
-            return;
-        }
-        let mut introduced = false;
-        // Cancellation owns the whole protocol, including initial replay and
-        // socket writes. A peer that stops reading cannot prevent teardown.
-        let ended = tokio::select! {
-            biased;
-            _changed = shutdown.changed() => true,
-            () = self.serve_protocol(&mut socket, proxied, &mut introduced) => *shutdown.borrow(),
-        };
-        if ended && introduced {
-            let _ignored = tokio::time::timeout(RUNTIME_CLOSE_TIMEOUT, async {
-                if let Ok(closed) = encode("closed", json!({ "reason": "session_ended" })) {
-                    let _ignored = send_encoded(&mut socket, &closed).await;
-                }
-                let _ignored = send_message(&mut socket, Message::Close(None)).await;
-            })
-            .await;
-        }
-    }
-
-    async fn serve_protocol(self, socket: &mut WebSocket, proxied: bool, introduced: &mut bool) {
-        // An upgraded socket already owns a task and a file descriptor. A
-        // surface that never introduces itself must not outlive the session
-        // or retain that socket indefinitely.
-        let hello = tokio::time::timeout(RUNTIME_HELLO_TIMEOUT, read_hello(socket))
-            .await
-            .ok()
-            .flatten();
-        let Some(hello) = hello else {
-            return;
-        };
-        if hello.protocol != UI_RUNTIME_PROTOCOL || !valid_id(&hello.client_id) {
-            let _ignored = send_protocol_error(
-                socket,
-                "ui_protocol_invalid",
-                "the UI runtime hello is invalid or unsupported",
-            )
-            .await;
-            return;
-        }
-        *introduced = true;
-        if *self.shutdown.borrow() {
-            return;
-        }
-        // Remote unless proven local. Not having come through AFUI's proxy
-        // proves nothing: a Provider's own listener, a tunnel, or a container
-        // port reaches the runtime directly from another machine. Only the
-        // window AFUI opened holds the key, so only it may ask this machine to
-        // open a URL.
-        let remote_view = proxied || !self.shared.presents_window_key(hello.window_key.as_deref());
-
-        let client_id = hello.client_id;
-        let mut state = self.state.clone();
-        let mut events = self.shared.events.subscribe();
-        let mut responses = self.shared.responses.subscribe();
-        let mut shutdown = self.shutdown.clone();
-        let mut sent_event_sequence = hello.last_event_sequence;
-
-        let initial_state = { state.borrow_and_update().clone() };
-        if let Some(current) = initial_state
-            && send_encoded(socket, &current).await.is_err()
-        {
-            return;
-        }
-
-        let Ok(EventReplay {
-            frames: replay,
-            reset,
-        }) = self.event_replay(sent_event_sequence)
-        else {
-            return;
-        };
-        if let Some((oldest_sequence, latest_sequence)) = reset {
-            let Ok(frame) = encode(
-                "event_reset",
-                json!({
-                    "oldest_sequence": oldest_sequence,
-                    "latest_sequence": latest_sequence,
-                }),
-            ) else {
-                return;
-            };
-            if send_encoded(socket, &frame).await.is_err() {
-                return;
-            }
-            sent_event_sequence = latest_sequence;
-        } else {
-            for frame in replay {
-                if send_encoded(socket, &frame.encoded).await.is_err() {
-                    return;
-                }
-                sent_event_sequence = frame.sequence;
-            }
-        }
-
-        if *shutdown.borrow() {
-            return;
-        }
-        let Ok(ready) = encode(
-            "ready",
-            json!({ "protocol": UI_RUNTIME_PROTOCOL, "remote_view": remote_view }),
-        ) else {
-            return;
-        };
-        if send_encoded(socket, &ready).await.is_err() {
-            return;
-        }
-
-        loop {
-            tokio::select! {
-                incoming = socket.recv() => {
-                    let Some(Ok(message)) = incoming else {
-                        return;
-                    };
-                    match message {
-                        Message::Text(text) => {
-                            if self.handle_surface_frame(&client_id, text.as_bytes(), socket, remote_view).await.is_err() {
-                                return;
-                            }
-                        }
-                        Message::Binary(_) => {
-                            let _ignored = send_protocol_error(
-                                socket,
-                                "ui_protocol_invalid",
-                                "the UI runtime accepts JSON text frames only",
-                            ).await;
-                            return;
-                        }
-                        Message::Ping(bytes) => {
-                            if send_message(socket, Message::Pong(bytes)).await.is_err() {
-                                return;
-                            }
-                        }
-                        Message::Pong(_) => {}
-                        Message::Close(_) => return,
-                    }
-                }
-                changed = state.changed() => {
-                    if changed.is_err() {
-                        return;
-                    }
-                    let current = { state.borrow_and_update().clone() };
-                    if let Some(current) = current
-                        && send_encoded(socket, &current).await.is_err()
-                    {
-                        return;
-                    }
-                }
-                event = events.recv() => {
-                    match event {
-                        Ok(frame) if frame.sequence > sent_event_sequence => {
-                            if send_encoded(socket, &frame.encoded).await.is_err() {
-                                return;
-                            }
-                            sent_event_sequence = frame.sequence;
-                        }
-                        Ok(_) => {}
-                        Err(broadcast::error::RecvError::Lagged(_)) => return,
-                        Err(broadcast::error::RecvError::Closed) => return,
-                    }
-                }
-                response = responses.recv() => {
-                    match response {
-                        Ok(frame) if frame.client_id == client_id => {
-                            if send_encoded(socket, &frame.encoded).await.is_err() {
-                                return;
-                            }
-                        }
-                        Ok(_) => {}
-                        Err(broadcast::error::RecvError::Lagged(_)) => return,
-                        Err(broadcast::error::RecvError::Closed) => return,
-                    }
-                }
-                changed = shutdown.changed() => {
-                    if changed.is_err() || *shutdown.borrow() {
-                        return;
-                    }
-                }
-            }
-        }
-    }
-
-    fn event_replay(&self, after: u64) -> Result<EventReplay> {
-        let history = self
-            .shared
-            .event_history
-            .lock()
-            .map_err(|_| Error::SessionRuntimeBusy)?;
-        Ok(history.replay(after))
-    }
-
-    async fn handle_surface_frame(
-        &self,
-        client_id: &str,
-        encoded: &[u8],
-        socket: &mut WebSocket,
-        remote_view: bool,
-    ) -> Result<()> {
-        ensure_size(encoded.len())?;
-        let frame: SurfaceFrame =
-            serde_json::from_slice(encoded).map_err(Error::SessionRuntimeDecode)?;
-        match frame {
-            SurfaceFrame::Call { call } => {
-                if !valid_id(&call.request_id) {
-                    send_protocol_error(
-                        socket,
-                        "ui_request_id_invalid",
-                        "the UI runtime request id is invalid",
-                    )
-                    .await?;
-                    return Ok(());
-                }
-                let key = CallKey {
-                    client_id: client_id.to_owned(),
-                    request_id: call.request_id,
-                };
-                for replay in self.shared.register_call(key, call.payload).await? {
-                    send_encoded(socket, &replay).await?;
-                }
-            }
-            SurfaceFrame::Cancel { cancel } => {
-                if valid_id(&cancel.request_id) {
-                    self.shared
-                        .cancel_call(&CallKey {
-                            client_id: client_id.to_owned(),
-                            request_id: cancel.request_id,
-                        })
-                        .await?;
-                }
-            }
-            SurfaceFrame::Ack { ack } => {
-                if valid_id(&ack.request_id) {
-                    self.shared
-                        .acknowledge_call(&CallKey {
-                            client_id: client_id.to_owned(),
-                            request_id: ack.request_id,
-                        })
-                        .await;
-                }
-            }
-            SurfaceFrame::ReleaseBlob { release_blob } => {
-                self.shared.release_blob_url(&release_blob.blob_url);
-            }
-            SurfaceFrame::OpenExternal { open_external } => {
-                if !valid_id(&open_external.request_id) {
-                    send_protocol_error(
-                        socket,
-                        "ui_request_id_invalid",
-                        "the UI runtime request id is invalid",
-                    )
-                    .await?;
-                    return Ok(());
-                }
-                let result = open_external_result(remote_view, &open_external);
-                let encoded = encode("open_external_result", result)?;
-                send_encoded(socket, &encoded).await?;
-            }
-        }
-        Ok(())
-    }
-}
-
 impl UiSessionRuntimeCloser {
     pub(crate) fn close(&self) {
         let _ignored = self.shutdown.send(true);
+        self.endpoint.end();
+        lock(&self.operation_offers).clear();
     }
 }
 
-#[derive(serde::Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-enum FirstSurfaceFrame {
-    Hello { hello: HelloFrame },
-}
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct HelloFrame {
-    protocol: String,
-    client_id: String,
-    #[serde(default)]
-    last_event_sequence: u64,
-    #[serde(default)]
-    window_key: Option<String>,
-}
-
-#[derive(serde::Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-enum SurfaceFrame {
-    Call { call: CallFrame },
-    Cancel { cancel: RequestFrame },
-    Ack { ack: RequestFrame },
-    ReleaseBlob { release_blob: BlobReferenceFrame },
-    OpenExternal { open_external: OpenExternalFrame },
-}
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct OpenExternalFrame {
-    request_id: String,
-    url: String,
-}
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct CallFrame {
-    request_id: String,
-    payload: Value,
-}
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RequestFrame {
-    request_id: String,
-}
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct BlobReferenceFrame {
-    blob_url: String,
-}
-
-async fn read_hello(socket: &mut WebSocket) -> Option<HelloFrame> {
-    loop {
-        let message = socket.recv().await?.ok()?;
-        match message {
-            Message::Text(text) => {
-                ensure_size(text.len()).ok()?;
-                let FirstSurfaceFrame::Hello { hello } =
-                    serde_json::from_slice(text.as_bytes()).ok()?;
-                return Some(hello);
-            }
-            Message::Ping(bytes) => {
-                send_message(socket, Message::Pong(bytes)).await.ok()?;
-            }
-            Message::Pong(_) => {}
-            Message::Binary(_) | Message::Close(_) => return None,
-        }
+/// Answer a host request as the host of the local window AFUI opened: the
+/// methods of [`SessionEndpointConfig::window_host`].
+fn answer_as_window(method: &wire::HostMethod) -> HostOutcome {
+    match &method.method {
+        Some(wire::host_method::Method::OpenExternal(open)) => open_external(&open.url),
+        other => Err(codes::REQUEST_UNSUPPORTED.error(format!(
+            "the window does not answer {:?}",
+            other.as_ref().map_or("", wire::host_method::Method::name)
+        ))),
     }
 }
 
-async fn upgrade_runtime(
-    AxumState(endpoint): AxumState<UiSessionRuntimeEndpoint>,
-    headers: axum::http::HeaderMap,
-    websocket: WebSocketUpgrade,
-) -> Response {
-    // A connection that came through AFUI's own proxy is a person on another
-    // device. The proxy is the only party that sets this header (see
-    // `serve::proxy`). Its absence is not proof of the local window; the
-    // window key in the hello is (see `serve_protocol`).
-    let proxied = headers.contains_key(crate::serve::AFUI_REMOTE_VIEW);
-    websocket
-        .max_message_size(MAX_UI_RUNTIME_MESSAGE_BYTES)
-        .max_frame_size(MAX_UI_RUNTIME_MESSAGE_BYTES)
-        .on_upgrade(move |socket| endpoint.serve(socket, proxied))
-        .into_response()
-}
-
-/// Answer one `open_external` frame. The host, not the page, decides whether
-/// a URL is handed to the system browser: only plain `http`/`https`, and only
-/// for the local window — a remote view has a browser of its own to open
-/// things in, and the machine this runtime is on is not where that person is.
-fn open_external_result(remote_view: bool, frame: &OpenExternalFrame) -> Value {
-    let refusal = |code: &str, message: &str| {
-        json!({
-            "request_id": frame.request_id,
-            "opened": false,
-            "code": code,
-            "message": message,
-        })
-    };
-    if remote_view {
-        return refusal(
-            "ui_open_external_remote",
-            "a remote view opens links in its own browser; the host does not open them",
-        );
+/// Hand a URL to the system browser, for the local window only: only plain
+/// `http`/`https`, never through a shell. A remote view has a browser of its
+/// own, and the machine this runtime is on is not where that person is, so a
+/// remote request never reaches here.
+fn open_external(url: &str) -> HostOutcome {
+    if crate::external::external_url_rejection(url).is_some() {
+        return Err(codes::OPEN_EXTERNAL_URL_INVALID
+            .error("only a plain http or https URL can be opened outside the page"));
     }
-    if let Some(code) = crate::external::external_url_rejection(&frame.url) {
-        return refusal(
-            code,
-            "only a plain http or https URL can be opened outside the page",
-        );
-    }
-    match crate::external::open_in_system_browser(&frame.url) {
-        Ok(()) => json!({ "request_id": frame.request_id, "opened": true }),
-        Err(error) => refusal(
-            "ui_open_external_failed",
-            &format!("the system browser could not be started: {error}"),
-        ),
-    }
-}
-
-fn encode(kind: &'static str, payload: Value) -> Result<Arc<str>> {
-    let mut envelope = serde_json::Map::with_capacity(2);
-    envelope.insert("kind".to_string(), Value::String(kind.to_string()));
-    envelope.insert(kind.to_string(), payload);
-    let encoded =
-        serde_json::to_string(&Value::Object(envelope)).map_err(Error::SessionRuntimeEncode)?;
-    ensure_size(encoded.len())?;
-    Ok(Arc::from(encoded))
-}
-
-fn call_error_frame(request_id: &str, failure: &UiCallError) -> Result<Arc<str>> {
-    encode("call_error", failure.payload(request_id))
-}
-
-fn ensure_size(size_bytes: usize) -> Result<()> {
-    if size_bytes > MAX_UI_RUNTIME_MESSAGE_BYTES {
-        return Err(Error::SessionRuntimeMessageTooLarge {
-            size_bytes,
-            max_bytes: MAX_UI_RUNTIME_MESSAGE_BYTES,
-        });
-    }
-    Ok(())
-}
-
-fn valid_id(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= MAX_ID_BYTES
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
-}
-
-async fn send_encoded(socket: &mut WebSocket, encoded: &str) -> Result<()> {
-    send_message(socket, Message::Text(encoded.to_owned().into())).await
-}
-
-async fn send_message(socket: &mut WebSocket, message: Message) -> Result<()> {
-    tokio::time::timeout(RUNTIME_WRITE_TIMEOUT, socket.send(message))
-        .await
-        .map_err(|_| Error::SessionRuntimeClosed)?
-        .map_err(|_| Error::SessionRuntimeClosed)
-}
-
-async fn send_protocol_error(
-    socket: &mut WebSocket,
-    code: &'static str,
-    message: &'static str,
-) -> Result<()> {
-    let encoded = encode(
-        "protocol_error",
-        json!({
-            "code": code,
-            "message": message,
-            "retryable": false,
+    match crate::external::open_in_system_browser(url) {
+        Ok(()) => Ok(wire::HostResult {
+            method: Some(wire::host_result::Method::OpenExternal(
+                wire::OpenExternalResult {},
+            )),
         }),
-    )?;
-    send_encoded(socket, &encoded).await
+        Err(error) => Err(codes::OPEN_EXTERNAL_FAILED
+            .error(format!("the system browser could not be started: {error}"))),
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Barrier;
+#[path = "../tests/support/ws.rs"]
+pub(crate) mod ws;
 
-    use serde::ser::SerializeStruct;
-    use serde::{Deserialize, Serialize, Serializer};
+#[cfg(test)]
+mod tests {
+    use axum::Router;
+    use futures_util::{SinkExt, StreamExt};
 
     use super::*;
-
-    #[tokio::test]
-    async fn ending_a_session_releases_a_socket_blocked_sending_replay() {
-        use futures_util::SinkExt;
-        use tokio_tungstenite::tungstenite::Message as SurfaceMessage;
-
-        let host = crate::UiHost::bind_local().await.unwrap();
-        let (session, runtime) = crate::UiSession::<()>::new("inspector", "console")
-            .unwrap()
-            .with_runtime::<Action, Reply<'static>, SurfaceState<'static>>()
-            .unwrap();
-        let retained = Arc::downgrade(&runtime.shared);
-        // The peer reads the upgrade only. Its unread replay exceeds TCP's
-        // buffers, so teardown must cancel a pending write rather than wait
-        // for the peer to resume consuming frames.
-        let payload = "x".repeat(256 * 1024);
-        for _ in 0..64 {
-            runtime.publish_event(&payload).unwrap();
-        }
-        let active = host
-            .attach(session, Router::new(), crate::UiExpiry::Never)
-            .unwrap();
-        let endpoint = format!(
-            "{}__afui/runtime",
-            active.access_url().replacen("http://", "ws://", 1)
-        );
-        let stream = tokio::net::TcpStream::connect(host.local_addr())
-            .await
-            .unwrap();
-        let (mut surface, _) = tokio_tungstenite::client_async(endpoint, stream)
-            .await
-            .unwrap();
-        surface
-            .send(SurfaceMessage::Text(
-                json!({
-                    "kind": "hello",
-                    "hello": {
-                        "protocol": UI_RUNTIME_PROTOCOL,
-                        "client_id": "silent-surface",
-                        "last_event_sequence": 0,
-                    },
-                })
-                .to_string()
-                .into(),
-            ))
-            .await
-            .unwrap();
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        drop(active);
-        drop(runtime);
-        tokio::time::timeout(std::time::Duration::from_secs(1), async {
-            while retained.upgrade().is_some() {
-                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-            }
-        })
-        .await
-        .expect("shutdown must release the upgraded task even with an unread replay");
-        drop(surface);
-        host.shutdown().await.unwrap();
-    }
+    use crate::runtime::ws::{Message, client_with_headers};
 
     /// Remote unless proven local: only the key AFUI hands its own window
     /// makes a surface local, and a proxied connection is remote even with it.
@@ -1346,18 +1558,22 @@ mod tests {
     /// listener, a tunnel or a mapped port reaches it from another machine.
     #[tokio::test]
     async fn only_the_window_key_makes_a_surface_local() {
-        use futures_util::{SinkExt, StreamExt};
-        use tokio_tungstenite::tungstenite::Message as SurfaceMessage;
-        use tokio_tungstenite::tungstenite::client::IntoClientRequest;
-
         let host = crate::UiHost::bind_local().await.unwrap();
-        let (session, _runtime) = crate::UiSession::<()>::new("inspector", "console")
-            .unwrap()
-            .with_runtime::<Action, Reply<'static>, SurfaceState<'static>>()
-            .unwrap();
-        let active = host
-            .attach(session, Router::new(), crate::UiExpiry::Never)
-            .unwrap();
+        let (active, _runtime) = {
+            let _guard = crate::ENV_LOCK
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            let (session, runtime) = crate::UiSession::<()>::new("inspector", "console")
+                .unwrap()
+                .with_context("project-one")
+                .unwrap()
+                .with_runtime()
+                .unwrap();
+            let active = host
+                .attach(session, Router::new(), crate::UiExpiry::Never)
+                .unwrap();
+            (active, runtime)
+        };
         let (base, key) = active
             .window_url()
             .split_once(&format!("#{WINDOW_KEY_FRAGMENT}="))
@@ -1367,605 +1583,161 @@ mod tests {
         let endpoint = format!("{}__afui/runtime", base.replacen("http://", "ws://", 1));
         let wrong = "0".repeat(WINDOW_KEY_BYTES * 2);
 
-        for (case, window_key, proxied, remote) in [
+        for (index, (case, window_key, proxied, remote)) in [
             ("no key", None, false, true),
             ("wrong key", Some(wrong.as_str()), false, true),
             ("window key", Some(key), false, false),
             ("window key through the proxy", Some(key), true, true),
-        ] {
-            let mut request = endpoint.as_str().into_client_request().unwrap();
-            if proxied {
-                request
-                    .headers_mut()
-                    .insert(crate::serve::AFUI_REMOTE_VIEW, "1".parse().unwrap());
-            }
-            let stream = tokio::net::TcpStream::connect(host.local_addr())
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let remote_name = crate::serve::AFUI_REMOTE_VIEW;
+            let remote_header = [(remote_name.as_str(), "1")];
+            let headers: &[(&str, &str)] = if proxied { &remote_header } else { &[] };
+            let stream = tokio::net::TcpStream::connect(host.local_addr().unwrap())
                 .await
                 .unwrap();
-            let (surface, _) = tokio_tungstenite::client_async(request, stream)
+            let (surface, _) = client_with_headers(&endpoint, stream, headers)
                 .await
                 .unwrap();
             let (mut sink, mut frames) = surface.split();
-            let mut hello = json!({
-                "protocol": UI_RUNTIME_PROTOCOL,
-                "client_id": "surface",
-                "last_event_sequence": 0,
-            });
-            if let Some(window_key) = window_key {
-                hello["window_key"] = json!(window_key);
-            }
-            sink.send(SurfaceMessage::Text(
-                json!({"kind": "hello", "hello": hello}).to_string().into(),
-            ))
-            .await
-            .unwrap();
-            let mut next = async || loop {
-                let frame = tokio::time::timeout(std::time::Duration::from_secs(5), frames.next())
-                    .await
-                    .expect("the runtime answers")
-                    .expect("the socket stays open")
-                    .unwrap();
-                if let SurfaceMessage::Text(text) = frame {
-                    break serde_json::from_str::<Value>(&text).unwrap();
+            let hello = wire::Frame {
+                sequence: 0,
+                kind: Some(frame::Kind::Hello(wire::Hello {
+                    protocol: Some(crate::wire::Contract::from(
+                        &crate::session_protocol::protocol(),
+                    )),
+                    participant_id: "surface".to_owned(),
+                    // Each case is a page of its own: a request is on the
+                    // ordered path, and the same instance would be resumed.
+                    instance_id: format!("surface-{index}"),
+                    role: Some(wire::hello::Role::Viewer(wire::hello::Viewer {
+                        participant: Some(wire::hello::Participant {
+                            window_key: window_key.unwrap_or_default().to_owned(),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    })),
+                })),
+            };
+            sink.send(Message::Binary(wire::encode_batch(&[hello])))
+                .await
+                .unwrap();
+            let mut queued = std::collections::VecDeque::new();
+            let mut next =
+                async |frames: &mut futures_util::stream::SplitStream<ws::WebSocketStream>| loop {
+                    if let Some(frame) = queued.pop_front() {
+                        break frame;
+                    }
+                    let message =
+                        tokio::time::timeout(std::time::Duration::from_secs(5), frames.next())
+                            .await
+                            .expect("the runtime answers")
+                            .expect("the socket stays open")
+                            .unwrap();
+                    if let Message::Binary(bytes) = message {
+                        queued.extend(wire::decode_batch(&bytes).unwrap());
+                    }
+                };
+            let welcome = loop {
+                if let Some(frame::Kind::Welcome(welcome)) = next(&mut frames).await.kind {
+                    break welcome;
                 }
             };
-            let ready = loop {
-                let frame = next().await;
-                if frame["kind"] == "ready" {
-                    break frame;
-                }
-            };
-            assert_eq!(ready["ready"]["remote_view"], json!(remote), "{case}");
+            assert_eq!(welcome.remote, remote, "{case}");
+            let metadata = crate::UiSessionMetadata::try_from(welcome.metadata.unwrap()).unwrap();
+            assert_eq!(&metadata, active.metadata());
+            assert_eq!(metadata.context.as_deref(), Some("project-one"));
 
+            // Only the local window is offered `open_external` by the runtime
+            // itself; with no host, a remote one is told nobody answers it.
+            let Some(frame::Kind::Hosts(hosts)) = next(&mut frames).await.kind else {
+                panic!("host offers precede synchronization");
+            };
+            let offered = hosts.offers;
+            assert_eq!(
+                offered.iter().any(|offer| offer.open_external.is_some()),
+                !remote,
+                "{case}"
+            );
             // `javascript:` is refused by the URL check, which only a local
-            // window reaches; a remote one is refused before it. Either way
-            // nothing is ever handed to a browser here.
-            sink.send(SurfaceMessage::Text(
-                json!({
-                    "kind": "open_external",
-                    "open_external": {"request_id": "o1", "url": "javascript:alert(1)"},
-                })
-                .to_string()
-                .into(),
-            ))
-            .await
-            .unwrap();
-            let answer = next().await;
-            assert_eq!(answer["kind"], "open_external_result", "{case}");
+            // window reaches. Either way nothing is handed to a browser here.
+            let open = wire::Frame {
+                sequence: 1,
+                kind: Some(frame::Kind::Request(wire::Request {
+                    request_id: "o1".to_owned(),
+                    method: Some(wire::request::Method::Host(wire::HostMethod {
+                        method: Some(wire::host_method::Method::OpenExternal(
+                            wire::OpenExternalRequest {
+                                url: "javascript:alert(1)".to_owned(),
+                            },
+                        )),
+                    })),
+                })),
+            };
+            sink.send(Message::Binary(wire::encode_batch(&[open])))
+                .await
+                .unwrap();
+            let answer = loop {
+                if let Some(frame::Kind::RequestResult(result)) = next(&mut frames).await.kind {
+                    break result;
+                }
+            };
             let expected = if remote {
-                "ui_open_external_remote"
+                codes::REQUEST_UNSUPPORTED.code
             } else {
                 "ui_open_external_url_invalid"
             };
-            assert_eq!(answer["open_external_result"]["code"], expected, "{case}");
+            assert_eq!(answer.request_id, "o1", "{case}");
+            let Some(wire::request_result::Outcome::Error(error)) = answer.outcome else {
+                panic!("{case}: the request fails");
+            };
+            assert_eq!(error.code, expected, "{case}");
         }
         drop(active);
         host.shutdown().await.unwrap();
     }
 
-    #[derive(Debug, Deserialize, PartialEq, Eq)]
-    struct Action {
-        command: String,
-    }
-
-    #[derive(Serialize)]
-    struct Reply<'a> {
-        answer: &'a str,
-    }
-
-    #[derive(Serialize)]
-    struct SurfaceState<'a> {
-        status: &'a str,
-    }
-
-    struct DelayedState {
-        status: &'static str,
-        entered: Option<Arc<Barrier>>,
-        release: Option<Arc<Barrier>>,
-    }
-
-    impl Serialize for DelayedState {
-        fn serialize<SerializerType>(
-            &self,
-            serializer: SerializerType,
-        ) -> std::result::Result<SerializerType::Ok, SerializerType::Error>
-        where
-            SerializerType: Serializer,
-        {
-            if let Some(entered) = &self.entered {
-                entered.wait();
-            }
-            if let Some(release) = &self.release {
-                release.wait();
-            }
-            let mut state = serializer.serialize_struct("DelayedState", 1)?;
-            state.serialize_field("status", self.status)?;
-            state.end()
-        }
+    #[test]
+    fn the_window_refuses_odd_urls_before_anything_runs() {
+        let refused = open_external("javascript:alert(1)").unwrap_err();
+        assert_eq!(refused.code(), "ui_open_external_url_invalid");
     }
 
     #[test]
-    fn envelopes_are_explicit_and_provider_payloads_remain_nested() {
-        let encoded = encode(
-            "state",
-            json!({"revision": 2, "payload": {"status": "ready"}}),
-        )
-        .unwrap();
-        assert_eq!(
-            encoded.as_ref(),
-            r#"{"kind":"state","state":{"payload":{"status":"ready"},"revision":2}}"#
-        );
-    }
-
-    #[tokio::test]
-    async fn latest_state_replaces_without_waiting_for_a_surface() {
-        let (runtime, mount) =
-            UiSessionRuntime::<Action, Reply<'static>, SurfaceState<'static>>::bounded(2, 2)
-                .unwrap();
-        assert_eq!(
-            runtime
-                .publish_state(&SurfaceState { status: "first" })
-                .unwrap(),
-            1
-        );
-        assert_eq!(
-            runtime
-                .publish_state(&SurfaceState { status: "latest" })
-                .unwrap(),
-            2
-        );
-        let encoded = mount.endpoint.state.borrow().clone().unwrap();
-        let value: Value = serde_json::from_str(&encoded).unwrap();
-        assert_eq!(value["state"]["revision"], 2);
-        assert_eq!(value["state"]["payload"]["status"], "latest");
+    fn limits_may_be_raised_and_never_lowered() {
+        let mut options = UiRuntimeOptions::default();
+        options.validate().unwrap();
+        options.limits.max_provider_requests *= 2;
+        options.limits.max_host_requests *= 2;
+        options.validate().unwrap();
+        options.limits.max_watch_keys -= 1;
+        assert!(options.validate().is_err());
     }
 
     #[test]
-    fn a_failed_state_publish_does_not_consume_a_revision() {
-        let (runtime, mount) =
-            UiSessionRuntime::<Action, Reply<'static>, Value>::bounded(2, 2).unwrap();
-        let oversized = json!({"body": "x".repeat(MAX_UI_RUNTIME_MESSAGE_BYTES)});
-        assert!(matches!(
-            runtime.publish_state(&oversized),
-            Err(Error::SessionRuntimeMessageTooLarge { .. })
-        ));
-        assert_eq!(
-            runtime.publish_state(&json!({"status": "ready"})).unwrap(),
-            1
-        );
-        let encoded = mount.endpoint.state.borrow().clone().unwrap();
-        let state: Value = serde_json::from_str(&encoded).unwrap();
-        assert_eq!(state["state"]["revision"], 1);
-    }
-
-    #[test]
-    fn concurrent_state_publications_cannot_write_an_older_revision_last() {
-        let (runtime, mount) =
-            UiSessionRuntime::<Action, Reply<'static>, DelayedState>::bounded(2, 2).unwrap();
-        let runtime = Arc::new(runtime);
-        let entered = Arc::new(Barrier::new(2));
-        let release = Arc::new(Barrier::new(2));
-        let slow_runtime = Arc::clone(&runtime);
-        let slow_entered = Arc::clone(&entered);
-        let slow_release = Arc::clone(&release);
-        let slow = std::thread::spawn(move || {
-            slow_runtime.publish_state(&DelayedState {
-                status: "slow",
-                entered: Some(slow_entered),
-                release: Some(slow_release),
-            })
-        });
-
-        entered.wait();
-        assert_eq!(
-            runtime
-                .publish_state(&DelayedState {
-                    status: "fast",
-                    entered: None,
-                    release: None,
-                })
-                .unwrap(),
-            1
-        );
-        release.wait();
-        assert_eq!(slow.join().unwrap().unwrap(), 2);
-
-        let encoded = mount.endpoint.state.borrow().clone().unwrap();
-        let state: Value = serde_json::from_str(&encoded).unwrap();
-        assert_eq!(state["state"]["revision"], 2);
-        assert_eq!(state["state"]["payload"]["status"], "slow");
-    }
-
-    #[tokio::test]
-    async fn transport_identity_never_enters_the_typed_action_or_reply() {
-        let (runtime, mount) =
-            UiSessionRuntime::<Action, Reply<'static>, SurfaceState<'static>>::bounded(2, 2)
-                .unwrap();
-        let key = CallKey {
-            client_id: "client-1".to_string(),
-            request_id: "r1".to_string(),
-        };
-        mount
-            .endpoint
-            .shared
-            .register_call(key.clone(), json!({"command": "inspect"}))
-            .await
-            .unwrap();
-        let call = runtime.recv().await.unwrap().unwrap();
-        assert_eq!(
-            call.action(),
-            &Action {
-                command: "inspect".to_string()
-            }
-        );
-        call.finish(&Reply { answer: "done" }).await.unwrap();
-        let records = mount.endpoint.shared.call_records.lock().await;
-        let frame = records[&key].frames.back().unwrap();
-        let value: Value = serde_json::from_str(frame).unwrap();
-        assert_eq!(value["call_result"]["request_id"], "r1");
-        assert_eq!(value["call_result"]["payload"]["answer"], "done");
-        assert!(value["call_result"]["payload"].get("request_id").is_none());
-    }
-
-    #[tokio::test]
-    async fn final_reply_waits_for_acknowledgement_but_not_forever() {
-        for acknowledge in [true, false] {
-            let (runtime, mount) = UiSessionRuntime::<Action, (), ()>::bounded(2, 2).unwrap();
-            let shared = mount.endpoint.shared.clone();
-            let key = CallKey {
-                client_id: "client".into(),
-                request_id: "final".into(),
-            };
-            shared
-                .register_call(key.clone(), json!({"command":"inspect"}))
-                .await
-                .unwrap();
-            let call = runtime.recv().await.unwrap().unwrap();
-            let mut responses = shared.responses.subscribe();
-            let reply = tokio::spawn(call.finish_before_session_end(&()));
-            responses.recv().await.unwrap();
-            assert!(!reply.is_finished(), "queued reply is not yet acknowledged");
-            if acknowledge {
-                shared.acknowledge_call(&key).await;
-                tokio::time::timeout(RUNTIME_CLOSE_TIMEOUT, reply)
-                    .await
-                    .unwrap()
-                    .unwrap()
-                    .unwrap();
-            } else {
-                tokio::time::timeout(RUNTIME_CLOSE_TIMEOUT * 4, reply)
-                    .await
-                    .unwrap()
-                    .unwrap()
-                    .unwrap();
-            }
+    fn a_zero_keepalive_is_refused_instead_of_panicking_or_dropping_every_connection() {
+        for edit in [
+            |limits: &mut SessionLimits| limits.keepalive_interval_ms = 0,
+            |limits: &mut SessionLimits| limits.keepalive_timeout_ms = 0,
+        ] {
+            let mut options = UiRuntimeOptions::default();
+            edit(&mut options.limits);
+            assert!(matches!(
+                options.validate(),
+                Err(Error::InvalidSessionRuntimeCapacity)
+            ));
         }
     }
 
     #[tokio::test]
-    async fn ordered_events_replay_or_reset_inside_a_fixed_bound() {
-        let (runtime, mount) =
-            UiSessionRuntime::<Action, Reply<'static>, SurfaceState<'static>>::bounded(2, 2)
-                .unwrap();
-        runtime.publish_event(&json!({"name": "one"})).unwrap();
-        runtime.publish_event(&json!({"name": "two"})).unwrap();
-        runtime.publish_event(&json!({"name": "three"})).unwrap();
-
-        let EventReplay {
-            frames: replay,
-            reset,
-        } = mount.endpoint.event_replay(1).unwrap();
-        assert!(reset.is_none());
-        assert_eq!(
-            replay
-                .iter()
-                .map(|frame| frame.sequence)
-                .collect::<Vec<_>>(),
-            vec![2, 3]
-        );
-
-        let EventReplay {
-            frames: replay,
-            reset,
-        } = mount.endpoint.event_replay(0).unwrap();
-        assert!(replay.is_empty());
-        assert_eq!(reset, Some((2, 3)));
-    }
-
-    #[tokio::test]
-    async fn failed_events_do_not_consume_or_reorder_sequence_numbers() {
-        let (runtime, mount) =
-            UiSessionRuntime::<Action, Reply<'static>, SurfaceState<'static>>::bounded(2, 2)
-                .unwrap();
-        let oversized = "x".repeat(MAX_UI_RUNTIME_MESSAGE_BYTES);
-        assert!(matches!(
-            runtime.publish_event(&json!({"body": oversized})),
-            Err(Error::SessionRuntimeMessageTooLarge { .. })
-        ));
-        assert_eq!(runtime.publish_event(&json!({"name": "first"})).unwrap(), 1);
-        let EventReplay {
-            frames: replay,
-            reset,
-        } = mount.endpoint.event_replay(0).unwrap();
-        assert!(reset.is_none());
-        assert_eq!(
-            replay
-                .iter()
-                .map(|frame| frame.sequence)
-                .collect::<Vec<_>>(),
-            vec![1]
-        );
-    }
-
-    #[test]
-    fn an_old_cursor_resets_against_a_new_empty_event_window() {
-        let (_runtime, mount) =
-            UiSessionRuntime::<Action, Reply<'static>, SurfaceState<'static>>::bounded(2, 2)
-                .unwrap();
-        let replay = mount.endpoint.event_replay(9).unwrap();
-        assert!(replay.frames.is_empty());
-        assert_eq!(replay.reset, Some((0, 0)));
-    }
-
-    #[test]
-    fn dropping_the_provider_runtime_closes_its_surface_endpoint() {
-        let (runtime, mount) =
-            UiSessionRuntime::<Action, Reply<'static>, SurfaceState<'static>>::bounded(2, 2)
-                .unwrap();
-        assert!(!*mount.endpoint.shutdown.borrow());
-        drop(runtime);
-        assert!(*mount.endpoint.shutdown.borrow());
-    }
-
-    /// The bound refuses new work only while live work fills it. A reply that
-    /// finished and was never acknowledged is replay cache, and the oldest
-    /// one yields: a surface reloaded between reply and ack must not cost the
-    /// runtime one slot forever.
-    #[tokio::test]
-    async fn call_capacity_bounds_live_calls_and_finished_replies_yield_to_new_work() {
-        let (runtime, mount) =
-            UiSessionRuntime::<Action, Reply<'static>, SurfaceState<'static>>::bounded(1, 2)
-                .unwrap();
-        let first = CallKey {
-            client_id: "client-1".to_string(),
-            request_id: "r1".to_string(),
-        };
-        let second = CallKey {
-            client_id: "client-2".to_string(),
-            request_id: "r2".to_string(),
-        };
-        let third = CallKey {
-            client_id: "client-2".to_string(),
-            request_id: "r3".to_string(),
-        };
-        mount
-            .endpoint
-            .shared
-            .register_call(first.clone(), json!({"command": "first"}))
-            .await
-            .unwrap();
-        runtime
-            .recv()
-            .await
-            .unwrap()
-            .unwrap()
-            .finish(&Reply { answer: "done" })
-            .await
-            .unwrap();
-        // `client-1` is gone without acknowledging; its finished reply gives
-        // way to the next surface's call.
-        assert!(
-            mount
-                .endpoint
-                .shared
-                .register_call(second.clone(), json!({"command": "second"}))
-                .await
-                .unwrap()
-                .is_empty()
-        );
-        assert!(
-            mount
-                .endpoint
-                .shared
-                .call_records
-                .lock()
-                .await
-                .get(&first)
-                .is_none(),
-            "the finished, unacknowledged reply was not evicted"
-        );
-        // The reply that yielded is gone, but the call it answered ran. A
-        // surface that comes back and resends it is told so, rather than
-        // having it registered and run a second time.
-        let replayed = mount
-            .endpoint
-            .shared
-            .register_call(first.clone(), json!({"command": "first"}))
-            .await
-            .unwrap();
-        assert_eq!(replayed.len(), 1);
-        let replayed: Value = serde_json::from_str(&replayed[0]).unwrap();
-        assert_eq!(replayed["call_error"]["code"], "ui_call_expired");
-        assert!(
-            mount
-                .endpoint
-                .shared
-                .call_records
-                .lock()
-                .await
-                .get(&first)
-                .is_none(),
-            "a replayed evicted call must not be registered again"
-        );
-        // Meanwhile `second` is live, so the bound now refuses.
-        let busy = mount
-            .endpoint
-            .shared
-            .register_call(third.clone(), json!({"command": "third"}))
-            .await
-            .unwrap();
-        assert_eq!(busy.len(), 1);
-        let busy: Value = serde_json::from_str(&busy[0]).unwrap();
-        assert_eq!(busy["call_error"]["code"], "ui_runtime_busy");
-        assert_eq!(busy["call_error"]["retryable"], true);
-
-        let call = runtime.recv().await.unwrap().unwrap();
-        assert_eq!(
-            call.action(),
-            &Action {
-                command: "second".to_string()
-            }
-        );
-        call.finish(&Reply { answer: "done" }).await.unwrap();
-        mount.endpoint.shared.acknowledge_call(&second).await;
-        assert!(
-            mount
-                .endpoint
-                .shared
-                .register_call(third, json!({"command": "third"}))
-                .await
-                .unwrap()
-                .is_empty()
-        );
-        assert_eq!(
-            runtime.recv().await.unwrap().unwrap().action(),
-            &Action {
-                command: "third".to_string()
-            }
-        );
-    }
-
-    #[test]
-    fn open_external_is_refused_for_remote_views_and_odd_urls_before_anything_runs() {
-        let frame = OpenExternalFrame {
-            request_id: "o1".to_string(),
-            url: "https://example.com/x".to_string(),
-        };
-        let remote = open_external_result(true, &frame);
-        assert_eq!(remote["opened"], false);
-        assert_eq!(remote["code"], "ui_open_external_remote");
-        assert_eq!(remote["request_id"], "o1");
-        let odd = OpenExternalFrame {
-            request_id: "o2".to_string(),
-            url: "javascript:alert(1)".to_string(),
-        };
-        let refused = open_external_result(false, &odd);
-        assert_eq!(refused["opened"], false);
-        assert_eq!(refused["code"], "ui_open_external_url_invalid");
-        // Decoding: the page cannot smuggle extra fields into the request.
-        let extra: std::result::Result<SurfaceFrame, _> = serde_json::from_str(
-            r#"{"kind":"open_external","open_external":{"request_id":"o3","url":"https://x","target":"_self"}}"#,
-        );
-        assert!(extra.is_err());
-    }
-
-    #[tokio::test]
-    async fn cancelling_a_call_that_never_arrived_answers_it_without_keeping_it() {
-        let (_runtime, mount) =
-            UiSessionRuntime::<Action, Reply<'static>, SurfaceState<'static>>::bounded(2, 2)
-                .unwrap();
-        let mut responses = mount.endpoint.shared.responses.subscribe();
-        let never = CallKey {
-            client_id: "client-1".to_string(),
-            request_id: "r9".to_string(),
-        };
-        mount.endpoint.shared.cancel_call(&never).await.unwrap();
-        let frame = responses.recv().await.unwrap();
-        assert_eq!(frame.client_id, "client-1");
-        let frame: Value = serde_json::from_str(&frame.encoded).unwrap();
-        assert_eq!(frame["call_error"]["code"], "ui_call_cancelled");
-        assert_eq!(frame["call_error"]["request_id"], "r9");
-        assert!(
-            mount.endpoint.shared.call_records.lock().await.is_empty(),
-            "nothing is retained for a call that never ran"
-        );
-    }
-
-    #[tokio::test]
-    async fn cancellation_is_terminal_until_the_surface_acknowledges_it() {
-        let (runtime, mount) =
-            UiSessionRuntime::<Action, Reply<'static>, SurfaceState<'static>>::bounded(2, 2)
-                .unwrap();
-        let first = CallKey {
-            client_id: "client-1".to_string(),
-            request_id: "r1".to_string(),
-        };
-        mount
-            .endpoint
-            .shared
-            .register_call(first.clone(), json!({"command": "first"}))
-            .await
-            .unwrap();
-        let call = runtime.recv().await.unwrap().unwrap();
-        mount.endpoint.shared.cancel_call(&first).await.unwrap();
-        assert!(call.is_cancelled());
-        let records = mount.endpoint.shared.call_records.lock().await;
-        let terminal: Value = serde_json::from_str(
-            records[&first]
-                .frames
-                .back()
-                .expect("cancellation must retain its terminal frame"),
-        )
-        .unwrap();
-        assert_eq!(terminal["call_error"]["code"], "ui_call_cancelled");
-        drop(records);
-
-        mount.endpoint.shared.acknowledge_call(&first).await;
-        assert!(
-            mount
-                .endpoint
-                .shared
-                .call_records
-                .lock()
-                .await
-                .get(&first)
-                .is_none()
-        );
-
-        let cancelled_while_queued = CallKey {
-            client_id: "client-1".to_string(),
-            request_id: "r2".to_string(),
-        };
-        mount
-            .endpoint
-            .shared
-            .register_call(
-                cancelled_while_queued.clone(),
-                json!({"command": "cancelled"}),
-            )
-            .await
-            .unwrap();
-        mount
-            .endpoint
-            .shared
-            .cancel_call(&cancelled_while_queued)
-            .await
-            .unwrap();
-        mount
-            .endpoint
-            .shared
-            .acknowledge_call(&cancelled_while_queued)
-            .await;
-        let next = CallKey {
-            client_id: "client-1".to_string(),
-            request_id: "r3".to_string(),
-        };
-        mount
-            .endpoint
-            .shared
-            .register_call(next, json!({"command": "next"}))
-            .await
-            .unwrap();
-        let mut next_call = runtime.recv().await.unwrap().unwrap();
-        assert_eq!(
-            next_call.action(),
-            &Action {
-                command: "next".to_string()
-            },
-            "a call cancelled before dispatch must never reach Provider code"
-        );
+    async fn a_request_dropped_unanswered_is_not_left_open() {
+        let (runtime, mount) = UiSessionRuntime::new(UiRuntimeOptions::default()).unwrap();
+        // No participant ever connected, so nothing arrives: recv ends with the
+        // session.
+        let pending = tokio::spawn(async move { runtime.recv().await });
         mount.closer.close();
-        next_call.cancelled().await;
-        assert!(next_call.is_cancelled());
+        assert!(pending.await.unwrap().unwrap().is_none());
     }
 }

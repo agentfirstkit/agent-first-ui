@@ -6,23 +6,25 @@
 //! this module trusted actually serves, one it did not does not, and one
 //! edited after trusting stops.
 
-#![cfg(feature = "test-support")]
+#![cfg(all(feature = "web", feature = "template", feature = "cli"))]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+#[path = "support/launch.rs"]
+mod launch;
 
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use agent_first_ui::test_support::{InstalledFrontend, stub_browser, write_attention_config};
-use agent_first_ui::{CONFIG_DIR_ENV, UiFrontend};
+use agent_first_ui::UiFrontend;
+use test_support::{InstalledFrontend, stub_browser, write_attention_config};
 
-/// `AFUI_CONFIG_DIR` is process-wide, so these run one at a time.
+/// `AFUI_LAUNCH_FILE` is process-wide, so these run one at a time.
 static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn temp_root(name: &str) -> PathBuf {
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_nanos())
-        .unwrap_or_default();
+        .map_or_default(|duration| duration.as_nanos());
     let root = std::env::temp_dir().join(format!("afui-test-support-{name}-{stamp}"));
     std::fs::create_dir_all(&root).unwrap();
     root
@@ -39,21 +41,43 @@ fn a_frontend_this_module_trusted_actually_serves() {
     let root = temp_root("serves");
     let workspace = root.join("workspace");
     // SAFETY: serialised by `ENV_LOCK`.
-    unsafe { std::env::set_var(CONFIG_DIR_ENV, root.join("config")) };
+    unsafe {
+        std::env::set_var(
+            agent_first_ui::LAUNCH_FILE_ENV,
+            launch::configuration(&root.join("config")),
+        )
+    };
 
-    let installed = InstalledFrontend::new(&workspace, "reviewer", "console", "1")
-        .with_frontend_id("custom")
-        .with_file("templates/page.html.j2", PAGE)
-        .install()
-        .unwrap();
+    let installed = InstalledFrontend::new(
+        &workspace,
+        "reviewer",
+        "console",
+        agent_first_ui::UiVersion::new(1, 0),
+    )
+    .with_frontend_id("custom")
+    .with_file("templates/page.html.j2", PAGE)
+    .install()
+    .unwrap();
 
     // Installed but not yet trusted: skipped in silence, which is the whole
     // reason trust exists.
-    let untrusted = UiFrontend::resolve(&workspace, "reviewer", "console", "1").unwrap();
+    let untrusted = UiFrontend::resolve(
+        &workspace,
+        "reviewer",
+        "console",
+        agent_first_ui::UiVersion::new(1, 0),
+    )
+    .unwrap();
     assert_eq!(untrusted.frontend_id(), None);
 
     installed.trust().unwrap();
-    let trusted = UiFrontend::resolve(&workspace, "reviewer", "console", "1").unwrap();
+    let trusted = UiFrontend::resolve(
+        &workspace,
+        "reviewer",
+        "console",
+        agent_first_ui::UiVersion::new(1, 0),
+    )
+    .unwrap();
     assert_eq!(trusted.frontend_id(), Some("custom"));
     assert_eq!(
         trusted.text("templates/page.html.j2").unwrap().as_deref(),
@@ -68,11 +92,17 @@ fn a_frontend_this_module_trusted_actually_serves() {
             "<main id=\"status\">edited</main>",
         )
         .unwrap();
-    let edited = UiFrontend::resolve(&workspace, "reviewer", "console", "1").unwrap();
+    let edited = UiFrontend::resolve(
+        &workspace,
+        "reviewer",
+        "console",
+        agent_first_ui::UiVersion::new(1, 0),
+    )
+    .unwrap();
     assert_eq!(edited.frontend_id(), None);
 
     // SAFETY: still under the lock.
-    unsafe { std::env::remove_var(CONFIG_DIR_ENV) };
+    unsafe { std::env::remove_var(agent_first_ui::LAUNCH_FILE_ENV) };
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -84,24 +114,40 @@ fn trusting_one_frontend_leaves_another_alone() {
     let root = temp_root("two");
     let workspace = root.join("workspace");
     // SAFETY: serialised by `ENV_LOCK`.
-    unsafe { std::env::set_var(CONFIG_DIR_ENV, root.join("config")) };
+    unsafe {
+        std::env::set_var(
+            agent_first_ui::LAUNCH_FILE_ENV,
+            launch::configuration(&root.join("config")),
+        )
+    };
 
-    for ui_kind in ["console", "monitor"] {
-        InstalledFrontend::new(&workspace, "reviewer", ui_kind, "1")
-            .with_frontend_id("custom")
-            .with_file("templates/page.html.j2", PAGE)
-            .install()
-            .unwrap()
-            .trust()
-            .unwrap();
+    for ui_kind_slug in ["console", "monitor"] {
+        InstalledFrontend::new(
+            &workspace,
+            "reviewer",
+            ui_kind_slug,
+            agent_first_ui::UiVersion::new(1, 0),
+        )
+        .with_frontend_id("custom")
+        .with_file("templates/page.html.j2", PAGE)
+        .install()
+        .unwrap()
+        .trust()
+        .unwrap();
     }
-    for ui_kind in ["console", "monitor"] {
-        let resolved = UiFrontend::resolve(&workspace, "reviewer", ui_kind, "1").unwrap();
-        assert_eq!(resolved.frontend_id(), Some("custom"), "{ui_kind}");
+    for ui_kind_slug in ["console", "monitor"] {
+        let resolved = UiFrontend::resolve(
+            &workspace,
+            "reviewer",
+            ui_kind_slug,
+            agent_first_ui::UiVersion::new(1, 0),
+        )
+        .unwrap();
+        assert_eq!(resolved.frontend_id(), Some("custom"), "{ui_kind_slug}");
     }
 
     // SAFETY: still under the lock.
-    unsafe { std::env::remove_var(CONFIG_DIR_ENV) };
+    unsafe { std::env::remove_var(agent_first_ui::LAUNCH_FILE_ENV) };
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -112,7 +158,12 @@ fn the_attention_policy_lands_where_afui_reads_it() {
     let _guard = ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let root = temp_root("attention");
     // SAFETY: serialised by `ENV_LOCK`.
-    unsafe { std::env::set_var(CONFIG_DIR_ENV, &root) };
+    unsafe {
+        std::env::set_var(
+            agent_first_ui::LAUNCH_FILE_ENV,
+            launch::configuration(&root),
+        )
+    };
 
     let path = write_attention_config(Duration::from_secs(1), Duration::from_secs(2)).unwrap();
     let written: serde_json::Value =
@@ -121,7 +172,7 @@ fn the_attention_policy_lands_where_afui_reads_it() {
     assert_eq!(written["attention"]["grace_period_s"], 2);
 
     // SAFETY: still under the lock.
-    unsafe { std::env::remove_var(CONFIG_DIR_ENV) };
+    unsafe { std::env::remove_var(agent_first_ui::LAUNCH_FILE_ENV) };
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -165,3 +216,6 @@ fn the_stub_browser_records_the_url_instead_of_opening_it() {
 
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[path = "support/provider.rs"]
+mod test_support;

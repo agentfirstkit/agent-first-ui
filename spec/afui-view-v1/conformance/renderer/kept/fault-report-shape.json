@@ -1,0 +1,55 @@
+{
+  "id": "fault-report-shape",
+  "title": "A fatal fault is reported with its code and the position in the batch, and without any value from the content.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FAULT-4"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "PRIVATE_CHILD"
+                    ],
+                    "title": "Content"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal",
+            "code": "view_validation_failed",
+            "path": "/messages/0/update_components/components/0/children/0",
+            "detail_excludes": [
+              "PRIVATE_CHILD"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "id": "declined-version-draws-nothing",
+  "title": "A renderer with a higher major version cannot draw the session and tells the person to update the program that made it.",
+  "wire": "afui-view",
+  "covers": [
+    "R-VERSION-1"
+  ],
+  "steps": [
+    {
+      "op": "declined",
+      "code": "ui_contract_unsupported",
+      "detail": {
+        "requires": {
+          "version": "1.0"
+        },
+        "offered": {
+          "version": "2.0"
+        },
+        "missing": [
+          {
+            "kind": "version",
+            "requires": "1.0",
+            "offered": "2.0"
+          }
+        ]
+      },
+      "expect": {
+        "displayed": false,
+        "faulted": true,
+        "reports": [],
+        "text_includes": [
+          "1.0",
+          "2.0",
+          "Update the program that made it"
+        ],
+        "text_excludes": [
+          "ui_contract_unsupported"
+        ]
+      }
+    }
+  ]
+}

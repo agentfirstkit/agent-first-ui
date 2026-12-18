@@ -1,0 +1,223 @@
+{
+  "id": "time-relative-dates-follow-the-clock",
+  "title": "A relative date is written from the clock's time wherever it stands, in a text, in a template and in a table cell, and is written again as the clock moves, without drawing the view again.",
+  "wire": "afui-view",
+  "covers": [
+    "R-TIME-1"
+  ],
+  "steps": [
+    {
+      "op": "set-clock",
+      "at": "2026-01-01T00:10:00Z"
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "when": "2026-01-01T00:00:00Z"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "ago",
+                      "sentence",
+                      "table"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "ago",
+                    "component": "Text",
+                    "text": {
+                      "@call": "format_date",
+                      "args": {
+                        "value": {
+                          "@path": "/when"
+                        },
+                        "style": "relative"
+                      }
+                    }
+                  },
+                  {
+                    "id": "sentence",
+                    "component": "Text",
+                    "text": {
+                      "@call": "format_string",
+                      "args": {
+                        "value": "Updated {when}",
+                        "with": {
+                          "when": {
+                            "@call": "format_date",
+                            "args": {
+                              "value": {
+                                "@path": "/when"
+                              },
+                              "style": "relative"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "table",
+                    "component": "Table",
+                    "rows": [
+                      {
+                        "id": 1,
+                        "when": "2026-01-01T00:00:00Z"
+                      }
+                    ],
+                    "columns": [
+                      {
+                        "key": "id",
+                        "label": "Id"
+                      },
+                      {
+                        "key": "age",
+                        "label": "Age",
+                        "text": {
+                          "@call": "format_date",
+                          "args": {
+                            "value": {
+                              "@item": "/when"
+                            },
+                            "style": "relative"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": true,
+        "text": [
+          {
+            "component": "ago",
+            "text": "10 minutes ago"
+          },
+          {
+            "component": "sentence",
+            "text": "Updated 10 minutes ago"
+          }
+        ],
+        "text_includes": [
+          "10 minutes ago"
+        ],
+        "clock_running": true,
+        "reports": []
+      }
+    },
+    {
+      "op": "advance-clock",
+      "seconds": 300,
+      "expect": {
+        "text": [
+          {
+            "component": "ago",
+            "text": "15 minutes ago"
+          },
+          {
+            "component": "sentence",
+            "text": "Updated 15 minutes ago"
+          }
+        ],
+        "text_includes": [
+          "15 minutes ago"
+        ],
+        "text_excludes": [
+          "10 minutes ago"
+        ],
+        "rebuilt": false,
+        "reports": []
+      }
+    },
+    {
+      "op": "advance-clock",
+      "seconds": 7200,
+      "expect": {
+        "text": [
+          {
+            "component": "ago",
+            "text": "2 hours ago"
+          },
+          {
+            "component": "sentence",
+            "text": "Updated 2 hours ago"
+          }
+        ],
+        "text_includes": [
+          "2 hours ago"
+        ],
+        "text_excludes": [
+          "15 minutes ago"
+        ],
+        "rebuilt": false
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/when",
+          "value": "2026-01-01T04:15:00Z",
+          "revision": 1
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "ago",
+            "text": "in 2 hours"
+          }
+        ],
+        "text_includes": [
+          "in 2 hours"
+        ]
+      }
+    },
+    {
+      "op": "set-clock",
+      "at": "2026-01-01T03:15:00Z",
+      "expect": {
+        "text": [
+          {
+            "component": "ago",
+            "text": "in 1 hour"
+          },
+          {
+            "component": "sentence",
+            "text": "Updated in 1 hour"
+          }
+        ],
+        "text_includes": [
+          "in 1 hour"
+        ]
+      }
+    }
+  ]
+}

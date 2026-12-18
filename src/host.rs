@@ -5,27 +5,24 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
+use crate::transport::{ListenerFactory, TcpListenerFactory, http_service};
 use axum::Router;
 use axum::body::{Body, Bytes, HttpBody};
 use axum::extract::{Request, State};
 use axum::http::{Method, Response, StatusCode};
 use axum::response::IntoResponse;
-use tokio::net::TcpListener;
 use tokio::sync::{Notify, watch};
 use tokio::task::JoinHandle;
 use tower::ServiceExt;
 
 use crate::UiExpiry;
 use crate::reserved::{
-    APP_ICON_PATH, BASE_STYLE_PATH, RESERVED_PATH_PREFIX, SESSION_BLOB_PATH_PREFIX,
-    SESSION_END_PATH, SESSION_RUNTIME_PATH,
+    APP_ICON_PATH, BASE_STYLE_PATH, RESERVED_PATH_PREFIX, SESSION_BYTES_PATH_PREFIX,
+    SESSION_BYTES_SOCKET_PATH, SESSION_END_PATH, SESSION_RUNTIME_PATH, SESSION_SNAPSHOT_PATH,
 };
-use crate::runtime::{
-    DEFAULT_UI_RUNTIME_CALL_CAPACITY, DEFAULT_UI_RUNTIME_EVENT_CAPACITY, UiSessionRuntime,
-    UiSessionRuntimeCloser, UiSessionRuntimeMount,
-};
+use crate::runtime::{UiSessionRuntime, UiSessionRuntimeCloser, UiSessionRuntimeMount};
 use crate::{
-    Error, OriginDecision, Result, UiAccessToken, UiAppIcon, UiBlobPolicy, UiSecurityPolicy,
+    Error, OriginDecision, Result, UiAccessToken, UiAppIcon, UiRuntimeOptions, UiSecurityPolicy,
 };
 
 /// Many UI sessions behind one entry point, with no listener of its own.
@@ -63,6 +60,7 @@ use crate::{
 /// # }
 /// ```
 pub struct UiMount {
+    private: Option<Carrier>,
     /// Where a browser reaches this mount, prefix included. Always ends in `/`,
     /// because that is what makes a page's relative asset references resolve.
     base_url: String,
@@ -73,7 +71,7 @@ pub struct UiMount {
 
 /// One listener that hosts many UI sessions.
 ///
-/// This is a [`UiMount`] with a port of its own: AFUI binds, AFUI serves, and
+/// This owns the listener for a [`UiMount`] on IP, Unix or memory streams, and
 /// the caller does nothing but attach sessions. A Provider that already has a
 /// listener and a router wants the mount by itself.
 ///
@@ -81,7 +79,7 @@ pub struct UiMount {
 /// container with one mapped port, a machine behind a firewall, a tunnel.
 pub struct UiHost {
     mount: UiMount,
-    local_addr: SocketAddr,
+    local_addr: Option<SocketAddr>,
     shutdown_tx: watch::Sender<bool>,
     server_task: Mutex<Option<JoinHandle<Result<()>>>>,
 }
@@ -90,13 +88,44 @@ pub struct UiHost {
 /// Dropping the wait must cancel the task rather than detach it.
 struct ShutdownTask(JoinHandle<Result<()>>);
 
+enum Carrier {
+    Memory(Arc<dyn crate::transport::Dialer>),
+    Unix {
+        identity: (u64, u64),
+        node_slug: String,
+    },
+}
+
+/// Logical HTTP origin shared by private carriers. Never resolved through DNS.
+pub const PRIVATE_PROVIDER_ORIGIN: &str = "http://provider.invalid/";
+
+fn runtime() -> Result<tokio::runtime::Handle> {
+    tokio::runtime::Handle::try_current().map_err(|_| Error::RuntimeUnavailable)
+}
+
 impl Drop for ShutdownTask {
     fn drop(&mut self) {
         self.0.abort();
     }
 }
 
-type SessionRegistry = Arc<Mutex<HashMap<String, MountedSession>>>;
+#[derive(Default)]
+struct Routes {
+    closed: bool,
+    entries: HashMap<String, MountedSession>,
+}
+impl std::ops::Deref for Routes {
+    type Target = HashMap<String, MountedSession>;
+    fn deref(&self) -> &Self::Target {
+        &self.entries
+    }
+}
+impl std::ops::DerefMut for Routes {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.entries
+    }
+}
+type SessionRegistry = Arc<Mutex<Routes>>;
 
 /// What the host needs to serve one session. Deliberately not generic over the
 /// session's result type: the host routes bytes, and only the waiting caller
@@ -127,6 +156,60 @@ struct MountedSession {
     /// the Provider is still streaming — an event stream, a long poll — ends
     /// on it, because removing the entry only stops *new* requests.
     ended: Arc<watch::Sender<bool>>,
+    subject: Option<String>,
+    declaration: Option<crate::UiSurfaceDeclaration>,
+    snapshot_fn: Option<crate::snapshot::SnapshotFn>,
+}
+
+/// Everything a session brings to a mount besides its credential.
+pub(crate) struct SessionMount {
+    pub(crate) policy: UiSecurityPolicy,
+    pub(crate) app_icon: Option<UiAppIcon>,
+    pub(crate) runtime: Option<UiSessionRuntimeMount>,
+    pub(crate) router: Router,
+    pub(crate) subject: Option<String>,
+    pub(crate) declaration: Option<crate::UiSurfaceDeclaration>,
+    pub(crate) snapshot_fn: Option<crate::snapshot::SnapshotFn>,
+}
+
+impl MountedSession {
+    /// `external` marks a credential whose lifetime belongs to the host
+    /// process rather than to a session waiting on an outcome.
+    fn new(token: UiAccessToken, parts: SessionMount, external: bool) -> Self {
+        let (runtime_endpoint, runtime_closer) = match parts.runtime {
+            Some(runtime) => (Some(runtime.endpoint), Some(runtime.closer)),
+            None => (None, None),
+        };
+        Self {
+            token,
+            policy: parts.policy,
+            router: parts.router,
+            app_icon: parts.app_icon,
+            close: Arc::new(Notify::new()),
+            runtime_endpoint,
+            runtime_closer,
+            external,
+            launch: None,
+            ended: Arc::new(watch::channel(false).0),
+            subject: parts.subject,
+            declaration: parts.declaration,
+            snapshot_fn: parts.snapshot_fn,
+        }
+    }
+}
+
+/// Make `mounted` reachable under `secret`.
+fn insert_mounted(
+    sessions: &SessionRegistry,
+    secret: String,
+    mounted: MountedSession,
+) -> Result<()> {
+    let mut routes = sessions.lock().map_err(|_| Error::SessionRuntimeBusy)?;
+    if routes.closed {
+        return Err(Error::SessionRuntimeClosed);
+    }
+    routes.insert(secret, mounted);
+    Ok(())
 }
 
 /// Removes a session from its host when the session ends.
@@ -223,6 +306,10 @@ impl EndsWithMount {
     }
 }
 
+pub(crate) fn revoked_body() -> axum::Error {
+    axum::Error::new(std::io::Error::from(std::io::ErrorKind::ConnectionAborted))
+}
+
 impl HttpBody for EndsWithMount {
     type Data = Bytes;
     type Error = axum::Error;
@@ -237,7 +324,7 @@ impl HttpBody for EndsWithMount {
         };
         if body.ended.as_mut().poll(context).is_ready() {
             body.inner = None;
-            return std::task::Poll::Ready(None);
+            return std::task::Poll::Ready(Some(Err(revoked_body())));
         }
         std::pin::Pin::new(inner).poll_frame(context)
     }
@@ -253,7 +340,98 @@ impl HttpBody for EndsWithMount {
     }
 }
 
+impl UiHost {
+    /// Select the launcher-required carrier or bind a loopback listener.
+    pub async fn from_env() -> Result<Self> {
+        let file = crate::UiLaunchFile::from_env()?;
+        Self::for_transport(file.as_ref().and_then(|f| f.hosted_transport.as_ref())).await
+    }
+
+    pub(crate) async fn for_transport(
+        transport: Option<&crate::UiHostedTransport>,
+    ) -> Result<Self> {
+        match transport {
+            Some(required) => Self::hosted(required),
+            None => Self::bind_local().await,
+        }
+    }
+
+    /// Own one private listener shared by all sessions attached to this host.
+    pub fn hosted(transport: &crate::UiHostedTransport) -> Result<Self> {
+        runtime()?;
+        transport.check()?;
+        #[cfg(unix)]
+        match transport {
+            crate::UiHostedTransport::Unix { directory_path } => {
+                let listener = crate::transport::PrivateUnixListener::bind(directory_path)?;
+                let mut mount = UiMount::new(PRIVATE_PROVIDER_ORIGIN)?;
+                mount.private = Some(Carrier::Unix {
+                    identity: listener.identity(),
+                    node_slug: listener.node_slug().to_owned(),
+                });
+                Self::serve(mount, None, Box::new(listener))
+            }
+        }
+        #[cfg(not(unix))]
+        Err(Error::TransportUnsupported)
+    }
+
+    /// Serve on in-process streams without a filesystem or IP listener.
+    pub fn in_process() -> Result<Self> {
+        let mut mount = UiMount::new(PRIVATE_PROVIDER_ORIGIN)?;
+        let origin = url::Url::parse(PRIVATE_PROVIDER_ORIGIN)
+            .map_err(|_| Error::EndpointInvalid)?
+            .origin();
+        let (dialer, listener) = crate::transport::memory_channel(origin);
+        mount.private = Some(Carrier::Memory(dialer));
+        Self::serve(mount, None, listener)
+    }
+}
+
 impl UiMount {
+    /// Resolve only a live credential on this particular in-process mount.
+    pub(crate) fn local_dialer(
+        &self,
+        endpoint: &crate::UiSessionEndpoint,
+    ) -> Result<Arc<dyn crate::transport::Dialer>> {
+        if let crate::UiSessionEndpoint::Memory {
+            base_url,
+            access_secret,
+        } = endpoint
+            && *base_url == self.base_url
+            && let Some(Carrier::Memory(dialer)) = self.private.as_ref()
+            && lookup(&self.sessions, access_secret).is_some_and(|m| m.token.accepts(access_secret))
+        {
+            return Ok(dialer.clone());
+        }
+        Err(Error::EndpointMismatch)
+    }
+
+    pub(crate) fn private_endpoint(
+        &self,
+        token: &UiAccessToken,
+    ) -> Option<crate::UiSessionEndpoint> {
+        let carrier = self.private.as_ref()?;
+        let base_url = self.base_url.clone();
+        let access_secret = token.secret().expose_secret().to_owned();
+        Some(match carrier {
+            Carrier::Memory(_) => crate::UiSessionEndpoint::Memory {
+                base_url,
+                access_secret,
+            },
+            Carrier::Unix {
+                identity,
+                node_slug,
+            } => crate::UiSessionEndpoint::Unix {
+                node_slug: node_slug.clone(),
+                device: identity.0,
+                inode: identity.1,
+                base_url,
+                access_secret,
+            },
+        })
+    }
+
     /// A mount reachable at `base_url`.
     ///
     /// `base_url` is where the caller's own server answers for this mount —
@@ -261,31 +439,21 @@ impl UiMount {
     /// missing trailing slash is added; a query or fragment is refused, because
     /// a session URL is built by appending to this.
     ///
-    /// Only `http://` is accepted. A session is reached over the loopback or
-    /// LAN address of the machine that created it, and both the registry's
-    /// liveness probe and `afui session serve` read that URL back on the
-    /// assumption that it is plain HTTP. A TLS terminator belongs in front of
-    /// the caller's listener, not in this string.
+    /// Only `http://` is accepted. The authority identifies the logical HTTP
+    /// origin. On private transports the matching dialer supplies the stream,
+    /// so the name need not resolve in DNS.
     pub fn new(base_url: impl AsRef<str>) -> Result<Self> {
         let supplied = base_url.as_ref();
         let invalid = || Error::InvalidBaseUrl {
             value: supplied.to_owned(),
         };
-        let rest = supplied.strip_prefix("http://").ok_or_else(invalid)?;
-        let (authority, path) = match rest.find('/') {
-            Some(boundary) => (&rest[..boundary], &rest[boundary..]),
-            None => (rest, "/"),
-        };
-        if authority.is_empty() || path.contains('?') || path.contains('#') {
-            return Err(invalid());
-        }
-        // A browser sends the name in lowercase whatever the link said, and
-        // the `Host` and `Origin` checks compare against this exact string.
-        let authority = authority.to_ascii_lowercase();
+        let supplied = format!("{}/", supplied.trim_end_matches('/'));
+        let url = crate::registry::endpoint_url(&supplied, true).map_err(|_| invalid())?;
         Ok(Self {
-            base_url: format!("http://{authority}{}/", path.trim_end_matches('/')),
-            authority,
-            sessions: Arc::new(Mutex::new(HashMap::new())),
+            private: None,
+            authority: url.authority().to_owned(),
+            base_url: url.into(),
+            sessions: Default::default(),
         })
     }
 
@@ -330,9 +498,32 @@ impl UiMount {
     /// its own middleware, and its own authentication are unaffected, because a
     /// session credential is checked here and never leaves.
     pub fn router(&self) -> Router {
-        Router::new()
-            .fallback(dispatch)
-            .with_state(Arc::clone(&self.sessions))
+        self.router_at("")
+    }
+
+    fn router_at(&self, prefix: &str) -> Router {
+        Router::new().fallback(dispatch).with_state(DispatchState {
+            prefix: Arc::from(prefix),
+            sessions: Arc::clone(&self.sessions),
+        })
+    }
+
+    /// Drive the mount on caller-supplied streams, including its path prefix.
+    /// Resolving `shutdown` stops accepting streams and drains HTTP requests.
+    pub fn serve_on<F: std::future::Future<Output = ()> + Send + 'static>(
+        &self,
+        listener: Box<dyn crate::transport::Listener>,
+        shutdown: F,
+    ) -> impl std::future::Future<Output = Result<()>> + Send + 'static + use<F> {
+        let prefix = self.base_url["http://".len() + self.authority.len()..].trim_end_matches('/');
+        let router = self.router_at(prefix);
+        async move {
+            let (listener, app) = http_service(listener, router);
+            axum::serve(listener, app)
+                .with_graceful_shutdown(shutdown)
+                .await
+                .map_err(Error::Io)
+        }
     }
 
     /// The URL every session on this mount is built from. Always ends in `/`.
@@ -348,57 +539,32 @@ impl UiMount {
         &self.authority
     }
 
-    /// How many sessions are currently reachable on this mount.
+    /// How many credentials are currently reachable on this mount: every
+    /// attached session, and every credential issued through a
+    /// [`UiMountAccess`] from it, since both are served by the same dispatch.
     #[must_use]
     pub fn session_count(&self) -> usize {
-        self.sessions
-            .lock()
-            .map(|sessions| sessions.len())
-            .unwrap_or(0)
+        self.sessions.lock().map_or(0, |sessions| sessions.len())
     }
 
     pub(crate) fn register(
         &self,
         token: &UiAccessToken,
-        policy: UiSecurityPolicy,
-        app_icon: Option<UiAppIcon>,
-        runtime: Option<UiSessionRuntimeMount>,
-        router: Router,
+        mut parts: SessionMount,
     ) -> Result<RegisteredSession> {
         let secret = token.secret().expose_secret().to_owned();
         // Pin the authority the URL actually names, so a rebound DNS name
         // pointing at this socket is refused without the Provider opting in.
-        let policy = policy.with_expected_host(self.authority.clone());
+        parts.policy = parts.policy.with_expected_host(self.authority.clone());
         let access_url = format!("{}{secret}/", self.base_url);
-        let close = Arc::new(Notify::new());
-        let (runtime_endpoint, runtime_closer) = match runtime {
-            Some(runtime) => (Some(runtime.endpoint), Some(runtime.closer)),
-            None => (None, None),
-        };
-        let window_url = runtime_endpoint.as_ref().map_or_else(
+        let window_url = parts.runtime.as_ref().map_or_else(
             || access_url.clone(),
-            |endpoint| crate::runtime::window_url(&access_url, endpoint),
+            |runtime| runtime.endpoint.window_url(&access_url),
         );
-        let mut sessions = self
-            .sessions
-            .lock()
-            .map_err(|_| Error::Io(std::io::Error::other("UI host registry is poisoned")))?;
-        sessions.insert(
-            secret.clone(),
-            MountedSession {
-                token: token.clone(),
-                policy,
-                router,
-                app_icon,
-                close: Arc::clone(&close),
-                runtime_endpoint,
-                runtime_closer: runtime_closer.clone(),
-                external: false,
-                launch: None,
-                ended: Arc::new(watch::channel(false).0),
-            },
-        );
-        drop(sessions);
+        let mounted = MountedSession::new(token.clone(), parts, false);
+        let close = Arc::clone(&mounted.close);
+        let runtime_closer = mounted.runtime_closer.clone();
+        insert_mounted(&self.sessions, secret.clone(), mounted)?;
         Ok(RegisteredSession {
             access_url,
             window_url,
@@ -485,7 +651,7 @@ impl UiMountAccess {
         self.issue_mounted(expiry, None)
     }
 
-    /// Mint one credential with its own typed AFUI session runtime.
+    /// Mint one credential with its own AFUI session runtime.
     ///
     /// This is the long-lived-listener counterpart of
     /// [`crate::UiSession::with_runtime`]. The returned runtime belongs only
@@ -494,83 +660,23 @@ impl UiMountAccess {
     /// [`UiSessionRuntime::recv`]. Expiry does so on its own clock: a
     /// credential that lapses while the listener is otherwise quiet is reaped
     /// when it lapses, not when the next unrelated call happens to look.
-    pub fn issue_with_runtime<Action, Reply, SurfaceState>(
+    pub fn issue_with_runtime(
         &self,
         expiry: UiExpiry,
-    ) -> Result<(
-        UiMountCredential,
-        UiSessionRuntime<Action, Reply, SurfaceState>,
-    )> {
-        self.issue_with_runtime_capacities(
-            expiry,
-            DEFAULT_UI_RUNTIME_CALL_CAPACITY,
-            DEFAULT_UI_RUNTIME_EVENT_CAPACITY,
-        )
+    ) -> Result<(UiMountCredential, UiSessionRuntime)> {
+        self.issue_with_runtime_options(expiry, UiRuntimeOptions::default())
     }
 
-    /// Mint a runtime-backed credential with explicit bounded capacities.
-    pub fn issue_with_runtime_capacities<Action, Reply, SurfaceState>(
+    /// Mint a runtime-backed credential with explicit runtime options.
+    pub fn issue_with_runtime_options(
         &self,
         expiry: UiExpiry,
-        call_capacity: usize,
-        event_capacity: usize,
-    ) -> Result<(
-        UiMountCredential,
-        UiSessionRuntime<Action, Reply, SurfaceState>,
-    )> {
-        self.issue_runtime(expiry, call_capacity, event_capacity, None)
-    }
-
-    /// Mint one runtime-backed credential with AFUI-managed byte bodies.
-    pub fn issue_with_runtime_and_blobs<Action, Reply, SurfaceState>(
-        &self,
-        expiry: UiExpiry,
-        blob_policy: UiBlobPolicy,
-    ) -> Result<(
-        UiMountCredential,
-        UiSessionRuntime<Action, Reply, SurfaceState>,
-    )> {
-        self.issue_with_runtime_capacities_and_blobs(
-            expiry,
-            DEFAULT_UI_RUNTIME_CALL_CAPACITY,
-            DEFAULT_UI_RUNTIME_EVENT_CAPACITY,
-            blob_policy,
-        )
-    }
-
-    /// Mint a blob-enabled runtime credential with explicit bounded capacities.
-    pub fn issue_with_runtime_capacities_and_blobs<Action, Reply, SurfaceState>(
-        &self,
-        expiry: UiExpiry,
-        call_capacity: usize,
-        event_capacity: usize,
-        blob_policy: UiBlobPolicy,
-    ) -> Result<(
-        UiMountCredential,
-        UiSessionRuntime<Action, Reply, SurfaceState>,
-    )> {
-        self.issue_runtime(expiry, call_capacity, event_capacity, Some(blob_policy))
-    }
-
-    fn issue_runtime<Action, Reply, SurfaceState>(
-        &self,
-        expiry: UiExpiry,
-        call_capacity: usize,
-        event_capacity: usize,
-        blob_policy: Option<UiBlobPolicy>,
-    ) -> Result<(
-        UiMountCredential,
-        UiSessionRuntime<Action, Reply, SurfaceState>,
-    )> {
+        options: UiRuntimeOptions,
+    ) -> Result<(UiMountCredential, UiSessionRuntime)> {
         if self.policy.page_allows_runtime() == Some(false) {
             return Err(Error::SessionRuntimeUnreachable);
         }
-        let (runtime, mounted) = match blob_policy {
-            Some(policy) => {
-                UiSessionRuntime::bounded_with_blob_policy(call_capacity, event_capacity, policy)?
-            }
-            None => UiSessionRuntime::bounded(call_capacity, event_capacity)?,
-        };
+        let (runtime, mounted) = UiSessionRuntime::new(options)?;
         let credential = self.issue_mounted(expiry, Some(mounted))?;
         Ok((credential, runtime))
     }
@@ -584,37 +690,24 @@ impl UiMountAccess {
         let token = UiAccessToken::issue(expiry)?;
         let secret = token.secret().expose_secret().to_owned();
         let access_url = format!("{}{secret}/", self.base_url);
-        let (runtime_endpoint, runtime_closer) = match runtime {
-            Some(runtime) => (Some(runtime.endpoint), Some(runtime.closer)),
-            None => (None, None),
+        let parts = SessionMount {
+            policy: self
+                .policy
+                .clone()
+                .with_expected_host(self.authority.clone()),
+            app_icon: self.app_icon.clone(),
+            runtime,
+            router: self.router.clone(),
+            subject: None,
+            declaration: None,
+            snapshot_fn: None,
         };
-        let mut sessions = self
-            .sessions
-            .lock()
-            .map_err(|_| Error::Io(std::io::Error::other("UI host registry is poisoned")))?;
-        sessions.insert(
+        insert_mounted(
+            &self.sessions,
             secret.clone(),
-            MountedSession {
-                token,
-                policy: self
-                    .policy
-                    .clone()
-                    .with_expected_host(self.authority.clone()),
-                router: self.router.clone(),
-                app_icon: self.app_icon.clone(),
-                close: Arc::new(Notify::new()),
-                runtime_endpoint,
-                runtime_closer,
-                external: true,
-                launch: None,
-                ended: Arc::new(watch::channel(false).0),
-            },
-        );
-        let watched = sessions.get(&secret).map(|mounted| mounted.token.clone());
-        drop(sessions);
-        if let Some(token) = watched {
-            watch_expiry(Arc::clone(&self.sessions), token, secret.clone());
-        }
+            MountedSession::new(token.clone(), parts, true),
+        )?;
+        watch_expiry(Arc::clone(&self.sessions), token, secret.clone());
         Ok(UiMountCredential { secret, access_url })
     }
 
@@ -672,10 +765,9 @@ impl UiMountAccess {
     #[must_use]
     pub fn live_count(&self) -> usize {
         self.reap();
-        self.sessions
-            .lock()
-            .map(|sessions| sessions.values().filter(|mounted| mounted.external).count())
-            .unwrap_or(0)
+        self.sessions.lock().map_or(0, |sessions| {
+            sessions.values().filter(|mounted| mounted.external).count()
+        })
     }
 
     /// Drop every credential that has lapsed or been revoked.
@@ -697,10 +789,55 @@ impl UiMountAccess {
     }
 }
 
+impl std::ops::Deref for UiHost {
+    type Target = UiMount;
+
+    fn deref(&self) -> &UiMount {
+        &self.mount
+    }
+}
+
 impl UiHost {
     /// Bind a host on `bind_ip`, letting the OS choose the port.
     pub async fn bind(bind_ip: IpAddr) -> Result<Self> {
-        Self::bind_to(SocketAddr::new(bind_ip, 0)).await
+        Self::bind_with_listener(bind_ip, &TcpListenerFactory).await
+    }
+
+    /// Bind a host through the application's listener factory.
+    pub async fn bind_with_listener(
+        bind_ip: IpAddr,
+        factory: &dyn ListenerFactory,
+    ) -> Result<Self> {
+        let listener = factory
+            .bind(SocketAddr::new(bind_ip, 0))
+            .map_err(Error::Io)?;
+        Self::from_listener(listener)
+    }
+
+    /// Serve sessions on an already reserved listener in the current Tokio runtime.
+    /// The listener must report the address to advertise to local clients.
+    pub fn from_listener(listener: Box<dyn crate::transport::IpListener>) -> Result<Self> {
+        let local_addr = listener.local_addr().map_err(Error::Io)?;
+        let mount = UiMount::new(format!("http://{local_addr}/"))?;
+        Self::serve(mount, Some(local_addr), listener)
+    }
+
+    fn serve(
+        mount: UiMount,
+        local_addr: Option<SocketAddr>,
+        listener: Box<dyn crate::transport::Listener>,
+    ) -> Result<Self> {
+        let (shutdown_tx, shutdown_rx) = watch::channel(false);
+        let server_task = runtime()?.spawn(mount.serve_on(listener, async move {
+            let mut shutdown_rx = shutdown_rx;
+            let _ = shutdown_rx.wait_for(|stop| *stop).await;
+        }));
+        Ok(Self {
+            mount,
+            local_addr,
+            shutdown_tx,
+            server_task: Mutex::new(Some(server_task)),
+        })
     }
 
     /// Bind a host on loopback with an OS-chosen port.
@@ -709,32 +846,6 @@ impl UiHost {
     /// machine and nowhere else.
     pub async fn bind_local() -> Result<Self> {
         Self::bind(IpAddr::V4(Ipv4Addr::LOCALHOST)).await
-    }
-
-    pub async fn bind_to(address: SocketAddr) -> Result<Self> {
-        let listener = TcpListener::bind(address).await.map_err(Error::Io)?;
-        let local_addr = listener.local_addr().map_err(Error::Io)?;
-        let mount = UiMount::new(format!("http://{local_addr}/"))?;
-        let app = mount.router();
-        let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
-        let server_task = tokio::spawn(async move {
-            axum::serve(listener, app)
-                .with_graceful_shutdown(async move {
-                    while !*shutdown_rx.borrow() {
-                        if shutdown_rx.changed().await.is_err() {
-                            break;
-                        }
-                    }
-                })
-                .await
-                .map_err(Error::Io)
-        });
-        Ok(Self {
-            mount,
-            local_addr,
-            shutdown_tx,
-            server_task: Mutex::new(Some(server_task)),
-        })
     }
 
     /// Advertise a different authority than the one bound.
@@ -748,48 +859,35 @@ impl UiHost {
         // Lowercase for the same reason `UiMount::new` does: it is what a
         // browser puts in `Host`.
         let host = host.into().to_ascii_lowercase();
-        let authority = crate::lan::authority_with_port(&host, self.local_addr.port());
+        let Some(addr) = self.local_addr else {
+            return self;
+        };
+        let authority = crate::lan::authority_with_port(&host, addr.port());
         self.mount.base_url = format!("http://{authority}/");
         self.mount.authority = authority;
         self
     }
 
     #[must_use]
-    pub fn local_addr(&self) -> SocketAddr {
+    pub fn local_addr(&self) -> Option<SocketAddr> {
         self.local_addr
     }
 
-    /// The authority that appears in every session URL this host hands out.
-    #[must_use]
-    pub fn authority(&self) -> &str {
-        self.mount.authority()
-    }
-
-    /// How many sessions are currently reachable on this host.
-    #[must_use]
-    pub fn session_count(&self) -> usize {
-        self.mount.session_count()
-    }
-
-    /// The mount this host serves. A host owns exactly one.
-    pub(crate) fn mount(&self) -> &UiMount {
-        &self.mount
-    }
-
-    /// Serve one router under credentials this process issues and revokes
-    /// itself — see [`UiMount::external_access`].
-    #[must_use]
-    pub fn external_access(
-        &self,
-        router: Router,
-        policy: UiSecurityPolicy,
-        app_icon: Option<UiAppIcon>,
-    ) -> UiMountAccess {
-        self.mount.external_access(router, policy, app_icon)
+    fn withdraw(&self) {
+        let mut routes = crate::lock(&self.mount.sessions);
+        routes.closed = true;
+        let entries = std::mem::take(&mut routes.entries);
+        drop(routes);
+        for mounted in entries.into_values() {
+            mounted.token.revoke();
+            mounted.close.notify_one();
+            mounted.withdraw();
+        }
     }
 
     /// Stop the listener. Mounted sessions stop being reachable.
     pub async fn shutdown(&self) -> Result<()> {
+        self.withdraw();
         let _ignored = self.shutdown_tx.send(true);
         let task = self
             .server_task
@@ -810,6 +908,7 @@ impl UiHost {
 
 impl Drop for UiHost {
     fn drop(&mut self) {
+        self.withdraw();
         let _ignored = self.shutdown_tx.send(true);
         if let Ok(mut task) = self.server_task.lock()
             && let Some(task) = task.take()
@@ -824,10 +923,23 @@ impl Drop for UiHost {
 /// A wrong, revoked, or expired credential is a 404 rather than a 401: there is
 /// no session there to authenticate against, and saying otherwise would confirm
 /// that this port hosts one.
-async fn dispatch(State(sessions): State<SessionRegistry>, mut request: Request) -> Response<Body> {
-    let Some((secret, remainder)) = split_first_segment(request.uri().path()) else {
+#[derive(Clone)]
+struct DispatchState {
+    prefix: Arc<str>,
+    sessions: SessionRegistry,
+}
+
+async fn dispatch(State(state): State<DispatchState>, mut request: Request) -> Response<Body> {
+    let Some((secret, remainder)) = request
+        .uri()
+        .path()
+        .strip_prefix(state.prefix.as_ref())
+        .filter(|path| path.starts_with('/'))
+        .and_then(split_first_segment)
+    else {
         return StatusCode::NOT_FOUND.into_response();
     };
+    let sessions = state.sessions;
     let Some(mounted) = lookup(&sessions, &secret) else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -849,12 +961,17 @@ async fn dispatch(State(sessions): State<SessionRegistry>, mut request: Request)
     // route there first.
     if let Some(reserved) = reserved_route(&remainder) {
         if request.method() == Method::GET
-            && let Some(blob_id) = reserved.strip_prefix(SESSION_BLOB_PATH_PREFIX)
+            && let Some(bytes_id) = reserved.strip_prefix(SESSION_BYTES_PATH_PREFIX)
         {
-            let response = mounted.runtime_endpoint.as_ref().map_or_else(
-                || StatusCode::NOT_FOUND.into_response(),
-                |runtime| runtime.blob_response(blob_id),
-            );
+            let range = request
+                .headers()
+                .get(axum::http::header::RANGE)
+                .and_then(|value| value.to_str().ok())
+                .map(str::to_owned);
+            let response = match &mounted.runtime_endpoint {
+                Some(runtime) => runtime.bytes_response(bytes_id, range.as_deref()).await,
+                None => StatusCode::NOT_FOUND.into_response(),
+            };
             return with_headers(response, &mounted.policy);
         }
         let response = match (request.method(), reserved) {
@@ -904,16 +1021,63 @@ async fn dispatch(State(sessions): State<SessionRegistry>, mut request: Request)
                 mounted.close.notify_one();
                 StatusCode::NO_CONTENT.into_response()
             }
-            (&Method::GET, SESSION_RUNTIME_PATH) => match mounted.runtime_endpoint {
-                Some(endpoint) => {
-                    rewrite_path(&mut request, "/");
-                    match endpoint.router().oneshot(request).await {
-                        Ok(response) => response,
-                        Err(infallible) => match infallible {},
+            (&Method::POST, SESSION_SNAPSHOT_PATH) => {
+                let subject = mounted.subject.as_deref().unwrap_or("Session");
+                let endpoint = mounted.runtime_endpoint.as_ref();
+                let provider = mounted
+                    .snapshot_fn
+                    .as_ref()
+                    .map_or_default(|callback| callback());
+                let declaration = mounted.declaration;
+                let data = provider
+                    .data
+                    .or_else(|| endpoint.map(|endpoint| endpoint.retained_snapshot()));
+                let view = provider
+                    .body_html
+                    .map(|body| crate::snapshot::UiSnapshotDocument {
+                        media_type: "text/html".into(),
+                        content: crate::snapshot::wrap_html_document(subject, &body),
+                    });
+                let state = provider.state;
+                let relaunch = provider.relaunch;
+                let snapshot = crate::snapshot::UiSnapshot {
+                    taken_epoch_ms: crate::clock::epoch_millis(),
+                    declaration,
+                    data,
+                    view,
+                    restore: if state.is_some() || relaunch.is_some() {
+                        Some(crate::snapshot::RestoreConfig { state, relaunch })
+                    } else {
+                        None
+                    },
+                };
+                let json = serde_json::to_string(&snapshot).unwrap_or_default();
+                (
+                    [(
+                        axum::http::header::CONTENT_TYPE,
+                        axum::http::HeaderValue::from_static("application/json"),
+                    )],
+                    json,
+                )
+                    .into_response()
+            }
+            (&Method::GET, SESSION_RUNTIME_PATH | SESSION_BYTES_SOCKET_PATH) => {
+                match mounted.runtime_endpoint {
+                    Some(endpoint) => {
+                        let inner = if reserved == SESSION_BYTES_SOCKET_PATH {
+                            "/bytes"
+                        } else {
+                            "/"
+                        };
+                        rewrite_path(&mut request, inner);
+                        match endpoint.router().oneshot(request).await {
+                            Ok(response) => response,
+                            Err(infallible) => match infallible {},
+                        }
                     }
+                    None => StatusCode::NOT_FOUND.into_response(),
                 }
-                None => StatusCode::NOT_FOUND.into_response(),
-            },
+            }
             _ => StatusCode::NOT_FOUND.into_response(),
         };
         return with_headers(response, &mounted.policy);
@@ -973,8 +1137,7 @@ fn watch_expiry(sessions: SessionRegistry, token: UiAccessToken, secret: String)
         loop {
             let present = sessions
                 .lock()
-                .map(|sessions| sessions.contains_key(&secret))
-                .unwrap_or(false);
+                .is_ok_and(|sessions| sessions.contains_key(&secret));
             if !present {
                 return;
             }
@@ -1013,6 +1176,9 @@ fn lookup(sessions: &SessionRegistry, secret: &str) -> Option<MountedSession> {
         external: mounted.external,
         launch: mounted.launch.clone(),
         ended: Arc::clone(&mounted.ended),
+        subject: mounted.subject.clone(),
+        declaration: mounted.declaration.clone(),
+        snapshot_fn: mounted.snapshot_fn.clone(),
     })
 }
 
@@ -1083,7 +1249,7 @@ mod tests {
     async fn cancelling_shutdown_does_not_detach_the_server_task() {
         let host = Arc::new(UiHost {
             mount: UiMount::new("http://127.0.0.1:1/").unwrap(),
-            local_addr: "127.0.0.1:1".parse().unwrap(),
+            local_addr: Some("127.0.0.1:1".parse().unwrap()),
             shutdown_tx: watch::channel(false).0,
             server_task: Mutex::new(None),
         });
@@ -1157,11 +1323,11 @@ mod tests {
             .with_advertised_host("192.168.1.4");
         assert_eq!(
             host.authority(),
-            format!("192.168.1.4:{}", host.local_addr().port())
+            format!("192.168.1.4:{}", host.local_addr().unwrap().port())
         );
         assert_eq!(
             host.mount.base_url(),
-            format!("http://192.168.1.4:{}/", host.local_addr().port())
+            format!("http://192.168.1.4:{}/", host.local_addr().unwrap().port())
         );
     }
 
@@ -1175,7 +1341,7 @@ mod tests {
             .with_advertised_host("Reviewer-Box.local");
         assert_eq!(
             host.authority(),
-            format!("reviewer-box.local:{}", host.local_addr().port())
+            format!("reviewer-box.local:{}", host.local_addr().unwrap().port())
         );
         let mount = UiMount::new("http://Reviewer-Box.local:8080/UI").unwrap();
         assert_eq!(mount.authority(), "reviewer-box.local:8080");
@@ -1205,6 +1371,8 @@ mod tests {
         for supplied in [
             "https://example.com/ui/",
             "http:///ui/",
+            "http://reviewer.invalid:80/",
+            "http://user@reviewer.invalid/",
             "127.0.0.1:8080/ui/",
             "http://127.0.0.1:8080/ui/?tenant=1",
             "http://127.0.0.1:8080/ui/#top",

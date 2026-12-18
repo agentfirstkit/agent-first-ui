@@ -1,12 +1,15 @@
 //! A session that only names a UI something else already serves.
 //!
-//! In its own test binary because it sets `AFUI_CONFIG_DIR`, which is process
+//! In its own test binary because it sets `AFUI_LAUNCH_FILE`, which is process
 //! global — sharing a binary with other tests would let them race over it.
 
 // Every session affordance this drives is behind `session`, so a guard-tier
 // build has nothing here to compile.
-#![cfg(feature = "session")]
+#![cfg(feature = "web")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+#[path = "support/launch.rs"]
+mod launch;
 
 use agent_first_ui::{UiUpstream, list_sessions};
 use axum::Router;
@@ -64,7 +67,7 @@ async fn status(url: &str) -> u16 {
 async fn an_upstream_is_listed_like_any_session_and_keeps_working_after_it_is_withdrawn() {
     let root = tempfile::tempdir().unwrap();
     // SAFETY: this binary contains exactly one test, so nothing races here.
-    unsafe { std::env::set_var("AFUI_CONFIG_DIR", root.path()) };
+    unsafe { std::env::set_var("AFUI_LAUNCH_FILE", launch::configuration(root.path())) };
 
     assert!(list_sessions().unwrap().is_empty());
 
@@ -85,13 +88,13 @@ async fn an_upstream_is_listed_like_any_session_and_keeps_working_after_it_is_wi
     let listed = list_sessions().unwrap();
     assert_eq!(listed.len(), 1, "{listed:#?}");
     let entry = &listed[0];
-    assert_eq!(entry.provider_id, "remote");
-    assert_eq!(entry.ui_kind, "takeover");
+    assert_eq!(entry.provider_slug, "remote");
+    assert_eq!(entry.ui_kind_slug, "takeover");
     assert_eq!(entry.subject.as_deref(), Some("captcha wall"));
     assert_eq!(entry.session_id, announced.metadata().session_id.as_str());
     // The announced address, query included: the credential lives there, and an
     // entry that dropped it would name a URL that answers 401.
-    assert_eq!(entry.access_url_secret, panel_url);
+    assert_eq!(entry.endpoint.logical_url_secret().unwrap(), panel_url);
     // The announcing process, which is the only thing bounding this session's
     // life — its host belongs to somebody else and outlives it.
     assert_eq!(entry.owner_pid, std::process::id());

@@ -1,0 +1,343 @@
+{
+  "title": "Worker inspector",
+  "default_panel": "inspector",
+  "panels": {
+    "inspector": [
+      {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Section",
+              "children": [
+                "title",
+                "status_row",
+                "updated",
+                "counts",
+                "rollout",
+                "indexing",
+                "workers",
+                "events"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "title",
+              "component": "Text",
+              "heading": 1,
+              "text": "Worker inspector"
+            },
+            {
+              "id": "status_row",
+              "component": "Section",
+              "children": [
+                "status_badge",
+                "status_text"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "status_badge",
+              "component": "Badge",
+              "level": {
+                "@path": "/summary/level"
+              },
+              "text": {
+                "@path": "/summary/state"
+              }
+            },
+            {
+              "id": "status_text",
+              "component": "Text",
+              "text": "Fleet status"
+            },
+            {
+              "id": "updated",
+              "component": "Text",
+              "variant": "caption",
+              "text": {
+                "@call": "format_string",
+                "args": {
+                  "value": "Updated {when}",
+                  "with": {
+                    "when": {
+                      "@call": "format_date",
+                      "args": {
+                        "value": {
+                          "@path": "/summary/updated_at_rfc3339"
+                        },
+                        "style": "relative"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "counts",
+              "component": "FactList",
+              "facts": [
+                {
+                  "label": "Running",
+                  "value": {
+                    "@path": "/summary/running_count"
+                  }
+                },
+                {
+                  "label": "Queued",
+                  "value": {
+                    "@path": "/summary/queued_count"
+                  }
+                },
+                {
+                  "label": "Failed",
+                  "value": {
+                    "@path": "/summary/failed_count"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "rollout",
+              "component": "Progress",
+              "label": "Release 42 rollout",
+              "value": {
+                "@path": "/rollout/done_count"
+              },
+              "max": {
+                "@path": "/rollout/total_count"
+              }
+            },
+            {
+              "id": "indexing",
+              "component": "Progress",
+              "label": "Rebuilding the search index",
+              "visible": {
+                "@path": "/indexing/active"
+              }
+            },
+            {
+              "id": "workers",
+              "component": "Table",
+              "caption": "Workers",
+              "row_key": "id",
+              "rows": {
+                "@path": "/workers"
+              },
+              "columns": [
+                {
+                  "key": "name",
+                  "label": "Worker"
+                },
+                {
+                  "key": "state",
+                  "label": "State",
+                  "level": {
+                    "@item": "/level"
+                  }
+                },
+                {
+                  "key": "load_percent",
+                  "label": "Load",
+                  "align": "end",
+                  "text": {
+                    "@call": "format_quantity",
+                    "args": {
+                      "value": {
+                        "@item": "/load_percent"
+                      },
+                      "unit": "percent"
+                    }
+                  }
+                },
+                {
+                  "key": "memory_bytes",
+                  "label": "Memory",
+                  "align": "end",
+                  "text": {
+                    "@call": "format_quantity",
+                    "args": {
+                      "value": {
+                        "@item": "/memory_bytes"
+                      },
+                      "unit": "byte"
+                    }
+                  }
+                },
+                {
+                  "key": "last_seen_at_rfc3339",
+                  "label": "Last seen",
+                  "text": {
+                    "@call": "format_date",
+                    "args": {
+                      "value": {
+                        "@item": "/last_seen_at_rfc3339"
+                      },
+                      "style": "relative"
+                    }
+                  }
+                }
+              ],
+              "empty_text": "No workers have reported yet."
+            },
+            {
+              "id": "events",
+              "component": "Disclosure",
+              "title": "Recent events",
+              "children": [
+                "events_list"
+              ]
+            },
+            {
+              "id": "events_list",
+              "component": "List",
+              "children": {
+                "each": {
+                  "@path": "/events"
+                },
+                "component": "event_row"
+              },
+              "empty_text": "Nothing has happened recently."
+            },
+            {
+              "id": "event_row",
+              "component": "Item",
+              "title": {
+                "@call": "format_string",
+                "args": {
+                  "value": "{when}: {message}",
+                  "with": {
+                    "when": {
+                      "@call": "format_date",
+                      "args": {
+                        "value": {
+                          "@item": "/occurred_at_rfc3339"
+                        },
+                        "style": "relative"
+                      }
+                    },
+                    "message": {
+                      "@item": "/message"
+                    }
+                  }
+                }
+              },
+              "trailing": "event_badge"
+            },
+            {
+              "id": "event_badge",
+              "component": "Badge",
+              "level": {
+                "@item": "/level"
+              },
+              "text": {
+                "@item": "/severity"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "update_view": {
+          "content": [
+            "root"
+          ]
+        }
+      },
+      {
+        "update_data_model": {
+          "value": {
+            "summary": {
+              "state": "degraded",
+              "level": "warning",
+              "running_count": 3,
+              "queued_count": 42,
+              "failed_count": 1,
+              "updated_at_rfc3339": "2026-11-28T09:30:00Z"
+            },
+            "rollout": {
+              "done_count": 7,
+              "total_count": 12
+            },
+            "indexing": {
+              "active": true
+            },
+            "workers": [
+              {
+                "id": "w-01",
+                "name": "ingest-a",
+                "state": "running",
+                "level": "success",
+                "load_percent": 62,
+                "memory_bytes": 880803840,
+                "last_seen_at_rfc3339": "2026-11-28T09:29:40Z"
+              },
+              {
+                "id": "w-02",
+                "name": "ingest-b",
+                "state": "running",
+                "level": "success",
+                "load_percent": 48,
+                "memory_bytes": 612368384,
+                "last_seen_at_rfc3339": "2026-11-28T09:29:44Z"
+              },
+              {
+                "id": "w-03",
+                "name": "render-a",
+                "state": "degraded",
+                "level": "warning",
+                "load_percent": 97,
+                "memory_bytes": 2147483648,
+                "last_seen_at_rfc3339": "2026-11-28T09:28:10Z"
+              },
+              {
+                "id": "w-04",
+                "name": "render-b",
+                "state": "failed",
+                "level": "danger",
+                "load_percent": null,
+                "memory_bytes": null,
+                "last_seen_at_rfc3339": "2026-11-28T09:12:03Z"
+              }
+            ],
+            "events": [
+              {
+                "id": "e-3",
+                "occurred_at_rfc3339": "2026-11-28T09:28:10Z",
+                "severity": "warning",
+                "level": "warning",
+                "message": "render-a is above its load limit"
+              },
+              {
+                "id": "e-2",
+                "occurred_at_rfc3339": "2026-11-28T09:12:03Z",
+                "severity": "error",
+                "level": "danger",
+                "message": "render-b stopped answering"
+              },
+              {
+                "id": "e-1",
+                "occurred_at_rfc3339": "2026-11-28T09:00:00Z",
+                "severity": "info",
+                "level": "info",
+                "message": "Release 42 rollout started"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "update_data_model": {
+          "path": "/rollout/done_count",
+          "value": 8
+        }
+      },
+      {
+        "update_data_model": {
+          "path": "/summary/updated_at_rfc3339",
+          "value": "2026-11-28T09:30:15Z"
+        }
+      }
+    ]
+  }
+}

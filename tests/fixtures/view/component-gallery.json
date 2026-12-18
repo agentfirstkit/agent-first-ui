@@ -1,0 +1,924 @@
+{
+  "messages": [
+    {
+      "update_components": {
+        "components": [
+          {
+            "id": "root",
+            "component": "Section",
+            "children": [
+              "header",
+              "levels",
+              "handoff",
+              "overview_row",
+              "release_statuses",
+              "controls_heading",
+              "controls_row",
+              "gallery_banner",
+              "media_row",
+              "structure_row",
+              "quick_form"
+            ],
+            "title": "Content"
+          },
+          {
+            "id": "header",
+            "component": "Section",
+            "children": [
+              "brand",
+              "refresh_gallery"
+            ],
+            "title": "Content"
+          },
+          {
+            "id": "refresh_gallery",
+            "component": "Button",
+            "label": "Refresh gallery",
+            "icon": "refresh",
+            "icon_only": true,
+            "action": {
+              "event": {
+                "name": "refresh_gallery"
+              }
+            }
+          },
+          {
+            "id": "brand",
+            "component": "Section",
+            "children": [
+              "eyebrow",
+              "title",
+              "intro"
+            ],
+            "title": "Content"
+          },
+          {
+            "id": "eyebrow",
+            "component": "Text",
+            "text": "AFUI  /  CATALOG",
+            "variant": "caption"
+          },
+          {
+            "id": "title",
+            "component": "Text",
+            "text": "Component Studio",
+            "heading": 1
+          },
+          {
+            "id": "intro",
+            "component": "Text",
+            "text": "A considered tour of the building blocks behind an agent-made interface.",
+            "variant": "body"
+          },
+          {
+            "id": "overview_row",
+            "component": "Section",
+            "children": [
+              "feature_card",
+              "activity_card"
+            ],
+            "title": "Content"
+          },
+          {
+            "id": "feature_card",
+            "component": "Section",
+            "title": "Details",
+            "children": [
+              "feature_content"
+            ]
+          },
+          {
+            "id": "feature_content",
+            "component": "Section",
+            "children": [
+              "feature_image",
+              "gallery_avatar",
+              "feature_caption",
+              "feature_title",
+              "feature_copy",
+              "feature_action"
+            ],
+            "title": "Content"
+          },
+          {
+            "id": "feature_image",
+            "component": "Image",
+            "url": "asset:gallery-image",
+            "description": "Soft blue sky above a quiet green hillside",
+            "variant": "banner"
+          },
+          {
+            "id": "gallery_avatar",
+            "component": "Image",
+            "url": "asset:gallery-image",
+            "description": "Landscape avatar",
+            "variant": "avatar"
+          },
+          {
+            "id": "feature_caption",
+            "component": "Text",
+            "text": "FEATURED SURFACE  ·  01",
+            "variant": "caption"
+          },
+          {
+            "id": "feature_title",
+            "component": "Text",
+            "text": "A calmer way to review",
+            "heading": 2
+          },
+          {
+            "id": "feature_copy",
+            "component": "Text",
+            "text": "Bring focused content and useful actions together in one clear space.",
+            "variant": "body"
+          },
+          {
+            "id": "feature_action",
+            "component": "Button",
+            "variant": "primary",
+            "action": {
+              "event": {
+                "name": "open_overview",
+                "context": {}
+              }
+            },
+            "label": "Explore overview"
+          },
+          {
+            "id": "activity_card",
+            "component": "Section",
+            "title": "Details",
+            "children": [
+              "activity_content"
+            ]
+          },
+          {
+            "id": "activity_content",
+            "component": "Section",
+            "children": [
+              "activity_heading",
+              "activity_summary",
+              "activity_updated",
+              "activity_docs",
+              "activity_row",
+              "activity_list",
+              "workspace_facts",
+              "remove_archive"
+            ],
+            "title": "Content"
+          },
+          {
+            "id": "activity_heading",
+            "component": "Text",
+            "text": "Workspace pulse",
+            "heading": 2
+          },
+          {
+            "id": "activity_summary",
+            "component": "Text",
+            "text": "Everything is in good shape today.",
+            "variant": "body"
+          },
+          {
+            "id": "activity_updated",
+            "component": "Text",
+            "variant": "caption",
+            "text": {
+              "@call": "format_string",
+              "args": {
+                "value": "Checked {checked}, running for {elapsed}",
+                "with": {
+                  "checked": {
+                    "@call": "format_date",
+                    "args": {
+                      "value": {
+                        "@path": "/checked"
+                      },
+                      "style": "relative"
+                    }
+                  },
+                  "elapsed": {
+                    "@call": "format_elapsed",
+                    "args": {
+                      "since": {
+                        "@path": "/started"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "activity_docs",
+            "component": "Link",
+            "text": "Read the activity guide",
+            "url": "https://example.com/activity-guide"
+          },
+          {
+            "id": "activity_row",
+            "component": "Section",
+            "children": [
+              "activity_icon",
+              "activity_copy"
+            ],
+            "title": "Content"
+          },
+          {
+            "id": "activity_icon",
+            "component": "Icon",
+            "name": "check"
+          },
+          {
+            "id": "activity_copy",
+            "component": "Text",
+            "text": "3 items ready for review",
+            "variant": "body"
+          },
+          {
+            "id": "activity_list",
+            "component": "List",
+            "children": [
+              "activity_one",
+              "activity_two",
+              "activity_three"
+            ]
+          },
+          {
+            "id": "activity_one",
+            "component": "Item",
+            "title": "Design notes · updated just now"
+          },
+          {
+            "id": "activity_two",
+            "component": "Item",
+            "title": "Release checklist · 2 steps left"
+          },
+          {
+            "id": "activity_three",
+            "component": "Item",
+            "title": "Team brief · ready to share"
+          },
+          {
+            "id": "controls_heading",
+            "component": "Text",
+            "text": "Make it yours",
+            "heading": 2
+          },
+          {
+            "id": "controls_row",
+            "component": "Section",
+            "children": [
+              "form_card",
+              "preferences_card"
+            ],
+            "title": "Content"
+          },
+          {
+            "id": "form_card",
+            "component": "Section",
+            "title": "Details",
+            "children": [
+              "form_content"
+            ]
+          },
+          {
+            "id": "form_content",
+            "component": "Section",
+            "children": [
+              "form_title",
+              "form_copy",
+              "name_input",
+              "single_choice",
+              "form_options_row",
+              "slider",
+              "date_time",
+              "form_submit"
+            ],
+            "title": "Content"
+          },
+          {
+            "id": "form_title",
+            "component": "Text",
+            "text": "Quick preferences",
+            "heading": 3
+          },
+          {
+            "id": "form_copy",
+            "component": "Text",
+            "text": "A small sample of the interactive controls.",
+            "variant": "body"
+          },
+          {
+            "id": "name_input",
+            "component": "TextInput",
+            "label": "Your name",
+            "value": {
+              "@path": "/name"
+            },
+            "@checks": [
+              {
+                "condition": {
+                  "@call": "required",
+                  "args": {
+                    "value": {
+                      "@path": "/name"
+                    }
+                  }
+                },
+                "message": "Enter your name."
+              },
+              {
+                "condition": {
+                  "@call": "length",
+                  "args": {
+                    "value": {
+                      "@path": "/name"
+                    },
+                    "min": 2
+                  }
+                },
+                "message": "Use at least two characters."
+              }
+            ]
+          },
+          {
+            "id": "single_choice",
+            "component": "ChoiceInput",
+            "label": "Review pace",
+            "options": [
+              {
+                "label": "Focused",
+                "value": "focused"
+              },
+              {
+                "label": "Balanced",
+                "description": "Recommended for routine reviews",
+                "value": "balanced"
+              },
+              {
+                "label": "Thorough",
+                "value": "thorough"
+              }
+            ],
+            "value": {
+              "@path": "/pace"
+            }
+          },
+          {
+            "id": "form_options_row",
+            "component": "Section",
+            "children": [
+              "check",
+              "chips_choice"
+            ],
+            "title": "Content"
+          },
+          {
+            "id": "check",
+            "component": "BooleanInput",
+            "label": "Send me a daily summary",
+            "value": {
+              "@path": "/summary"
+            }
+          },
+          {
+            "id": "chips_choice",
+            "component": "ChoiceInput",
+            "label": "Workspace view",
+            "options": [
+              {
+                "label": "List",
+                "value": "list"
+              },
+              {
+                "label": "Cards",
+                "value": "cards"
+              }
+            ],
+            "value": {
+              "@path": "/view"
+            }
+          },
+          {
+            "id": "slider",
+            "component": "NumberInput",
+            "label": "Detail level",
+            "min": 0,
+            "max": 100,
+            "value": {
+              "@path": "/detail"
+            }
+          },
+          {
+            "id": "date_time",
+            "component": "DateTimeInput",
+            "label": "Next check-in",
+            "value": {
+              "@path": "/when"
+            },
+            "kind": "date_time"
+          },
+          {
+            "id": "form_submit",
+            "component": "Button",
+            "variant": "primary",
+            "action": {
+              "event": {
+                "name": "save_preferences",
+                "context": {
+                  "name": {
+                    "@path": "/name"
+                  }
+                }
+              }
+            },
+            "label": "Save preferences"
+          },
+          {
+            "id": "preferences_card",
+            "component": "Section",
+            "title": "Details",
+            "children": [
+              "preferences_content"
+            ]
+          },
+          {
+            "id": "preferences_content",
+            "component": "Section",
+            "children": [
+              "preferences_title",
+              "preferences_copy",
+              "multiple_choice",
+              "tabs_title",
+              "tabs",
+              "modal"
+            ],
+            "title": "Content"
+          },
+          {
+            "id": "preferences_title",
+            "component": "Text",
+            "text": "Choose what matters",
+            "heading": 3
+          },
+          {
+            "id": "preferences_copy",
+            "component": "Text",
+            "text": "Multiple selection works well for optional filters.",
+            "variant": "body"
+          },
+          {
+            "id": "multiple_choice",
+            "component": "ChoiceInput",
+            "label": "Show me",
+            "options": [
+              {
+                "label": "Updates",
+                "value": "updates"
+              },
+              {
+                "label": "Mentions",
+                "value": "mentions"
+              },
+              {
+                "label": "Milestones",
+                "value": "milestones"
+              }
+            ],
+            "value": {
+              "@path": "/filters"
+            },
+            "multiple": true
+          },
+          {
+            "id": "tabs_title",
+            "component": "Text",
+            "text": "A compact detail view",
+            "heading": 3
+          },
+          {
+            "id": "tabs",
+            "component": "Tabs",
+            "children": [
+              "tabs_tab_0",
+              "tabs_tab_1"
+            ]
+          },
+          {
+            "id": "tabs_tab_0",
+            "component": "Tab",
+            "title": "Overview",
+            "children": [
+              "tab_overview"
+            ]
+          },
+          {
+            "id": "tabs_tab_1",
+            "component": "Tab",
+            "title": "Details",
+            "children": [
+              "tab_details"
+            ]
+          },
+          {
+            "id": "tab_overview",
+            "component": "Text",
+            "text": "A focused summary keeps the next step easy to find.",
+            "variant": "body"
+          },
+          {
+            "id": "tab_details",
+            "component": "Text",
+            "text": "Details stay nearby without taking over the page.",
+            "variant": "body"
+          },
+          {
+            "id": "modal_trigger",
+            "component": "Button",
+            "action": {
+              "event": {
+                "name": "open_modal",
+                "context": {}
+              }
+            },
+            "label": "Preview a dialog"
+          },
+          {
+            "id": "media_row",
+            "component": "Section",
+            "children": [
+              "video_card",
+              "audio_card"
+            ],
+            "title": "Content"
+          },
+          {
+            "id": "video_card",
+            "component": "Section",
+            "title": "Details",
+            "children": [
+              "video_content"
+            ]
+          },
+          {
+            "id": "video_content",
+            "component": "Section",
+            "children": [
+              "video_title",
+              "video_copy",
+              "video"
+            ],
+            "title": "Content"
+          },
+          {
+            "id": "video_title",
+            "component": "Text",
+            "text": "Video",
+            "heading": 3
+          },
+          {
+            "id": "video_copy",
+            "component": "Text",
+            "text": "Native media control preview. No remote media is loaded.",
+            "variant": "caption"
+          },
+          {
+            "id": "video",
+            "component": "Video",
+            "url": "/"
+          },
+          {
+            "id": "audio_card",
+            "component": "Section",
+            "title": "Details",
+            "children": [
+              "audio_content"
+            ]
+          },
+          {
+            "id": "audio_content",
+            "component": "Section",
+            "children": [
+              "audio_title",
+              "audio_copy",
+              "audio"
+            ],
+            "title": "Content"
+          },
+          {
+            "id": "audio_title",
+            "component": "Text",
+            "text": "Audio player",
+            "heading": 3
+          },
+          {
+            "id": "audio_copy",
+            "component": "Text",
+            "text": "Playback control preview. No remote media is loaded.",
+            "variant": "caption"
+          },
+          {
+            "id": "audio",
+            "component": "AudioPlayer",
+            "url": "/",
+            "description": "Local renderer control preview"
+          },
+          {
+            "id": "modal",
+            "component": "Section",
+            "title": "Details",
+            "children": [
+              "modal_content"
+            ]
+          },
+          {
+            "id": "modal_content",
+            "component": "Section",
+            "title": "Details",
+            "children": [
+              "modal_copy"
+            ]
+          },
+          {
+            "id": "modal_copy",
+            "component": "Text",
+            "text": "A focused dialog keeps a short decision close to its trigger.",
+            "variant": "body"
+          },
+          {
+            "id": "levels",
+            "component": "Section",
+            "children": [
+              "neutral",
+              "info",
+              "success",
+              "warning",
+              "danger"
+            ],
+            "title": "Content"
+          },
+          {
+            "id": "neutral",
+            "component": "Badge",
+            "text": "Queued",
+            "level": "neutral"
+          },
+          {
+            "id": "info",
+            "component": "Badge",
+            "text": "In review",
+            "level": "info"
+          },
+          {
+            "id": "success",
+            "component": "Badge",
+            "text": "Ready",
+            "level": "success"
+          },
+          {
+            "id": "warning",
+            "component": "Badge",
+            "text": "Needs attention",
+            "level": "warning"
+          },
+          {
+            "id": "danger",
+            "component": "Badge",
+            "text": "Blocked",
+            "level": "danger"
+          },
+          {
+            "id": "gallery_banner",
+            "component": "Image",
+            "url": "asset:gallery-image",
+            "description": "Landscape banner",
+            "variant": "banner"
+          },
+          {
+            "id": "handoff",
+            "component": "Callout",
+            "level": "info",
+            "title": "Review window",
+            "text": "Changes received before Friday appear in this review."
+          },
+          {
+            "id": "workspace_facts",
+            "component": "FactList",
+            "facts": [
+              {
+                "label": "Workspace",
+                "value": "Review"
+              },
+              {
+                "label": "Reviewers",
+                "value": 3
+              }
+            ],
+            "visible": true,
+            "@metadata": {},
+            "@accessibility": {
+              "label": "Workspace facts"
+            }
+          },
+          {
+            "id": "remove_archive",
+            "component": "Button",
+            "label": "Clear archived entries",
+            "variant": "danger",
+            "confirm": {
+              "title": "Clear archive?",
+              "message": "Archived entries and their notes will be removed.",
+              "confirm_label": "Clear archive"
+            },
+            "action": {
+              "event": {
+                "name": "clear_archive"
+              }
+            }
+          },
+          {
+            "id": "release_statuses",
+            "component": "Table",
+            "columns": [
+              {
+                "key": "task",
+                "label": "Task"
+              },
+              {
+                "key": "status",
+                "label": "Status",
+                "text": {
+                  "@item": "/display"
+                },
+                "level": {
+                  "@item": "/level"
+                }
+              }
+            ],
+            "rows": [
+              {
+                "id": "layout",
+                "task": "Layout review",
+                "status": 1,
+                "display": "Queued",
+                "level": "warning"
+              },
+              {
+                "id": "manifest",
+                "task": "Manifest check",
+                "status": 2,
+                "display": "Accepted",
+                "level": "success"
+              }
+            ],
+            "row_key": "id",
+            "caption": "Review results"
+          },
+          {
+            "id": "structure_row",
+            "component": "Section",
+            "title": "Structure",
+            "children": [
+              "release_notes",
+              "release_snippet",
+              "release_more",
+              "upload_progress",
+              "release_menu"
+            ]
+          },
+          {
+            "id": "release_notes",
+            "component": "Markdown",
+            "text": "Release notes are written in **Markdown**, with `inline code` and lists:\n\n- Layout review\n- Manifest check"
+          },
+          {
+            "id": "release_snippet",
+            "component": "CodeBlock",
+            "label": "Manifest",
+            "language": "json",
+            "code": "{\n  \"name\": \"studio\",\n  \"version\": 2\n}"
+          },
+          {
+            "id": "release_more",
+            "component": "Disclosure",
+            "title": "More details",
+            "children": [
+              "release_more_text"
+            ]
+          },
+          {
+            "id": "release_more_text",
+            "component": "Text",
+            "text": "Details stay folded away until they are asked for."
+          },
+          {
+            "id": "upload_progress",
+            "component": "Progress",
+            "label": "Upload",
+            "value": 0.4
+          },
+          {
+            "id": "release_menu",
+            "component": "Menu",
+            "label": "More actions",
+            "children": [
+              "release_archive",
+              "release_share"
+            ]
+          },
+          {
+            "id": "release_archive",
+            "component": "Button",
+            "label": "Archive",
+            "action": {
+              "event": {
+                "name": "archive_release"
+              }
+            }
+          },
+          {
+            "id": "release_share",
+            "component": "Button",
+            "label": "Share",
+            "action": {
+              "event": {
+                "name": "share_release"
+              }
+            }
+          },
+          {
+            "id": "quick_form",
+            "component": "Form",
+            "primary_action": "quick_form_send",
+            "children": [
+              "quick_form_note",
+              "quick_form_files"
+            ]
+          },
+          {
+            "id": "quick_form_note",
+            "component": "TextInput",
+            "label": "Note",
+            "value": {
+              "@path": "/note"
+            }
+          },
+          {
+            "id": "quick_form_files",
+            "component": "FileInput",
+            "label": "Attachments",
+            "multiple": true,
+            "value": {
+              "@path": "/attachments"
+            }
+          },
+          {
+            "id": "quick_form_send",
+            "component": "Button",
+            "variant": "primary",
+            "label": "Send",
+            "action": {
+              "event": {
+                "name": "send_note",
+                "context": {
+                  "note": {
+                    "@path": "/note"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "update_view": {
+        "content": [
+          "root"
+        ]
+      }
+    },
+    {
+      "update_data_model": {
+        "value": {
+          "name": "",
+          "pace": "balanced",
+          "summary": true,
+          "view": "cards",
+          "detail": 68,
+          "when": "2026-11-16T10:30",
+          "filters": [
+            "updates",
+            "milestones"
+          ],
+          "checked": "2020-01-01T00:00:00Z",
+          "started": "2020-01-01T00:00:00Z"
+        }
+      }
+    }
+  ],
+  "assets": {
+    "gallery-image": "examples/gallery-image.png"
+  }
+}

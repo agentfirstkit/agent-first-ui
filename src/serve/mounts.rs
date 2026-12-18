@@ -10,22 +10,42 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use serde_json::{Value, json};
-
 use super::addressing::frame_address;
 use super::attention::{Phase, UiAttentionPolicy};
 use super::proxy::{Proxied, Upstream};
 use crate::{Result, UiAccessToken, UiExpiry, UiSessionEntry};
 
+/// One session as this listener currently serves it.
+#[cfg_attr(test, derive(PartialEq, Eq))]
+pub(super) struct MountedSession {
+    pub(super) entry: UiSessionEntry,
+    pub(super) phase: Phase,
+    /// Lapsing removes the address so the page can drop its frame.
+    pub(super) address: Option<MountedAddress>,
+}
+
+/// How a host reaches a mounted session. Both strings carry a credential.
+#[cfg_attr(test, derive(PartialEq, Eq))]
+pub(super) struct MountedAddress {
+    /// The credential alone, for a host that spells the address from its own base.
+    pub(super) mount_secret: String,
+    /// The frame address carries the only credential the Provider UI receives.
+    /// The session's own access URL stays inside this process.
+    pub(super) proxy_url_secret: String,
+    /// The session's own port, when each session is given one.
+    pub(super) mount_port: Option<u16>,
+}
+
 /// The proxied sessions, indexed by the two things that look them up.
 #[derive(Default)]
 pub(super) struct Mounts {
+    instances: HashMap<String, String>,
     by_secret: HashMap<String, Mount>,
     by_session: HashMap<String, String>,
     /// Sessions whose remote view has lapsed. They are still running and still
     /// listed — this is the page's memory that it is not to mount them again
-    /// until somebody asks, which is what stops a poll two seconds later from
-    /// undoing the thing that just expired.
+    /// until somebody asks, which is what stops the next publish from undoing
+    /// the thing that just expired.
     lapsed: HashSet<String>,
 }
 
@@ -57,24 +77,36 @@ impl Mounts {
     /// credential without losing itself. Nothing is asked of the Provider, and
     /// nothing here survives the session it belongs to.
     ///
-    /// Reading this list is deliberately **not** attending to anything. The page
-    /// polls every couple of seconds whether or not a person is in front of it,
-    /// so a poll that renewed what it reported would be a clock that never ran
-    /// down. Attention arrives through [`Self::attend`] and through traffic to a
-    /// frame, and through nothing else.
+    /// Reading this list is deliberately **not** attending to anything. The
+    /// serve loop republishes it several times a second whether or not a person
+    /// is in front of any host, so a read that renewed what it reported would be
+    /// a clock that never ran down. Attention arrives through [`Self::attend`]
+    /// and through traffic to a frame, and through nothing else.
     pub(super) fn reconcile(
         &mut self,
+        resolve: &dyn crate::ResolveSession,
         entries: &[UiSessionEntry],
         attention_policy: &UiAttentionPolicy,
         shell_authority: Option<&str>,
         unattended: bool,
-    ) -> Result<Vec<Value>> {
+    ) -> Result<Vec<MountedSession>> {
+        for entry in entries {
+            if self
+                .instances
+                .insert(entry.session_id.clone(), entry.registration_id.clone())
+                .as_ref()
+                != Some(&entry.registration_id)
+            {
+                self.lapsed.remove(&entry.session_id);
+            }
+        }
         if unattended {
             self.lapse_all();
             self.lapsed
                 .extend(entries.iter().map(|entry| entry.session_id.clone()));
         }
         let Mounts {
+            instances,
             by_secret,
             by_session,
             lapsed,
@@ -83,6 +115,7 @@ impl Mounts {
             .iter()
             .map(|entry| entry.session_id.as_str())
             .collect();
+        instances.retain(|id, _| live.contains(id.as_str()));
         by_session.retain(|session_id, secret| {
             if live.contains(session_id.as_str()) {
                 return true;
@@ -97,9 +130,23 @@ impl Mounts {
         // against an id nothing is using is just a leak.
         lapsed.retain(|session_id| live.contains(session_id.as_str()));
 
-        let mut cards = Vec::with_capacity(entries.len());
+        let mut sessions = Vec::with_capacity(entries.len());
         for entry in entries {
-            let Some(upstream) = Upstream::parse(&entry.access_url_secret) else {
+            if let Some(secret) = by_session.get(&entry.session_id)
+                && let Some(mount) = by_secret.get(secret)
+                && (mount.proxied.registration_id != entry.registration_id
+                    || mount.proxied.endpoint != entry.endpoint)
+            {
+                by_secret.remove(secret);
+                by_session.remove(&entry.session_id);
+            }
+            let Some(upstream) = entry
+                .endpoint
+                .logical_url_secret()
+                .ok()
+                .as_deref()
+                .and_then(Upstream::parse)
+            else {
                 continue;
             };
             let mut phase = Phase::Live;
@@ -131,13 +178,16 @@ impl Mounts {
                             lapsed.insert(entry.session_id.clone());
                             phase = Phase::Dead;
                         } else {
+                            let Ok(dialer) = resolve.resolve(entry) else {
+                                continue;
+                            };
                             let token = UiAccessToken::issue(UiExpiry::Never)?;
                             let secret = token.secret().expose_secret().to_owned();
                             by_secret.insert(
                                 secret.clone(),
                                 Mount {
                                     token,
-                                    proxied: Arc::new(Proxied::new(upstream)),
+                                    proxied: Arc::new(Proxied::new(upstream, entry, dialer)),
                                 },
                             );
                             by_session.insert(entry.session_id.clone(), secret);
@@ -147,37 +197,28 @@ impl Mounts {
                 }
             }
 
-            let mut card = json!({
-                "session_id": entry.session_id,
-                "provider_id": entry.provider_id,
-                "ui_kind": entry.ui_kind,
-                "state": phase.word(),
-            });
-            if let Some(subject) = &entry.subject {
-                card["subject"] = Value::String(subject.clone());
-            }
-            if let Phase::Expiring { remaining } = phase {
-                card["expires_in_ms"] = json!(remaining.as_millis());
-            }
-            if phase != Phase::Dead {
+            let address = if phase == Phase::Dead {
+                None
+            } else {
                 let Some(secret) = by_session.get(&entry.session_id) else {
                     continue;
                 };
                 let Some(framed_at) = frame_address(secret, shell_authority) else {
                     continue;
                 };
-                // Where this session is framed. It carries the only credential
-                // the Provider UI is given, so it is named for what it is. The
-                // session's own `access_url_secret` never leaves this process.
-                //
-                // Absent while lapsed, which is what takes the frame off the
-                // page: a card with no address has nothing to show, rather than
-                // an iframe left holding the last thing it painted.
-                card["proxy_url_secret"] = Value::String(framed_at);
-            }
-            cards.push(card);
+                Some(MountedAddress {
+                    mount_secret: secret.clone(),
+                    proxy_url_secret: framed_at,
+                    mount_port: None,
+                })
+            };
+            sessions.push(MountedSession {
+                entry: entry.clone(),
+                phase,
+                address,
+            });
         }
-        Ok(cards)
+        Ok(sessions)
     }
 
     /// Revoke every mount, including streams holding a clone of the proxy.
@@ -206,20 +247,25 @@ impl Mounts {
     }
 
     /// Stop refusing to mount this session. Mounting it again is
-    /// [`Self::reconcile`]'s job on the next poll — this only takes the refusal
+    /// [`Self::reconcile`]'s job on the next publish — this only takes the refusal
     /// away, and the credential that lapsed stays revoked.
     pub(super) fn revive(&mut self, session_id: &str) -> bool {
         self.lapsed.remove(session_id)
     }
 
-    /// The live mount belonging to a session already listed on the shell.
-    pub(super) fn authorize_session(
-        &mut self,
+    /// The live mount belonging to a session already published to a host.
+    pub(super) fn lookup_session(
+        &self,
         session_id: &str,
         attention_policy: &UiAttentionPolicy,
     ) -> Option<Arc<Proxied>> {
-        let secret = self.by_session.get(session_id)?.clone();
-        self.authorize(&secret, attention_policy)
+        self.lookup(self.by_session.get(session_id)?, attention_policy)
+    }
+
+    pub(super) fn lookup(&self, secret: &str, policy: &UiAttentionPolicy) -> Option<Arc<Proxied>> {
+        let mount = self.by_secret.get(secret)?;
+        (!mount.token.is_revoked() && mount.proxied.attention.phase(policy) != Phase::Dead)
+            .then(|| mount.proxied.clone())
     }
 
     /// The session a proxy credential names, if it is still live.

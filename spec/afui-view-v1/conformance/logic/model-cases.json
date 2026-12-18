@@ -1,0 +1,438 @@
+[
+  {
+    "name": "writes build nested objects and lists and resolve escaped path segments",
+    "steps": [
+      {"read":"","equals":{}},
+      {"write":"/viewers/0/name","value":"Lin"},
+      {"write":"/viewers/1","value":{"name":"Jo"}},
+      {"write":"/state/a~1b/~01","value":false},
+      {"read":"/state/a~1b/~01","equals":false},
+      {"read":"/viewers","equals":[{"name":"Lin"},{"name":"Jo"}]},
+      {"read":"/viewers/3","absent":true},
+      {"write":"/state/toString","value":"own"},
+      {"read":"/state/toString","equals":"own"},
+      {"remove":"/viewers/0","change":{"removed":{"array":["viewers"],"index":0}}},
+      {"read":"/viewers/0/name","equals":"Jo"},
+      {"write":"","value":{"replaced":true}},
+      {"read":"","equals":{"replaced":true}},
+      {"remove":"","error":"DataError"},
+      {"read":"","equals":{"replaced":true}}
+    ]
+  },
+  {
+    "name": "a null is a value: it is stored where it is written and read back",
+    "steps": [
+      {"write":"/choice","value":null,"change":{"written":["choice"]}},
+      {"read":"/choice","equals":null},
+      {"read":"","equals":{"choice":null}},
+      {"write":"/rows/1","value":null},
+      {"read":"/rows","equals":[null,null]},
+      {"remove":"/choice","change":{"written":["choice"]}},
+      {"read":"/choice","absent":true},
+      {"read":"","equals":{"rows":[null,null]}}
+    ]
+  },
+  {
+    "name": "invalid writes leave the observed state alone",
+    "initial":{"name":"Ada","rows":[0],"selection":null},
+    "steps": [
+      {"write":"/name/detail","value":true,"error":"DataError"},
+      {"write":"/rows/00","value":true,"error":"DataError"},
+      {"write":"/rows/10001","value":true,"error":"DataError"},
+      {"write":"/rows/label/value","value":true,"error":"DataError"},
+      {"write":"/rows/0/value","value":true,"error":"DataError"},
+      {"remove":"/rows/6","change":{"written":["rows","6"]}},
+      {"remove":"/absent/field","change":{"written":["absent","field"]}},
+      {"read":"","equals":{"name":"Ada","rows":[0],"selection":null}},
+      {"write":"/selection/key","value":"entry"},
+      {"read":"/selection","equals":{"key":"entry"}},
+      {"write":"/rows/2","value":2},
+      {"read":"/rows","equals":[0,null,2]}
+    ]
+  },
+  {
+    "name": "observers see changes to their ancestors and descendants by segment",
+    "initial":{"form":{"name":"Ada","note":"draft"},"format":"plain"},
+    "observe":["","/form","/form/name","/form/note","/form/missing","/format"],
+    "steps": [
+      {"write":"/form/name","value":"Lin","notified":["","/form","/form/name"]},
+      {"write":"/form/name","value":"Lin","notified":[]},
+      {"write":"/form","value":{"name":"Lin","note":"committed"},"notified":["","/form","/form/note"]},
+      {"write":"/form/missing","value":false,"notified":["","/form","/form/missing"]},
+      {"remove":"/form/note","notified":["","/form","/form/note"]},
+      {"remove":"/form","notified":["","/form","/form/name","/form/missing"]},
+      {"write":"","value":{"format":"json"},"notified":["","/format"]}
+    ]
+  },
+  {
+    "name": "removing an array element moves the later elements down and tells what reads any of them",
+    "initial":{"rows":[{"id":"A"},{"id":"B"},{"id":"C"}],"keyed":{"0":"zero","1":"one"}},
+    "observe":["/rows/1/id","/rows/0/id","/rows/2/id","/rows","/keyed","/keyed/1"],
+    "steps": [
+      {"remove":"/rows/0","change":{"removed":{"array":["rows"],"index":0}},"notified":["/rows/1/id","/rows/0/id","/rows/2/id","/rows"]},
+      {"read":"/rows","equals":[{"id":"B"},{"id":"C"}]},
+      {"read":"/rows/1/id","equals":"C"},
+      {"remove":"/keyed/0","change":{"written":["keyed","0"]},"notified":["/keyed"]},
+      {"read":"/keyed","equals":{"1":"one"}},
+      {"remove":"/rows/7","change":{"written":["rows","7"]},"notified":[]}
+    ]
+  },
+  {
+    "name": "empty and escaped keys are addressed without aliasing",
+    "initial": {
+      "": 1,
+      "a": {
+        "": {
+          "b": 2
+        },
+        "b": 3
+      },
+      "m~n": 4,
+      "x/y": 5
+    },
+    "steps": [
+      {
+        "read": "",
+        "equals": {
+          "": 1,
+          "a": {
+            "": {
+              "b": 2
+            },
+            "b": 3
+          },
+          "m~n": 4,
+          "x/y": 5
+        }
+      },
+      {
+        "read": "/",
+        "equals": 1
+      },
+      {
+        "read": "/a//b",
+        "equals": 2
+      },
+      {
+        "read": "/a/b",
+        "equals": 3
+      },
+      {
+        "read": "/m~0n",
+        "equals": 4
+      },
+      {
+        "read": "/x~1y",
+        "equals": 5
+      },
+      {
+        "write": "/",
+        "value": 10
+      },
+      {
+        "read": "/",
+        "equals": 10
+      },
+      {
+        "edit": "/",
+        "value": 100
+      },
+      {
+        "read": "/",
+        "equals": 100
+      },
+      {
+        "remove": "/"
+      },
+      {
+        "read": "/",
+        "absent": true
+      },
+      {
+        "write": "/a//b",
+        "value": 20
+      },
+      {
+        "read": "/a//b",
+        "equals": 20
+      },
+      {
+        "edit": "/a//b",
+        "value": 200
+      },
+      {
+        "read": "/a//b",
+        "equals": 200
+      },
+      {
+        "remove": "/a//b"
+      },
+      {
+        "read": "/a//b",
+        "absent": true
+      },
+      {
+        "write": "/a/b",
+        "value": 30
+      },
+      {
+        "read": "/a/b",
+        "equals": 30
+      },
+      {
+        "edit": "/a/b",
+        "value": 300
+      },
+      {
+        "read": "/a/b",
+        "equals": 300
+      },
+      {
+        "remove": "/a/b"
+      },
+      {
+        "read": "/a/b",
+        "absent": true
+      },
+      {
+        "write": "/m~0n",
+        "value": 40
+      },
+      {
+        "read": "/m~0n",
+        "equals": 40
+      },
+      {
+        "edit": "/m~0n",
+        "value": 400
+      },
+      {
+        "read": "/m~0n",
+        "equals": 400
+      },
+      {
+        "remove": "/m~0n"
+      },
+      {
+        "read": "/m~0n",
+        "absent": true
+      },
+      {
+        "write": "/x~1y",
+        "value": 50
+      },
+      {
+        "read": "/x~1y",
+        "equals": 50
+      },
+      {
+        "edit": "/x~1y",
+        "value": 500
+      },
+      {
+        "read": "/x~1y",
+        "equals": 500
+      },
+      {
+        "remove": "/x~1y"
+      },
+      {
+        "read": "/x~1y",
+        "absent": true
+      }
+    ]
+  },
+  {
+    "name": "all object keys accept edits, writes, removals and notifications",
+    "initial": {
+      "__proto__": {
+        "initial": true
+      },
+      "constructor": {
+        "initial": true
+      },
+      "prototype": {
+        "initial": true
+      }
+    },
+    "observe": [
+      "",
+      "/__proto__",
+      "/constructor",
+      "/prototype"
+    ],
+    "steps": [
+      {
+        "read": "/__proto__",
+        "equals": {
+          "initial": true
+        }
+      },
+      {
+        "edit": "/__proto__",
+        "value": {
+          "held": true
+        },
+        "notified": [
+          "",
+          "/__proto__"
+        ]
+      },
+      {
+        "read": "/__proto__",
+        "equals": {
+          "held": true
+        }
+      },
+      {
+        "write": "/__proto__/nested",
+        "value": true,
+        "notified": [
+          "",
+          "/__proto__"
+        ]
+      },
+      {
+        "read": "/__proto__/nested",
+        "equals": true
+      },
+      {
+        "remove": "/__proto__",
+        "notified": [
+          "",
+          "/__proto__"
+        ]
+      },
+      {
+        "read": "/__proto__",
+        "absent": true
+      },
+      {
+        "write": "/__proto__/pollution",
+        "value": true,
+        "notified": [
+          "",
+          "/__proto__"
+        ]
+      },
+      {
+        "read": "/__proto__/pollution",
+        "equals": true
+      },
+      {
+        "read": "/constructor",
+        "equals": {
+          "initial": true
+        }
+      },
+      {
+        "edit": "/constructor",
+        "value": {
+          "held": true
+        },
+        "notified": [
+          "",
+          "/constructor"
+        ]
+      },
+      {
+        "read": "/constructor",
+        "equals": {
+          "held": true
+        }
+      },
+      {
+        "write": "/constructor/nested",
+        "value": true,
+        "notified": [
+          "",
+          "/constructor"
+        ]
+      },
+      {
+        "read": "/constructor/nested",
+        "equals": true
+      },
+      {
+        "remove": "/constructor",
+        "notified": [
+          "",
+          "/constructor"
+        ]
+      },
+      {
+        "read": "/constructor",
+        "absent": true
+      },
+      {
+        "write": "/constructor/pollution",
+        "value": true,
+        "notified": [
+          "",
+          "/constructor"
+        ]
+      },
+      {
+        "read": "/constructor/pollution",
+        "equals": true
+      },
+      {
+        "read": "/prototype",
+        "equals": {
+          "initial": true
+        }
+      },
+      {
+        "edit": "/prototype",
+        "value": {
+          "held": true
+        },
+        "notified": [
+          "",
+          "/prototype"
+        ]
+      },
+      {
+        "read": "/prototype",
+        "equals": {
+          "held": true
+        }
+      },
+      {
+        "write": "/prototype/nested",
+        "value": true,
+        "notified": [
+          "",
+          "/prototype"
+        ]
+      },
+      {
+        "read": "/prototype/nested",
+        "equals": true
+      },
+      {
+        "remove": "/prototype",
+        "notified": [
+          "",
+          "/prototype"
+        ]
+      },
+      {
+        "read": "/prototype",
+        "absent": true
+      },
+      {
+        "write": "/prototype/pollution",
+        "value": true,
+        "notified": [
+          "",
+          "/prototype"
+        ]
+      },
+      {
+        "read": "/prototype/pollution",
+        "equals": true
+      }
+    ]
+  }
+]

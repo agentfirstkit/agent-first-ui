@@ -1,0 +1,225 @@
+{
+  "id": "column-template-nests-list-scopes",
+  "title": "A Column can repeat sections whose lists bind each item and action in its own scope.",
+  "wire": "afui-view",
+  "covers": [
+    "R-DATA-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "groups": [
+                    {
+                      "title": "Open",
+                      "items": [
+                        {
+                          "id": "a",
+                          "title": "Alpha",
+                          "editable": false
+                        },
+                        {
+                          "id": "b",
+                          "title": "Beta",
+                          "editable": true
+                        }
+                      ]
+                    },
+                    {
+                      "title": "Closed",
+                      "items": [
+                        {
+                          "id": "c",
+                          "title": "Gamma",
+                          "editable": true
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": {
+                      "each": {
+                        "@path": "/groups"
+                      },
+                      "component": "group"
+                    },
+                    "title": "Content"
+                  },
+                  {
+                    "id": "group",
+                    "component": "Section",
+                    "title": {
+                      "@item": "/title"
+                    },
+                    "children": [
+                      "grid"
+                    ]
+                  },
+                  {
+                    "id": "grid",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@item": "/items"
+                      },
+                      "component": "item"
+                    }
+                  },
+                  {
+                    "id": "item",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/title"
+                    },
+                    "primary_action": "open",
+                    "actions": [
+                      "edit"
+                    ]
+                  },
+                  {
+                    "id": "open",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "event": {
+                        "name": "open",
+                        "context": {
+                          "id": {
+                            "@item": "/id"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "edit",
+                    "component": "Button",
+                    "label": "Edit",
+                    "visible": {
+                      "@item": "/editable"
+                    },
+                    "action": {
+                      "event": {
+                        "name": "edit",
+                        "context": {
+                          "id": {
+                            "@item": "/id"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "instances": [
+          {
+            "component": "group",
+            "count": 2
+          },
+          {
+            "component": "item",
+            "count": 3
+          }
+        ],
+        "text": [
+          {
+            "component": "item",
+            "instance": "/groups/0/items/1",
+            "text": "Beta"
+          },
+          {
+            "component": "item",
+            "instance": "/groups/1/items/0",
+            "text": "Gamma"
+          }
+        ]
+      }
+    },
+    {
+      "op": "key",
+      "component": "item",
+      "instance": "/groups/0/items/0",
+      "key": "ArrowDown",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "item",
+            "instance": "/groups/0/items/1",
+            "state": "focus",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "menu",
+      "component": "item",
+      "instance": "/groups/0/items/0",
+      "via": "button",
+      "expect": {
+        "menu_items": [
+          "Open",
+          "-",
+          "Copy"
+        ]
+      }
+    },
+    {
+      "op": "menu",
+      "component": "item",
+      "instance": "/groups/0/items/1",
+      "via": "contextmenu",
+      "expect": {
+        "menu_items": [
+          "Open",
+          "Edit",
+          "-",
+          "Copy"
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "item",
+      "instance": "/groups/1/items/0",
+      "expect": {
+        "actions_sent": 1,
+        "last_action": {
+          "name": "open",
+          "source_component": "open",
+          "context": {
+            "id": "c"
+          },
+          "timestamp": "iso-8601"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,193 @@
+{
+  "id": "edits-a-view-handed-again-is-laid-over-with-the-edits-it-lacks",
+  "title": "When the session starts this viewer over, the renderer lays over the new view the edits the session says it has not taken, the ones it never sent among them, and not the ones it has.",
+  "wire": "afui-view",
+  "covers": [
+    "R-EDIT-11"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "form": {
+                    "name": "",
+                    "note": ""
+                  },
+                  "other": ""
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "name",
+                      "note",
+                      "save"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/form/name"
+                    }
+                  },
+                  {
+                    "id": "note",
+                    "component": "TextInput",
+                    "label": "Note",
+                    "value": {
+                      "@path": "/form/note"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/form/name",
+      "value": "Ada"
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "edits_sent": [
+          {
+            "path": "/form/name",
+            "value": "Ada",
+            "revision": 0
+          }
+        ],
+        "actions_sent": 1
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/form/note",
+      "value": "unsent"
+    },
+    {
+      "op": "restart"
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "form": {
+                    "name": "",
+                    "note": ""
+                  },
+                  "other": ""
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "name",
+                      "note",
+                      "save"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/form/name"
+                    }
+                  },
+                  {
+                    "id": "note",
+                    "component": "TextInput",
+                    "label": "Note",
+                    "value": {
+                      "@path": "/form/note"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/form/name",
+            "value": "Ada"
+          },
+          {
+            "path": "/form/note",
+            "value": "unsent"
+          }
+        ]
+      }
+    }
+  ]
+}

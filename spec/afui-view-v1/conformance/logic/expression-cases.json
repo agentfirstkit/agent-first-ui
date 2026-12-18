@@ -1,0 +1,52 @@
+{
+  "model": {
+    "a/b": "slash",
+    "a b": "space",
+    "a:b": "colon",
+    "sentence": "{name}",
+    "rows": [{"name": "Ada"}]
+  },
+  "cases": [
+    {
+      "name": "JSON Pointer keys and repeated placeholders in text order",
+      "args": {
+        "value": "{slash} {space} {colon} {slash}",
+        "with": {
+          "colon": {"@path": "/a:b"},
+          "space": {"@path": "/a b"},
+          "slash": {"@path": "/a~1b"}
+        }
+      },
+      "value": "slash space colon slash"
+    },
+    {
+      "name": "literal dollars and unmatched names",
+      "args": {"value": "${x} {unknown} {} {x}", "with": {"x": "shown"}},
+      "value": "${x} {unknown} {} shown"
+    },
+    {
+      "name": "null and structural values",
+      "args": {
+        "value": "[{missing}|{arr}|{obj}]",
+        "with": {"missing": null, "arr": [1, 2], "obj": {"letter": "x"}}
+      },
+      "value": "[|[1,2]|{\"letter\":\"x\"}]"
+    },
+    {
+      "name": "model-backed text and nested expressions",
+      "base": "/rows/0",
+      "args": {
+        "value": {"@path": "/sentence"},
+        "with": {"name": {"@call": "format_string", "args": {
+          "value": "Hi {item}", "with": {"item": {"@item": "/name"}}
+        }}}
+      },
+      "value": "Hi Ada"
+    },
+    {
+      "name": "invalid item scope",
+      "args": {"value": "Hi {item}", "with": {"item": {"@item": "/name"}}},
+      "error": "view_expression_error"
+    }
+  ]
+}

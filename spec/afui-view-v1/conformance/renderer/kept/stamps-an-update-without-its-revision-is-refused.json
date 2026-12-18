@@ -1,0 +1,78 @@
+{
+  "id": "stamps-an-update-without-its-revision-is-refused",
+  "title": "A data model update that does not say the revision of its write is not one the session sends: the view is not shown afterwards.",
+  "wire": "afui-view",
+  "covers": [
+    "R-EDIT-14"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "title": "Hello"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "title",
+                    "component": "Text",
+                    "text": {
+                      "@path": "/title"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "title"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": true,
+        "text": [
+          {
+            "component": "title",
+            "text": "Hello"
+          }
+        ],
+        "reports": []
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/title",
+          "value": "Changed"
+        }
+      },
+      "expect": {
+        "displayed": false,
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal",
+            "code": "view_validation_failed",
+            "path": "/messages/0/update_data_model/revision"
+          }
+        ]
+      }
+    }
+  ]
+}

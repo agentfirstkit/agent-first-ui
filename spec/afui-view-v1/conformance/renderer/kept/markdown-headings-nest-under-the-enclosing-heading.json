@@ -1,0 +1,127 @@
+{
+  "id": "markdown-headings-nest-under-the-enclosing-heading",
+  "title": "The headings of a Markdown start under the Text heading before it or the Section it is in, or under the panel title, and stop at level 6, which is reported once.",
+  "wire": "afui-view",
+  "covers": [
+    "R-MARKDOWN-3"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {}
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Form",
+                    "children": [
+                      "md0",
+                      "t2",
+                      "md1",
+                      "sec",
+                      "t3",
+                      "md4"
+                    ]
+                  },
+                  {
+                    "id": "md0",
+                    "component": "Markdown",
+                    "text": "# A"
+                  },
+                  {
+                    "id": "t2",
+                    "component": "Text",
+                    "text": "Part",
+                    "heading": 2
+                  },
+                  {
+                    "id": "md1",
+                    "component": "Markdown",
+                    "text": "# One\n\n## Two"
+                  },
+                  {
+                    "id": "sec",
+                    "component": "Section",
+                    "title": "Area",
+                    "children": [
+                      "md2"
+                    ]
+                  },
+                  {
+                    "id": "md2",
+                    "component": "Markdown",
+                    "text": "# In"
+                  },
+                  {
+                    "id": "t3",
+                    "component": "Text",
+                    "text": "Group",
+                    "heading": 3
+                  },
+                  {
+                    "id": "md4",
+                    "component": "Markdown",
+                    "text": "# Deep\n\n###### Max"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "markdown": [
+          {
+            "component": "md0",
+            "structure": "<h2>A</h2>"
+          },
+          {
+            "component": "md1",
+            "structure": "<h3>One</h3><h4>Two</h4>"
+          },
+          {
+            "component": "md2",
+            "structure": "<h3>In</h3>"
+          },
+          {
+            "component": "md4",
+            "structure": "<h4>Deep</h4><h6>Max</h6>"
+          }
+        ],
+        "reports": [
+          {
+            "severity": "non-fatal",
+            "code": "view_markdown_heading_clamped"
+          }
+        ],
+        "headings": [
+          {
+            "component": "t2",
+            "level": 2
+          },
+          {
+            "component": "t3",
+            "level": 3
+          }
+        ]
+      }
+    }
+  ]
+}

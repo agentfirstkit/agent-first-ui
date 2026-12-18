@@ -1,0 +1,91 @@
+{
+  "id": "form-labels-are-narrow-by-the-room-of-the-form",
+  "title": "A Form lines labels up beside their controls when it is wide and puts them above when it is narrow, with description and message following the field.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FORM-4"
+  ],
+  "viewport": {
+    "width": 360,
+    "height": 500
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "a": ""
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Form",
+                    "children": [
+                      "a"
+                    ]
+                  },
+                  {
+                    "id": "a",
+                    "component": "TextInput",
+                    "label": "Source",
+                    "value": {
+                      "@path": "/a"
+                    },
+                    "description": "Where it comes from",
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "required",
+                          "args": {
+                            "value": {
+                              "@path": "/a"
+                            }
+                          }
+                        },
+                        "message": "Required"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "geometry": [
+          {
+            "relation": "below",
+            "targets": [
+              {
+                "component": "a",
+                "part": "label"
+              },
+              {
+                "component": "a",
+                "part": "control"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

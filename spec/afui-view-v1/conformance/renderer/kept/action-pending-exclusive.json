@@ -1,0 +1,100 @@
+{
+  "id": "action-pending-exclusive",
+  "title": "A component whose action awaits its reply sends no second action, and takes triggers again after the reply.",
+  "wire": "afui-view",
+  "covers": [
+    "R-ACTION-3"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "save"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "action": {
+                      "event": {
+                        "name": "save"
+                      }
+                    },
+                    "label": "Save"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "actions_sent": 0
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "actions_sent": 1,
+        "action_state": [
+          {
+            "component": "save",
+            "state": "pending"
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "actions_sent": 1,
+        "action_state": [
+          {
+            "component": "save",
+            "state": "pending"
+          }
+        ]
+      }
+    },
+    {
+      "op": "reply",
+      "kind": "result",
+      "expect": {
+        "action_state": [
+          {
+            "component": "save",
+            "state": "succeeded"
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "actions_sent": 2
+      }
+    }
+  ]
+}

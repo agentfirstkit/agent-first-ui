@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "request_progress",
+    "request_progress": {
+      "payload": {
+        "data": "3530",
+        "encoding": "json"
+      },
+      "request_id": "r-1"
+    }
+  }
+]

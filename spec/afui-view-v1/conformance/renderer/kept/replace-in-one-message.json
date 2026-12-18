@@ -1,0 +1,115 @@
+{
+  "id": "replace-in-one-message",
+  "title": "A replacement that fits one message is read as a whole: whatever it builds replaces what was displayed in one step, and one with no messages empties the display.",
+  "wire": "afui-view",
+  "covers": [
+    "R-REPLAY-1",
+    "R-REPLAY-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "A"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "A"
+          }
+        ],
+        "displayed": true
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 1,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "note": "Seen"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": {
+                      "@path": "/note"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "Seen"
+          }
+        ],
+        "model": [
+          {
+            "path": "/note",
+            "value": "Seen"
+          }
+        ],
+        "displayed": true
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 2,
+          "edits": 0,
+          "messages": []
+        }
+      },
+      "expect": {
+        "displayed": false
+      }
+    }
+  ]
+}

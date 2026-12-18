@@ -1,0 +1,9 @@
+{
+  "kind": "reopened",
+  "reopened": {
+    "mount": {
+      "mount_port": 4100,
+      "mount_secret": "sample-mount"
+    }
+  }
+}

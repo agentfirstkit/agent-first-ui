@@ -1,0 +1,1042 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "View renderer conformance case",
+  "description": "One case drives one renderer. Steps and assertions are abstract; wire messages appear only in the payload of a receive step. Field names and the enumerated values carry no wire format, with the exception of the code and the path of a fault in a report, which are the protocol's own words.",
+  "type": "object",
+  "required": ["id", "title", "wire", "covers", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "description": "The file name without its extension.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+    },
+    "title": {
+      "description": "What the case shows, in a sentence.",
+      "type": "string",
+      "minLength": 1
+    },
+    "wire": {
+      "description": "The wire format of every receive payload in the case. A renderer that does not read this wire format does not run the case.",
+      "enum": ["afui-view"]
+    },
+    "covers": {
+      "description": "The ids of the contract rules this case verifies.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^R-[A-Z]+-[0-9]+$"}
+    },
+    "viewport": {
+      "description": "The size of the area the renderer draws in, for cases that depend on scrolling. A renderer uses the nearest size it has.",
+      "type": "object",
+      "required": ["width", "height"],
+      "additionalProperties": false,
+      "properties": {
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1}
+      }
+    },
+    "host": {
+      "description": "The host the renderer is in, at the start of the case: the panel it mounts and the focus keys that panel reads and may request, what the host can distinguish when it opens a focus request, by focus key, and the focus it routes to the panel.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "panel": {"type": "string", "minLength": 1},
+        "reads_focus": {"type": "array", "items": {"type": "string"}},
+        "requests_focus": {"type": "array", "items": {"type": "string"}},
+        "dispositions": {"type": "object", "additionalProperties": {"type": "array", "items": {"enum": ["new", "background"]}}},
+        "focus": {"type": "object"}
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/step"}
+    }
+  },
+  "$defs": {
+    "pointer": {
+      "description": "A JSON Pointer into a data model. The root is /.",
+      "type": "string",
+      "pattern": "^/"
+    },
+    "step": {
+      "oneOf": [
+        {"$ref": "#/$defs/receive"},
+        {"$ref": "#/$defs/restart"},
+        {"$ref": "#/$defs/resume"},
+        {"$ref": "#/$defs/declined"},
+        {"$ref": "#/$defs/edit"},
+        {"$ref": "#/$defs/activate"},
+        {"$ref": "#/$defs/choose-files"},
+        {"$ref": "#/$defs/remove-file"},
+        {"$ref": "#/$defs/key"},
+        {"$ref": "#/$defs/menu"},
+        {"$ref": "#/$defs/menu-choose"},
+        {"$ref": "#/$defs/host"},
+        {"$ref": "#/$defs/answer-focus"},
+        {"$ref": "#/$defs/reply"},
+        {"$ref": "#/$defs/set-ui-state"},
+        {"$ref": "#/$defs/wait"},
+        {"$ref": "#/$defs/runtime"},
+        {"$ref": "#/$defs/set-clock"},
+        {"$ref": "#/$defs/advance-clock"}
+      ]
+    },
+    "receive": {
+      "description": "The renderer is handed content from the runtime: an incremental message or a replacement. The payload is the whole object the runtime delivers.",
+      "type": "object",
+      "required": ["op", "payload"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "receive"},
+        "payload": {"type": "object"},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "restart": {
+      "description": "The runtime reports that this viewer has to start over.",
+      "type": "object",
+      "required": ["op"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "restart"},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "resume": {
+      "description": "A dropped connection resumes and the runtime does not report a restart.",
+      "type": "object",
+      "required": ["op"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "resume"},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "declined": {
+      "description": "The session declines this renderer's connection before it is listed, and the connection ends for good. code is the refusal's own code, and detail is the structured detail it carries: what the session requires and what is missing. A renderer is told nothing else; the words the session used with the refusal are not part of it.",
+      "type": "object",
+      "required": ["op", "code", "detail"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "declined"},
+        "code": {"type": "string", "minLength": 1},
+        "detail": {"type": "object"},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "edit": {
+      "description": "The person changes the value of the control that is bound to a path of the view, as typing or choosing would. composition marks a change made while an input method is composing, or the commit that ends it.",
+      "type": "object",
+      "required": ["op", "path", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "edit"},
+        "path": {"$ref": "#/$defs/pointer"},
+        "value": {},
+        "composition": {"enum": ["update", "commit"]},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "target": {
+      "description": "A component, one instance of it that a template repeats, optionally a row of a table by its key, and optionally a named part of it: media, title, description, trailing, children, rail, more, open, activate, header, footer, toolbar, overflow.",
+      "type": "object",
+      "required": ["component"],
+      "properties": {
+        "component": {"type": "string", "minLength": 1},
+        "instance": {"$ref": "#/$defs/pointer"},
+        "row": {"type": ["string", "number"]},
+        "part": {"enum": ["media", "title", "description", "trailing", "children", "rail", "more", "open", "activate", "header", "footer", "toolbar", "overflow", "actions", "label", "control"]}
+      }
+    },
+    "activate": {
+      "description": "The person triggers a component, as a tap or a click would. For an Item or a row that is the entry itself; part names a control inside it. gesture is how the page opens a focus target: default is a click, new is a click with Shift and Ctrl, background is a click with Ctrl, background-middle is a middle click.",
+      "type": "object",
+      "required": ["op", "component"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "activate"},
+        "component": {"type": "string", "minLength": 1},
+        "target": {"enum": ["confirm", "cancel"]},
+        "instance": {"$ref": "#/$defs/pointer"},
+        "row": {"type": ["string", "number"]},
+        "part": {"type": "string"},
+        "gesture": {"enum": ["default", "new", "background", "background-middle"]},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "choose-files": {
+      "description": "The person chooses files for a FileInput: through the system's file picker (picker), or by dragging them onto the control (drop). Each file has a name, a media type and the text its bytes are.",
+      "type": "object",
+      "required": ["op", "component", "files"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "choose-files"},
+        "component": {"type": "string", "minLength": 1},
+        "instance": {"$ref": "#/$defs/pointer"},
+        "via": {"enum": ["picker", "drop"]},
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "media_type": {"type": "string"},
+              "content": {"type": "string"}
+            }
+          }
+        },
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "remove-file": {
+      "description": "The person removes a file that a FileInput lists, by its name.",
+      "type": "object",
+      "required": ["op", "component", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "remove-file"},
+        "component": {"type": "string", "minLength": 1},
+        "instance": {"$ref": "#/$defs/pointer"},
+        "name": {"type": "string", "minLength": 1},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "key": {
+      "description": "The person presses a key with the keyboard focus on a component (a field, an Item, a row, a part of one). composing marks a key that the input method takes.",
+      "type": "object",
+      "required": ["op", "component", "key"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "key"},
+        "component": {"type": "string", "minLength": 1},
+        "instance": {"$ref": "#/$defs/pointer"},
+        "row": {"type": ["string", "number"]},
+        "part": {"type": "string"},
+        "key": {"type": "string", "minLength": 1},
+        "modifiers": {"type": "array", "items": {"enum": ["shift", "ctrl", "meta", "alt"]}},
+        "composing": {"type": "boolean"},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "menu": {
+      "description": "The person opens a menu: by its own button (a Menu, the button of an Item or a row), by the context menu of an Item or a row, by the keyboard, or by the button at the end of the toolbar that holds what was folded. The menu stays open for the assertions of the step and is closed by the next step.",
+      "type": "object",
+      "required": ["op"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "menu"},
+        "via": {"enum": ["button", "contextmenu", "keyboard", "overflow"]},
+        "component": {"type": "string", "minLength": 1},
+        "instance": {"$ref": "#/$defs/pointer"},
+        "row": {"type": ["string", "number"]},
+        "part": {"type": "string"},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "menu-choose": {
+      "description": "The person chooses an item of the open menu by its label; a list of labels is a path through submenus.",
+      "type": "object",
+      "required": ["op", "item"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "menu-choose"},
+        "item": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}]},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "host": {
+      "description": "What the host says changes: the focus it routes to the panel, and what it can distinguish when it opens a focus request.",
+      "type": "object",
+      "required": ["op"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "host"},
+        "focus": {"type": "object"},
+        "dispositions": {"type": "object", "additionalProperties": {"type": "array", "items": {"enum": ["new", "background"]}}},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "answer-focus": {
+      "description": "The host answers the latest focus request of the renderer: accepted or not, or, with no accepted, the connection to the host is lost.",
+      "type": "object",
+      "required": ["op"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "answer-focus"},
+        "accepted": {"type": "boolean"},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "reply": {
+      "description": "The provider answers the latest request the renderer sent, an action. A progress answer and a result may carry a message, and an error carries the code and message of the refusal.",
+      "type": "object",
+      "required": ["op", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "reply"},
+        "kind": {"enum": ["progress", "result", "error"]},
+        "code": {"type": "string"},
+        "message": {"type": "string"},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "wait": {
+      "description": "Time passes while the person does nothing.",
+      "type": "object",
+      "required": ["op", "ms"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "wait"},
+        "ms": {"type": "integer", "minimum": 1, "maximum": 1500},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "runtime": {
+      "description": "What the road to the provider can take changes. While its backlog is full the renderer cannot send an edit, and the failure it gets is one that can be tried again.",
+      "type": "object",
+      "required": ["op", "backlog"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "runtime"},
+        "backlog": {"enum": ["full", "free"]},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "set-clock": {
+      "description": "The renderer's clock is set to an instant, and ticks. Every case starts at 2026-01-01T00:00:00Z, and the clock moves only by this step and by advance-clock.",
+      "type": "object",
+      "required": ["op", "at"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "set-clock"},
+        "at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "advance-clock": {
+      "description": "The renderer's clock moves forward by a number of seconds, and ticks once for each second it passes.",
+      "type": "object",
+      "required": ["op", "seconds"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "advance-clock"},
+        "seconds": {"type": "integer", "minimum": 1, "maximum": 86400},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "set-ui-state": {
+      "description": "The person changes local UI state of a component. open is true or false, selected-tab an index, sort an object with key and direction or null, scroll an object whose item is the index of the first item in view, focus a boolean, selection an object with start and end, choice-custom a boolean: true chooses the custom entry of a ChoiceInput, false takes it away (a clear of a single choice, turning it off in a multiple one).",
+      "type": "object",
+      "required": ["op", "component", "state", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "op": {"const": "set-ui-state"},
+        "component": {"type": "string", "minLength": 1},
+        "instance": {"$ref": "#/$defs/pointer"},
+        "state": {"$ref": "#/$defs/ui-state-kind"},
+        "value": {},
+        "expect": {"$ref": "#/$defs/expect"}
+      }
+    },
+    "ui-state-kind": {
+      "enum": ["open", "confirmation-open", "selected-tab", "sort", "scroll", "focus", "selection", "choice-custom"]
+    },
+    "report": {
+      "description": "A fault the renderer reported. Severity is fatal or non-fatal. The code and the path are the ones the renderer reports. detail_excludes lists strings that must not occur anywhere in the report.",
+      "type": "object",
+      "required": ["severity"],
+      "additionalProperties": false,
+      "properties": {
+        "severity": {"enum": ["fatal", "non-fatal"]},
+        "code": {"type": "string"},
+        "path": {"type": "string"},
+        "detail_excludes": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "expect": {
+      "description": "What must be true after the step. A key that is absent is not checked.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "description": "The value, or the absence of a value, at a path of the view's data model.",
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": ["path", "value"],
+                "additionalProperties": false,
+                "properties": {
+                  "path": {"type": "string"},
+                  "value": {}
+                }
+              },
+              {
+                "type": "object",
+                "required": ["path", "absent"],
+                "additionalProperties": false,
+                "properties": {
+                  "path": {"type": "string"},
+                  "absent": {"const": true}
+                }
+              }
+            ]
+          }
+        },
+        "displayed": {
+          "description": "Whether the view is being shown: a view with no components is not.",
+          "type": "boolean"
+        },
+        "check_messages": {
+          "description": "Separate visible validation messages below this field in declaration order, associated with every relevant control alongside its optional helper.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "messages"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "messages": {"type": "array", "items": {"type": "string"}},
+              "helper": {"type": "string"}
+            }
+          }
+        },
+        "component_visible": {
+          "description": "Whether the person can see the component. A component inside a hidden one is not visible.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "visible"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "visible": {"type": "boolean"}
+            }
+          }
+        },
+        "progress": {
+          "description": "The ratio of a determinate Progress, or that it is indeterminate, and optionally its label. A ratio is compared with a tolerance of one part in a million.",
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": ["component", "ratio"],
+                "additionalProperties": false,
+                "properties": {
+                  "component": {"type": "string"},
+                  "instance": {"$ref": "#/$defs/pointer"},
+                  "ratio": {"type": "number", "minimum": 0, "maximum": 1},
+                  "label": {"type": "string"},
+                  "accessible_name": {"type": "string"}
+                }
+              },
+              {
+                "type": "object",
+                "required": ["component", "indeterminate"],
+                "additionalProperties": false,
+                "properties": {
+                  "component": {"type": "string"},
+                  "instance": {"$ref": "#/$defs/pointer"},
+                  "indeterminate": {"const": true},
+                  "label": {"type": "string"},
+                  "accessible_name": {"type": "string"}
+                }
+              }
+            ]
+          }
+        },
+        "text": {
+          "description": "The text a component shows, or that it shows a value. For a text field it is the content of the field, and for a CodeBlock it is the code.",
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": ["component", "text"],
+                "additionalProperties": false,
+                "properties": {
+                  "component": {"type": "string"},
+                  "instance": {"$ref": "#/$defs/pointer"},
+                  "text": {"type": "string"}
+                }
+              },
+              {
+                "type": "object",
+                "required": ["component", "shows"],
+                "additionalProperties": false,
+                "properties": {
+                  "component": {"type": "string"},
+                  "instance": {"$ref": "#/$defs/pointer"},
+                  "shows": {"const": "value"}
+                }
+              }
+            ]
+          }
+        },
+        "markdown": {
+          "description": "What a Markdown shows, written as the elements it is made of: p, h1 to h6, ul, ol (with start when it does not count from 1), li, blockquote, pre and code (with language when the block names one), em, strong, br, and a with its href. Text is written with & < and > escaped, and a link that leads nowhere is only its text.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "structure"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "structure": {"type": "string"}
+            }
+          }
+        },
+        "files": {
+          "description": "The files a FileInput holds at a path of the data model, in order: the name, media type and size of each, that its reference names an offer of bytes made through the runtime that is still held, and optionally the text the offered bytes are.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "entries"],
+            "additionalProperties": false,
+            "properties": {
+              "path": {"type": "string"},
+              "entries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "ref"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {"type": "string"},
+                    "ref": {
+                      "type": "object",
+                      "required": ["media_type", "size_bytes"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "media_type": {"type": "string"},
+                        "size_bytes": {"type": "integer", "minimum": 0}
+                      }
+                    }
+                  }
+                }
+              },
+              "contents": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        },
+        "file_offers": {
+          "description": "Every offer of bytes the renderer has made to the provider since the case began, in order: the name of the file and whether the offer has been withdrawn.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "withdrawn"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {"type": "string"},
+              "withdrawn": {"type": "boolean"}
+            }
+          }
+        },
+        "field_hints": {
+          "description": "What a TextField tells the person's device about its text: the keyboard (default, search, email, url or phone), the autofill (default, or the kind of value), whether it is masked, and whether it has a button that empties it.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "keyboard": {"enum": ["default", "search", "email", "url", "phone"]},
+              "autofill": {"type": "string"},
+              "masked": {"type": "boolean"},
+              "clearable": {"type": "boolean"}
+            }
+          }
+        },
+        "choice_presentation": {
+          "description": "What a ChoicePicker is drawn as: segmented (a row of segments), popup (a menu that opens from one control) or list (a list of choices).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "presentation"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "presentation": {"enum": ["segmented", "popup", "list"]}
+            }
+          }
+        },
+        "button_area": {
+          "description": "The labels of the buttons in the button area of a Form or a Modal, in the order they are laid out.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "labels"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "labels": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        },
+        "headings": {
+          "description": "The outline level of the heading a Text component shows, or null for a Text that is not a heading.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "level"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "level": {"enum": [1, 2, 3, null]}
+            }
+          }
+        },
+        "accessible_names": {
+          "description": "The accessible name and optional semantic role of the element a component presents.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "name"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "name": {"type": "string"},
+              "role": {"type": "string"}
+            }
+          }
+        },
+        "instances": {
+          "description": "How many instances a component that a template repeats has.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "count"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "count": {"type": "integer", "minimum": 0}
+            }
+          }
+        },
+        "table_badges": {
+          "description": "The level and accessible name of a table status cell.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "row", "column", "level", "name"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "row": {"type": "string"},
+              "column": {"type": "string"},
+              "level": {"enum": ["neutral", "info", "success", "warning", "danger"]},
+              "name": {"type": "string"}
+            }
+          }
+        },
+        "table_rows": {
+          "description": "The keys of a table's rows, in the order shown. A row has the key its row_key names, or its index when the table has none.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "row_keys"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "row_keys": {"type": "array", "items": {"type": ["string", "number"]}}
+            }
+          }
+        },
+        "fact_lists": {
+          "description": "The labels and rendered values of a FactList, its name and its layout.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "name", "entries", "layout"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "name": {"type": "string"},
+              "layout": {"enum": ["columns", "stack"]},
+              "entries": {
+                "type": "array",
+                "items": {"type": "array", "minItems": 2, "items": {"type": "string"}}
+              }
+            }
+          }
+        },
+        "image_variants": {
+          "description": "Fit, shape and accessible name of an Image.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "variant", "name"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "variant": {"enum": ["figure", "avatar", "banner"]},
+              "name": {"type": "string"}
+            }
+          }
+        },
+        "choice_custom": {
+          "description": "Whether the custom entry of a ChoiceInput is chosen: marked among the options, with its TextInput shown. Its text is the model at the TextInput's path.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "chosen"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "chosen": {"type": "boolean"}
+            }
+          }
+        },
+        "option_descriptions": {
+          "description": "The accessible name and secondary description of a choice option.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "value", "name", "description"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "value": {"type": "string"},
+              "name": {"type": "string"},
+              "description": {"type": ["string", "null"]}
+            }
+          }
+        },
+        "row_alignment": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "align"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "align": {"enum": ["start", "center", "end"]}
+            }
+          }
+        },
+        "ui_state": {
+          "description": "The local UI state of a component. Values have the shapes set-ui-state describes.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "state", "value"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "state": {"$ref": "#/$defs/ui-state-kind"},
+              "value": {}
+            }
+          }
+        },
+        "action_state": {
+          "description": "The state a component shows for its action. idle is the state of a component that has not triggered one, or whose last one has been cleared by a new trigger. For an Item or a row it is the state of the entry.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "state"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "row": {"type": ["string", "number"]},
+              "state": {"enum": ["idle", "pending", "progress", "succeeded", "failed"]}
+            }
+          }
+        },
+        "notice": {
+          "description": "The status notice: null for none, a string for exactly that text, or an object with generic true for a generic text of the renderer's own that is not empty and is not any text the provider gave.",
+          "oneOf": [
+            {"type": "null"},
+            {"type": "string"},
+            {
+              "type": "object",
+              "required": ["generic"],
+              "additionalProperties": false,
+              "properties": {"generic": {"const": true}}
+            }
+          ]
+        },
+        "text_includes": {
+          "description": "Strings that must occur in the text the person can read.",
+          "type": "array",
+          "items": {"type": "string", "minLength": 1}
+        },
+        "links": {
+          "description": "Where a Link leads. An address is the one the link opens, as the renderer has read it; null means that the component shows its text and leads nowhere. A link that leads somewhere opens outside the view and does not hand the page to it.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "address"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "address": {"type": ["string", "null"]}
+            }
+          }
+        },
+        "text_excludes": {
+          "description": "Strings that must not occur in any text the person can read.",
+          "type": "array",
+          "items": {"type": "string", "minLength": 1}
+        },
+        "menu_items": {
+          "description": "The items of the menu that is open, in order: the label of each, a dash for a divider, a label followed by > for a submenu and by (disabled) for an item that cannot be chosen.",
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "parts": {
+          "description": "Whether a named part of a component is there, and whether the person can see it.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "part"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "row": {"type": ["string", "number"]},
+              "part": {"type": "string"},
+              "present": {"type": "boolean"},
+              "visible": {"type": "boolean"}
+            }
+          }
+        },
+        "toolbar": {
+          "description": "What the view's toolbar shows, in order, and what it folded into its menu, in order: a label for an action, a dash for a divider.",
+          "type": "object",
+          "required": ["visible", "overflow"],
+          "additionalProperties": false,
+          "properties": {
+            "visible": {"type": "array", "items": {"type": "string"}},
+            "overflow": {"type": "array", "items": {"type": "string"}}
+          }
+        },
+        "focus_requests": {
+          "description": "Every focus request the renderer has made of the host since the case began, in order: the focus values, the panel it asked for, and how it asked to open them (default when it says nothing).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["values"],
+            "additionalProperties": false,
+            "properties": {
+              "values": {"type": "object"},
+              "panel": {"type": "string"},
+              "disposition": {"enum": ["default", "new", "background"]}
+            }
+          }
+        },
+        "current": {
+          "description": "Whether an Item or a row is marked as current, and exposed so to assistive technology.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "current"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "row": {"type": ["string", "number"]},
+              "current": {"type": "boolean"}
+            }
+          }
+        },
+        "copied": {
+          "description": "Every text the renderer has put on the clipboard since the case began, in order.",
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "geometry": {
+          "description": "How parts are placed on the page: same-size, same-left, same-right, same-top and same-baseline (the first line's baseline) for all targets; no-overlap for every pair; below for two (the second is below the first); inside for two (the first is within the second).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["relation", "targets"],
+            "additionalProperties": false,
+            "properties": {
+              "relation": {"enum": ["same-size", "same-left", "same-right", "same-top", "same-baseline", "no-overlap", "below", "inside"]},
+              "targets": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/target"}}
+            }
+          }
+        },
+        "vertical_scrolls": {
+          "description": "How many containers inside the panel scroll vertically (long text inputs excepted), and whether the page itself does.",
+          "type": "object",
+          "required": ["inside", "page"],
+          "additionalProperties": false,
+          "properties": {
+            "inside": {"type": "integer", "minimum": 0},
+            "page": {"type": "boolean"}
+          }
+        },
+        "sticky": {
+          "description": "Parts that stay at the top of the view when the page is scrolled past them: the toolbar, the header of a table, the header of a section.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/target"}
+        },
+        "disabled": {
+          "description": "Whether a control cannot be used: a button, or the part of an Item or a row that activates it.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "disabled"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "row": {"type": ["string", "number"]},
+              "part": {"type": "string"},
+              "disabled": {"type": "boolean"}
+            }
+          }
+        },
+        "busy": {
+          "description": "Whether a control is marked busy for assistive technology.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "busy"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "row": {"type": ["string", "number"]},
+              "part": {"type": "string"},
+              "busy": {"type": "boolean"}
+            }
+          }
+        },
+        "tooltips": {
+          "description": "The tip a pointer sees over a component: the text of its accessibility description.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "text"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "row": {"type": ["string", "number"]},
+              "part": {"type": "string"},
+              "text": {"type": "string"}
+            }
+          }
+        },
+        "text_selectable": {
+          "description": "Whether the person can select the text of a part with a pointer.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "selectable"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "row": {"type": ["string", "number"]},
+              "part": {"type": "string"},
+              "selectable": {"type": "boolean"}
+            }
+          }
+        },
+        "feedback": {
+          "description": "That the target responds visibly to the states of a pointer and a keyboard: hover, press and focus.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["component", "states"],
+            "additionalProperties": false,
+            "properties": {
+              "component": {"type": "string"},
+              "instance": {"$ref": "#/$defs/pointer"},
+              "row": {"type": ["string", "number"]},
+              "part": {"type": "string"},
+              "states": {"type": "array", "minItems": 1, "items": {"enum": ["hover", "press", "focus"]}}
+            }
+          }
+        },
+        "actions_sent": {
+          "description": "How many actions the renderer has sent since the case began.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "last_action": {
+          "description": "The latest action the renderer sent. The timestamp is only checked for being an ISO 8601 instant.",
+          "type": "object",
+          "required": ["name", "source_component"],
+          "additionalProperties": false,
+          "properties": {
+            "name": {"type": "string"},
+            "source_component": {"type": "string"},
+            "context": {"type": "object"},
+            "timestamp": {"const": "iso-8601"}
+          }
+        },
+        "edits_sent": {
+          "description": "Every edit the renderer has sent to the session since the case began, in the order it sent them: the path, the value, and optionally the revision of the provider's writes the edit says it was made after.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "value"],
+            "additionalProperties": false,
+            "properties": {
+              "path": {"type": "string"},
+              "value": {},
+              "revision": {"type": "integer", "minimum": 0}
+            }
+          }
+        },
+        "sent_in_order": {
+          "description": "Everything the renderer has sent to the provider since the case began, in the order it sent it: an edit by its path, a fault by its severity, an action by its name.",
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {"type": "object", "required": ["edit"], "additionalProperties": false, "properties": {"edit": {"type": "string"}}},
+              {"type": "object", "required": ["fault"], "additionalProperties": false, "properties": {"fault": {"enum": ["fatal", "non-fatal"]}}},
+              {"type": "object", "required": ["action"], "additionalProperties": false, "properties": {"action": {"type": "string"}}}
+            ]
+          }
+        },
+        "refusal_shown": {
+          "description": "Whether the person is shown that a change of theirs was not kept.",
+          "type": "boolean"
+        },
+        "clock_running": {
+          "description": "Whether the renderer is following the clock: whether there is anything that it evaluates again as the clock ticks.",
+          "type": "boolean"
+        },
+        "rebuilt": {
+          "description": "Whether the renderer drew the view again from nothing during the step.",
+          "type": "boolean"
+        },
+        "reports": {
+          "description": "The faults the renderer reported during the step, exactly and in order.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/report"}
+        },
+        "faulted": {
+          "description": "Whether the renderer is in the failed state: it shows the notice that the interface could not be displayed, no view, and takes no further content.",
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

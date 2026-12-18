@@ -1,0 +1,331 @@
+{
+  "id": "menu-hides-what-is-not-shown-and-the-dividers-it-leaves",
+  "title": "A menu drops the dividers that are left at its ends or twice in a row by members that are not shown; a Menu with no member shown is not shown, which goes up to the menu it is in; an entry with nothing to show has no menu button.",
+  "wire": "afui-view",
+  "covers": [
+    "R-MENU-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "flags": {
+                    "hida": false,
+                    "sub": false,
+                    "quiet": false
+                  }
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "list",
+                      "lonely",
+                      "empty"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "list",
+                    "component": "List",
+                    "children": [
+                      "row"
+                    ]
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": "Entry",
+                    "actions": [
+                      {
+                        "actions": [
+                          "hida"
+                        ]
+                      },
+                      {
+                        "actions": [
+                          "a"
+                        ]
+                      },
+                      {
+                        "actions": [
+                          "sub"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "hida",
+                    "component": "Button",
+                    "label": "Hidden at first",
+                    "action": {
+                      "event": {
+                        "name": "hida",
+                        "context": {}
+                      }
+                    },
+                    "visible": {
+                      "@path": "/flags/hida"
+                    }
+                  },
+                  {
+                    "id": "a",
+                    "component": "Button",
+                    "label": "Always",
+                    "action": {
+                      "event": {
+                        "name": "a",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "sub",
+                    "component": "Menu",
+                    "label": "More",
+                    "children": [
+                      {
+                        "actions": [
+                          "s0"
+                        ]
+                      },
+                      {
+                        "actions": [
+                          "s1"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "s0",
+                    "component": "Button",
+                    "label": "First sub",
+                    "action": {
+                      "event": {
+                        "name": "s0",
+                        "context": {}
+                      }
+                    },
+                    "visible": {
+                      "@path": "/flags/sub"
+                    }
+                  },
+                  {
+                    "id": "s1",
+                    "component": "Button",
+                    "label": "Second sub",
+                    "action": {
+                      "event": {
+                        "name": "s1",
+                        "context": {}
+                      }
+                    },
+                    "visible": {
+                      "@path": "/flags/sub"
+                    }
+                  },
+                  {
+                    "id": "lonely",
+                    "component": "Item",
+                    "title": "Nothing to show",
+                    "actions": [
+                      "z"
+                    ]
+                  },
+                  {
+                    "id": "z",
+                    "component": "Button",
+                    "label": "Zed",
+                    "action": {
+                      "event": {
+                        "name": "z",
+                        "context": {}
+                      }
+                    },
+                    "visible": false
+                  },
+                  {
+                    "id": "empty",
+                    "component": "Menu",
+                    "label": "Quiet",
+                    "children": [
+                      "e1"
+                    ]
+                  },
+                  {
+                    "id": "e1",
+                    "component": "Button",
+                    "label": "Quiet one",
+                    "action": {
+                      "event": {
+                        "name": "e1",
+                        "context": {}
+                      }
+                    },
+                    "visible": {
+                      "@path": "/flags/quiet"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "parts": [
+          {
+            "component": "row",
+            "part": "more",
+            "visible": true
+          },
+          {
+            "component": "lonely",
+            "part": "more",
+            "visible": false
+          }
+        ],
+        "component_visible": [
+          {
+            "component": "empty",
+            "visible": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "via": "button",
+      "expect": {
+        "menu_items": [
+          "Always"
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/flags/hida",
+          "value": true,
+          "revision": 1
+        }
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "via": "button",
+      "expect": {
+        "menu_items": [
+          "Hidden at first",
+          "-",
+          "Always"
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/flags/sub",
+          "value": true,
+          "revision": 2
+        }
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "via": "button",
+      "expect": {
+        "menu_items": [
+          "Hidden at first",
+          "-",
+          "Always",
+          "-",
+          "More >"
+        ]
+      }
+    },
+    {
+      "op": "menu-choose",
+      "item": [
+        "More"
+      ]
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "via": "button"
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/flags/quiet",
+          "value": true,
+          "revision": 3
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "empty",
+            "visible": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/flags/sub",
+          "value": false,
+          "revision": 4
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/flags/hida",
+          "value": false,
+          "revision": 5
+        }
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "via": "button",
+      "expect": {
+        "menu_items": [
+          "Always"
+        ]
+      }
+    }
+  ]
+}

@@ -9,14 +9,14 @@
 //! and the reserved prefix that keeps a Provider's own routes out of the way
 //! of names AFUI adds later.
 
-#![cfg(feature = "session")]
+#![cfg(all(feature = "web", feature = "template"))]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
 use agent_first_ui::{
-    APP_ICON_PATH, SESSION_END_PATH, UiAppIcon, UiBlobPolicy, UiExpiry, UiHost, UiPagePolicy,
+    APP_ICON_PATH, SESSION_END_PATH, UiAppIcon, UiBytesPolicy, UiExpiry, UiHost, UiPagePolicy,
     UiPageScript,
 };
 use axum::Router;
@@ -70,7 +70,7 @@ async fn raw(port: &str, request: &str) -> (u16, String, axum::http::HeaderMap) 
         .read_to_end(&mut raw)
         .await
         .expect("the response is read");
-    let text = String::from_utf8_lossy(&raw).into_owned();
+    let text = String::from_utf8_lossy_owned(raw);
     let status = text
         .split_whitespace()
         .nth(1)
@@ -217,12 +217,14 @@ async fn revoking_an_external_credential_closes_its_typed_runtime() {
         None,
     );
     let (credential, runtime) = access
-        .issue_with_runtime::<serde_json::Value, serde_json::Value, serde_json::Value>(
-            UiExpiry::Idle(Duration::from_secs(60)),
-        )
+        .issue_with_runtime(UiExpiry::Idle(Duration::from_secs(60)))
         .expect("a runtime-backed credential is issued");
     runtime
-        .publish_state(&serde_json::json!({"ready": true}))
+        .publish_value(
+            agent_first_ui::UiAudience::All,
+            "state",
+            &serde_json::json!({"ready": true}),
+        )
         .expect("opening state");
 
     assert!(access.revoke(credential.secret()));
@@ -244,12 +246,14 @@ async fn a_lapsed_external_credential_closes_its_typed_runtime_unprompted() {
         None,
     );
     let (_credential, runtime) = access
-        .issue_with_runtime::<serde_json::Value, serde_json::Value, serde_json::Value>(
-            UiExpiry::Idle(Duration::from_millis(80)),
-        )
+        .issue_with_runtime(UiExpiry::Idle(Duration::from_millis(80)))
         .expect("a runtime-backed credential is issued");
     runtime
-        .publish_state(&serde_json::json!({"ready": true}))
+        .publish_value(
+            agent_first_ui::UiAudience::All,
+            "state",
+            &serde_json::json!({"ready": true}),
+        )
         .expect("opening state");
 
     let closed = tokio::time::timeout(Duration::from_secs(2), runtime.recv())
@@ -259,7 +263,7 @@ async fn a_lapsed_external_credential_closes_its_typed_runtime_unprompted() {
 }
 
 #[tokio::test]
-async fn an_external_runtime_can_bound_calls_events_and_blobs_together() {
+async fn an_external_runtime_can_bound_its_wire_and_offered_bytes_together() {
     let host = host().await;
     let access = host.external_access(
         provider_routes(),
@@ -270,23 +274,41 @@ async fn an_external_runtime_can_bound_calls_events_and_blobs_together() {
         None,
     );
     let (_credential, runtime) = access
-        .issue_with_runtime_capacities_and_blobs::<
-            serde_json::Value,
-            serde_json::Value,
-            serde_json::Value,
-        >(
+        .issue_with_runtime_options(
             UiExpiry::Idle(Duration::from_secs(60)),
-            2,
-            3,
-            UiBlobPolicy::new(8, ["image/png"]),
+            agent_first_ui::UiRuntimeOptions {
+                bytes_policy: Some(UiBytesPolicy::new(8, ["image/png"])),
+                ..agent_first_ui::UiRuntimeOptions::default()
+            },
         )
-        .expect("a bounded blob-enabled runtime credential is issued");
+        .expect("a bounded byte-offering runtime credential is issued");
 
-    let blob = runtime
-        .store_blob("image/png", vec![1, 2, 3])
-        .expect("the external runtime owns managed blobs");
-    assert_eq!(blob.media_type(), "image/png");
-    assert_eq!(blob.size_bytes(), 3);
+    let offer = runtime
+        .offer_bytes(
+            agent_first_ui::UiBytesSource::Memory(vec![1, 2, 3].into()),
+            "image/png",
+        )
+        .expect("the external runtime owns offered bytes");
+    let reference = offer.reference();
+    assert_eq!(reference.media_type, "image/png");
+    assert_eq!(reference.size_bytes, Some(3));
+    // The policy's bound and allowlist hold.
+    assert!(
+        runtime
+            .offer_bytes(
+                agent_first_ui::UiBytesSource::Memory(vec![0; 9].into()),
+                "image/png"
+            )
+            .is_err()
+    );
+    assert!(
+        runtime
+            .offer_bytes(
+                agent_first_ui::UiBytesSource::Memory(vec![0; 1].into()),
+                "text/html"
+            )
+            .is_err()
+    );
 }
 
 #[test]
@@ -297,10 +319,7 @@ fn a_runtime_is_refused_when_the_page_policy_cannot_reach_it() {
         UiPagePolicy::new(UiPageScript::SameOrigin).into_security_policy(),
         None,
     );
-    let result = access
-        .issue_with_runtime::<serde_json::Value, serde_json::Value, serde_json::Value>(
-            UiExpiry::Never,
-        );
+    let result = access.issue_with_runtime(UiExpiry::Never);
     assert!(matches!(
         result,
         Err(agent_first_ui::Error::SessionRuntimeUnreachable)
@@ -486,6 +505,7 @@ async fn revoking_ends_a_response_that_is_still_streaming() {
         .await
         .expect("the response ends once its credential is revoked")
         .unwrap();
+    assert!(!rest.ends_with(b"0\r\n\r\n"));
     assert!(
         !String::from_utf8_lossy(&rest).contains("after"),
         "{}",

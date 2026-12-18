@@ -1,0 +1,307 @@
+{
+  "id": "focus-action-refusal-is-the-renderers-own-and-a-missing-value-disables",
+  "title": "A refused focus request shows the renderer's own words and leaves the target ready; a missing value disables the target and is reported once with a code.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FOCUS-3",
+    "R-FOCUS-4",
+    "R-ACTION-6"
+  ],
+  "host": {
+    "panel": "main",
+    "reads_focus": [
+      "inspector:item"
+    ],
+    "requests_focus": [
+      "inspector:item"
+    ],
+    "dispositions": {
+      "inspector:item": [
+        "new",
+        "background"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "items": [
+                    {
+                      "id": "a",
+                      "name": "Alpha"
+                    },
+                    {
+                      "id": "b",
+                      "name": "Beta"
+                    },
+                    {
+                      "name": "No id"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/items"
+                      },
+                      "component": "row"
+                    }
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/name"
+                    },
+                    "description": {
+                      "@item": "/note"
+                    },
+                    "primary_action": "open",
+                    "actions": [
+                      "rename"
+                    ]
+                  },
+                  {
+                    "id": "open",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": {
+                            "@item": "/id"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "rename",
+                    "component": "Button",
+                    "label": "Rename",
+                    "action": {
+                      "event": {
+                        "name": "rename",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "reports": [
+          {
+            "severity": "non-fatal",
+            "code": "view_focus_value_missing"
+          }
+        ],
+        "disabled": [
+          {
+            "component": "row",
+            "instance": "/items/2",
+            "disabled": true
+          },
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "disabled": false
+          }
+        ],
+        "text_includes": [
+          "No id"
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "row",
+      "instance": "/items/2",
+      "expect": {
+        "focus_requests": [],
+        "actions_sent": 0,
+        "reports": []
+      }
+    },
+    {
+      "op": "activate",
+      "component": "row",
+      "instance": "/items/0",
+      "expect": {
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          }
+        ],
+        "disabled": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "disabled": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "row",
+      "instance": "/items/0",
+      "expect": {
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          }
+        ]
+      }
+    },
+    {
+      "op": "answer-focus",
+      "accepted": false,
+      "expect": {
+        "notice": "Nothing can open it.",
+        "action_state": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "state": "failed"
+          }
+        ],
+        "disabled": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "disabled": false
+          }
+        ],
+        "actions_sent": 0,
+        "reports": []
+      }
+    },
+    {
+      "op": "activate",
+      "component": "row",
+      "instance": "/items/0",
+      "expect": {
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          },
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          }
+        ],
+        "notice": null
+      }
+    },
+    {
+      "op": "answer-focus",
+      "expect": {
+        "notice": "Nothing can open it.",
+        "action_state": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "state": "failed"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/items/2/id",
+          "value": "c",
+          "revision": 1
+        }
+      },
+      "expect": {
+        "disabled": [
+          {
+            "component": "row",
+            "instance": "/items/2",
+            "disabled": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "row",
+      "instance": "/items/2",
+      "expect": {
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          },
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          },
+          {
+            "values": {
+              "inspector:item": "c"
+            },
+            "panel": "main"
+          }
+        ]
+      }
+    },
+    {
+      "op": "answer-focus",
+      "accepted": true,
+      "expect": {
+        "notice": null,
+        "action_state": [
+          {
+            "component": "row",
+            "instance": "/items/2",
+            "state": "succeeded"
+          }
+        ]
+      }
+    }
+  ]
+}

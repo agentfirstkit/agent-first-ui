@@ -2,7 +2,7 @@
 //! runs it.
 //!
 //! The word list and the executor sit in different tiers on purpose. Choosing
-//! between `window`, `link`, and `session` is a parse over three strings and
+//! between `window`, `link`, and `hosted` is a parse over three strings and
 //! one environment variable: no port, no credential, no browser. A Provider
 //! whose human UI is a compiled-out option still has a `--mode` flag on its
 //! CLI and still has to report which delivery a run used, so making it depend
@@ -12,10 +12,10 @@
 
 mod mode;
 
-pub use mode::{DELIVERY_ENV, UiDeliveryMode};
+pub use mode::UiDeliveryMode;
 
-#[cfg(feature = "session")]
+#[cfg(feature = "web")]
 mod plan;
 
-#[cfg(feature = "session")]
+#[cfg(feature = "web")]
 pub use plan::{ActiveUiDelivery, ActiveUiUpstreamDelivery, UiDeliveryFacts, UiDeliveryPlan};

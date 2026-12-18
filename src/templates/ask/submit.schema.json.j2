@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "required": ["name"],
+  "properties": {"name": {"enum": ["submit", "cancel"]}},
+  "if": {"properties": {"name": {"const": "submit"}}},
+  "then": {
+    "required": ["context"],
+    "properties": {"context": {
+      "type": "object", "required": ["answers"], "additionalProperties": false,
+      "properties": {"answers": {
+        "type": "array", "minItems": {{ questions | length }}, "maxItems": {{ questions | length }},
+        "prefixItems": [
+          {% for q in questions %}{% set multiple = q.multiple | default(false) %}{% set ids = q.options | default([]) | map(attribute="id") | list %}{
+            "type": "object", "required": ["choice", "text"], "additionalProperties": false,
+            "properties": {
+              "choice": {% if multiple %}{"type": "array", "uniqueItems": true, "items": {% if ids %}{"enum": {{ ids }}}{% else %}false{% endif %}}{% else %}{"enum": {{ [none] + ids }}}{% endif %},
+              "text": {"type": "string", "maxLength": 16384{% if not (q.allow_custom | default(true)) %}, "pattern": "^\\s*$"{% endif %}}
+            },
+            "anyOf": [{"properties": {"choice": {% if multiple %}{"minItems": 1}{% else %}{"type": "string"}{% endif %}}}, {"properties": {"text": {"pattern": "\\S"}}}]
+            {% if not multiple %}, "not": {"properties": {"choice": {"type": "string"}, "text": {"pattern": "\\S"}}}{% endif %}
+          }{% if not loop.last %},{% endif %}{% endfor %}
+        ]
+      }}
+    }}
+  }
+}

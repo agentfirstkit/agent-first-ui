@@ -37,7 +37,7 @@ jobs:
             archive: zip
 
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.inputs.tag || github.ref_name }}
           fetch-depth: 0
@@ -49,11 +49,11 @@ jobs:
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: ./scripts/release-assets.sh "$TAG"
 
-      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
         with:
           targets: ${{ matrix.target }}
 
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -68,7 +68,7 @@ jobs:
       # Other targets keep the binary smoke; this is deliberately no matrix.
       - name: Install afdata for browser smoke
         if: matrix.target == 'x86_64-unknown-linux-gnu'
-        run: cargo install agent-first-data --version 0.34.0 --locked --features skill
+        run: cargo install agent-first-data --version 0.42.0 --locked --features skill
 
       - name: Browser smoke
         if: matrix.target == 'x86_64-unknown-linux-gnu'

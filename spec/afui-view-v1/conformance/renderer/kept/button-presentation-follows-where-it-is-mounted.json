@@ -1,0 +1,252 @@
+{
+  "id": "button-presentation-follows-where-it-is-mounted",
+  "title": "In the toolbar a Button with icon_only shows its label, in a menu a Button shows its label and icon and ignores icon_only, and visible and checks apply in every place: a blocked item is disabled and a hidden one is not there.",
+  "wire": "afui-view",
+  "covers": [
+    "R-BUTTON-3",
+    "R-BUTTON-4"
+  ],
+  "viewport": {
+    "width": 800,
+    "height": 500
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": [
+                      "row"
+                    ]
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": "Entry",
+                    "actions": [
+                      "ref",
+                      "blocked",
+                      "gone",
+                      "del"
+                    ]
+                  },
+                  {
+                    "id": "ref",
+                    "component": "Button",
+                    "label": "Refresh",
+                    "action": {
+                      "event": {
+                        "name": "ref",
+                        "context": {}
+                      }
+                    },
+                    "icon": "refresh",
+                    "icon_only": true
+                  },
+                  {
+                    "id": "blocked",
+                    "component": "Button",
+                    "label": "Blocked",
+                    "action": {
+                      "event": {
+                        "name": "blocked",
+                        "context": {}
+                      }
+                    },
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "not",
+                          "args": {
+                            "value": true
+                          }
+                        },
+                        "message": "No"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "gone",
+                    "component": "Button",
+                    "label": "Gone",
+                    "action": {
+                      "event": {
+                        "name": "gone",
+                        "context": {}
+                      }
+                    },
+                    "visible": false
+                  },
+                  {
+                    "id": "del",
+                    "component": "Button",
+                    "label": "Delete",
+                    "action": {
+                      "event": {
+                        "name": "del",
+                        "context": {}
+                      }
+                    },
+                    "variant": "danger"
+                  },
+                  {
+                    "id": "tool_add",
+                    "component": "Button",
+                    "label": "Add",
+                    "icon": "add",
+                    "icon_only": true,
+                    "action": {
+                      "event": {
+                        "name": "add",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "tool_blocked",
+                    "component": "Button",
+                    "label": "Export",
+                    "action": {
+                      "event": {
+                        "name": "export",
+                        "context": {}
+                      }
+                    },
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "not",
+                          "args": {
+                            "value": true
+                          }
+                        },
+                        "message": "No"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ],
+                "primary_action": "tool_add",
+                "actions": [
+                  "tool_blocked"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "tool_add",
+            "text": "Add"
+          }
+        ],
+        "disabled": [
+          {
+            "component": "tool_blocked",
+            "disabled": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "via": "button",
+      "expect": {
+        "menu_items": [
+          "Refresh",
+          "Blocked (disabled)",
+          "Delete"
+        ]
+      }
+    },
+    {
+      "op": "menu-choose",
+      "item": "Blocked",
+      "expect": {
+        "actions_sent": 0
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "via": "button"
+    },
+    {
+      "op": "menu-choose",
+      "item": "Delete",
+      "expect": {
+        "actions_sent": 1,
+        "action_state": [
+          {
+            "component": "row",
+            "state": "pending"
+          }
+        ],
+        "last_action": {
+          "name": "del",
+          "source_component": "del",
+          "context": {}
+        }
+      }
+    },
+    {
+      "op": "reply",
+      "kind": "error",
+      "code": "rejected",
+      "message": "Nope",
+      "expect": {
+        "action_state": [
+          {
+            "component": "row",
+            "state": "failed"
+          }
+        ],
+        "notice": "Nope"
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "via": "button"
+    },
+    {
+      "op": "menu-choose",
+      "item": "Refresh",
+      "expect": {
+        "actions_sent": 2
+      }
+    },
+    {
+      "op": "reply",
+      "kind": "result",
+      "message": "Done",
+      "expect": {
+        "action_state": [
+          {
+            "component": "row",
+            "state": "succeeded"
+          }
+        ],
+        "notice": "Done"
+      }
+    }
+  ]
+}

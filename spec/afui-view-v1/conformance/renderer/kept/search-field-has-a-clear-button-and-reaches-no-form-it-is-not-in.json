@@ -1,0 +1,155 @@
+{
+  "id": "search-field-has-a-clear-button-and-reaches-no-form-it-is-not-in",
+  "title": "A search field has a button that empties it while it holds text; Enter in it sends its value and no action, and Enter in a field of a Form submits only that Form.",
+  "wire": "afui-view",
+  "covers": [
+    "R-INPUT-4",
+    "R-FORM-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "q": "",
+                  "name": "x"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "q",
+                      "form"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "q",
+                    "component": "TextInput",
+                    "label": "Find",
+                    "content_type": "search",
+                    "value": {
+                      "@path": "/q"
+                    }
+                  },
+                  {
+                    "id": "form",
+                    "component": "Form",
+                    "primary_action": "go",
+                    "children": [
+                      "name"
+                    ]
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/name"
+                    }
+                  },
+                  {
+                    "id": "go",
+                    "component": "Button",
+                    "label": "Go",
+                    "action": {
+                      "event": {
+                        "name": "go",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "field_hints": [
+          {
+            "component": "q",
+            "clearable": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/q",
+      "value": "cats",
+      "expect": {
+        "field_hints": [
+          {
+            "component": "q",
+            "clearable": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "key",
+      "component": "q",
+      "key": "Enter",
+      "expect": {
+        "actions_sent": 0,
+        "edits_sent": [
+          {
+            "path": "/q",
+            "value": "cats"
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "q",
+      "part": "clear",
+      "expect": {
+        "model": [
+          {
+            "path": "/q",
+            "value": ""
+          }
+        ],
+        "field_hints": [
+          {
+            "component": "q",
+            "clearable": false
+          }
+        ],
+        "actions_sent": 0
+      }
+    },
+    {
+      "op": "key",
+      "component": "name",
+      "key": "Enter",
+      "expect": {
+        "actions_sent": 1,
+        "last_action": {
+          "name": "go",
+          "source_component": "go"
+        }
+      }
+    }
+  ]
+}

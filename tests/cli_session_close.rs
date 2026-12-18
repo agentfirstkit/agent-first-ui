@@ -1,12 +1,15 @@
 //! `afui session close`, as a process: what it exits with when the session it
 //! was asked to end takes the request and never answers.
 //!
-//! In its own test binary because it sets `AFUI_CONFIG_DIR`, which is process
+//! In its own test binary because it sets `AFUI_LAUNCH_FILE`, which is process
 //! global — sharing a binary with other tests would let them race over it.
 
 // The `afui` binary and the registry it reads are both behind `session`.
-#![cfg(feature = "session")]
+#![cfg(all(feature = "web", feature = "template", feature = "cli"))]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+#[path = "support/launch.rs"]
+mod launch;
 
 use std::io::Read;
 use std::net::TcpListener;
@@ -21,8 +24,8 @@ fn closing_a_session_that_never_answers_fails_within_its_budget() {
     let config = tempfile::tempdir().unwrap();
     // SAFETY: the only test here that writes the process environment. The
     // other reads it only through `Command`, which takes std's environment
-    // lock, and passes its own `AFUI_CONFIG_DIR` to the child either way.
-    unsafe { std::env::set_var("AFUI_CONFIG_DIR", config.path()) };
+    // lock, and passes its own `AFUI_LAUNCH_FILE` to the child either way.
+    unsafe { std::env::set_var("AFUI_LAUNCH_FILE", launch::configuration(config.path())) };
 
     // Accepts every connection and answers none of them. Each is read to its
     // end on a thread of its own, so the socket stays open for as long as the
@@ -49,7 +52,7 @@ fn closing_a_session_that_never_answers_fails_within_its_budget() {
     let output = Command::new(env!("CARGO_BIN_EXE_afui"))
         .args(["session", "close", &session_id])
         .current_dir(workspace.path())
-        .env("AFUI_CONFIG_DIR", config.path())
+        .env("AFUI_LAUNCH_FILE", launch::configuration(config.path()))
         .output()
         .expect("afui should run");
     let elapsed = started.elapsed();
@@ -81,10 +84,10 @@ fn closing_a_session_that_never_answers_fails_within_its_budget() {
 #[test]
 fn opening_or_closing_a_session_that_is_not_running_is_session_not_found() {
     let config = tempfile::tempdir().unwrap();
-    for verb in ["open", "close"] {
+    for (group, verb) in [("host", "open"), ("session", "close")] {
         let output = Command::new(env!("CARGO_BIN_EXE_afui"))
-            .args(["session", verb, "0123456789abcdef0123456789abcdef"])
-            .env("AFUI_CONFIG_DIR", config.path())
+            .args([group, verb, "0123456789abcdef0123456789abcdef"])
+            .env("AFUI_LAUNCH_FILE", launch::configuration(config.path()))
             .output()
             .unwrap();
         assert_eq!(output.status.code(), Some(1), "{verb}: {output:?}");

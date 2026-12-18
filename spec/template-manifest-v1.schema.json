@@ -1,0 +1,43 @@
+{
+  "$defs": {
+    "TemplateContract": {
+      "description": "A template's input and result contract, identified by name and version.",
+      "properties": {
+        "name": {
+          "format": "opaque-key",
+          "type": "string"
+        },
+        "version": {
+          "$ref": "#/$defs/UiVersion"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "type": "object"
+    },
+    "UiVersion": {
+      "description": "A contract version, major.minor.",
+      "pattern": "^[0-9]+\\.[0-9]+$",
+      "type": "string"
+    }
+  },
+  "$id": "https://agentfirstkit.com/spec/agent-first-ui/template-manifest-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "$ref": "#/$defs/TemplateContract"
+    },
+    "view": {
+      "$ref": "#/$defs/UiVersion"
+    }
+  },
+  "required": [
+    "contract",
+    "view"
+  ],
+  "title": "TemplateManifest",
+  "type": "object"
+}

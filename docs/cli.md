@@ -25,173 +25,210 @@ A **shape** is one legal set of arguments that may appear together, under a stab
 
 ## Commands
 
-- [`afui ask`](#afui-ask) — Ask a person one or more questions with options and written answers; wait for the answer.
-- [`afui ask wait`](#afui-ask-wait) — Wait for the answer to a question started with `afui ask --detach`.
 - [`afui frontend check`](#afui-frontend-check) — Validate one frontend and report its trust state.
-- [`afui frontend dev`](#afui-frontend-dev) — Prepare a validated frontend for Provider-owned development.
-- [`afui frontend diff`](#afui-frontend-diff) — Compare workspace and global frontend files.
-- [`afui frontend disable`](#afui-frontend-disable) — Remove explicit trust for one frontend.
-- [`afui frontend enable`](#afui-frontend-enable) — Explicitly trust the current contents of one frontend.
+- [`afui frontend diff`](#afui-frontend-diff) — Compare the workspace's and the global copy of one frontend.
+- [`afui frontend disable`](#afui-frontend-disable) — Withdraw trust from one workspace frontend.
+- [`afui frontend enable`](#afui-frontend-enable) — Trust the current contents of one workspace frontend.
 - [`afui frontend init`](#afui-frontend-init) — Create a frontend directory and manifest.
-- [`afui frontend preview`](#afui-frontend-preview) — Prepare a validated frontend for Provider-owned preview.
+- [`afui frontend list`](#afui-frontend-list) — List the frontends of the workspace and the global configuration, with their trust.
+- [`afui host list`](#afui-host-list) — List every UI session running on this machine.
+- [`afui host open`](#afui-host-open) — Open a window onto one running session.
+- [`afui host serve`](#afui-host-serve) — Expose session discovery, attention and reverse proxies to a host; no dashboard. Binds a port and stops there: getting to that port is an SSH tunnel, WireGuard, Tailscale, or a TLS reverse proxy, none of which this is.
+- [`afui runtime decode`](#afui-runtime-decode) — Print one runtime wire batch as readable frames, one per line. JSON payloads are shown as they are; binary payloads as their length. Without an --input option the batch is read from standard input.
 - [`afui session close`](#afui-session-close) — End a running UI session from outside the process that created it. Whoever created it gets `Outcome::Closed`, the same as if a person had closed its window.
-- [`afui session list`](#afui-session-list) — List every UI session running on this machine.
-- [`afui session open`](#afui-session-open) — Open a window onto one running session.
-- [`afui session serve`](#afui-session-serve) — Serve every running session to a browser on another device. Binds a port and stops there: getting to that port is an SSH tunnel, WireGuard, Tailscale, or a TLS reverse proxy, none of which this is.
-- [`afui skill install`](#afui-skill-install) — Install the Agent-First UI skill.
-- [`afui skill status`](#afui-skill-status) — Show whether the Agent-First UI skill is installed, valid, and up to date.
-- [`afui skill uninstall`](#afui-skill-uninstall) — Remove an afui-managed Agent-First UI skill.
-
-### `afui ask`
-
-Ask a person one or more questions with options and written answers; wait for the answer.
-
-#### `ask-request` — Complete request from a value source
-
-```
-afui ask --request <SOURCE> [--mode <window|link|session>] [--detach]
-```
-
-#### `ask` — One question from --question and --options
-
-```
-afui ask --question <TEXT> --options <JSON> [--multiple] [--no-custom] [--context <JSON>] [--mode <window|link|session>] [--detach]
-```
-
-#### `ask-many` — Several questions on one page from --questions
-
-```
-afui ask --questions <JSON> [--context <JSON>] [--mode <window|link|session>] [--detach]
-```
-
-Arguments across every shape above:
-
-| Argument | Meaning |
-|---|---|
-| `--request` | Complete JSON request: context blocks and questions; accepts a whole file or stream (the value, or where to read it: env:NAME, file[+FORMAT]:PATH[#DOT_PATH], stdin, fd:N, literal:VALUE) |
-| `--question` | The question, displayed as plain text; its answer has question_id `question` |
-| `--options` | JSON array of 0–32 options: unique id, label, optional description, optional recommended |
-| `--multiple` | Allow choosing several options |
-| `--no-custom` | Offer only the supplied options; disable written answers and notes |
-| `--questions` | JSON array of 1–8 questions: unique id, question, options, optional multiple, optional allow_custom |
-| `--context` | JSON array of background blocks shown above the questions: paragraph/code/diff {text}, list {items}, image {path,title}, table {columns,rows} |
-| `--mode` | How this reaches the person: window a browser window is open on this machine; link the page is reachable from this machine's network at the link URL; session the session is registered only; open it with `afui session open` or reach it through `afui session serve`. Falls back to AFUI_DELIVERY, then window |
-| `--detach` | Return once the question is ready; collect the answer later with `afui ask wait` |
-
-### `afui ask wait`
-
-Wait for the answer to a question started with `afui ask --detach`.
-
-```
-afui ask wait <SESSION_ID> [--timeout-s <SECONDS>]
-```
-
-| Argument | Meaning |
-|---|---|
-| `SESSION_ID` | Session identifier from the `ask_started` result |
-| `--timeout-s` | Stop waiting after this long and report `ask_pending`; the question stays open. Absent or `0` waits until it ends |
+- [`afui session serve-script`](#afui-session-serve-script) — Publish a script-owned surface: page directory and type declaration, with AFDATA JSONL on child stdin/stdout. The launch configuration must name the script protocol contract the script is written for, as event_protocol {"version":"1.0"}, and credentials belong only in environment_secret.
+- [`afui session wait`](#afui-session-wait) — Wait for the result of a page started with `show --detach`.
+- [`afui show`](#afui-show) — Show a person a template rendered from your data, by window, link, or hosted delivery, and wait for the action that ends it.
+- [`afui skill install`](#afui-skill-install) — Install the Agent-First UI skill
+- [`afui skill status`](#afui-skill-status) — Report whether the Agent-First UI skill is installed, valid, and current
+- [`afui skill uninstall`](#afui-skill-uninstall) — Remove the Agent-First UI skill that afui installed
+- [`afui template check`](#afui-template-check) — Validate one template and report its trust state.
+- [`afui template diff`](#afui-template-diff) — Compare the workspace's and the global copy of one template.
+- [`afui template disable`](#afui-template-disable) — Withdraw trust from one workspace template.
+- [`afui template enable`](#afui-template-enable) — Trust the current contents of one workspace template.
+- [`afui template init`](#afui-template-init) — Copy a template into a new directory of your own.
+- [`afui template list`](#afui-template-list) — List the templates of the workspace and the global configuration, with their trust.
+- [`afui theme css`](#afui-theme-css) — Generate the light and dark CSS variables of a theme, with its diagnostics.
+- [`afui theme resolve`](#afui-theme-resolve) — Resolve a theme for one scheme into the JSON every renderer reads.
+- [`afui validate`](#afui-validate) — Identify and validate a document against a registered schema
+- [`afui view catalog`](#afui-view-catalog) — Read the bundled View catalog or a subtree, offline.
 
 ### `afui frontend check`
 
 Validate one frontend and report its trust state.
 
 ```
-afui frontend check <PROVIDER_ID> <UI_KIND> [--scope <workspace|global>] [--safe-mode]
+afui frontend check <PROVIDER_SLUG> <UI_KIND_SLUG> [--scope <workspace|global>] [--safe-mode]
 ```
+
+If omitted, `--scope` = `workspace`.
 
 | Argument | Meaning |
 |---|---|
-| `PROVIDER_ID` | Stable Provider identifier |
-| `UI_KIND` | Stable UI kind identifier |
-| `--scope` | Frontend scope |
-| `--safe-mode` | Ignore user frontend code before reading its manifest |
-
-### `afui frontend dev`
-
-Prepare a validated frontend for Provider-owned development.
-
-```
-afui frontend dev <PROVIDER_ID> <UI_KIND> [--scope <workspace|global>] [--safe-mode]
-```
-
-| Argument | Meaning |
-|---|---|
-| `PROVIDER_ID` | Stable Provider identifier |
-| `UI_KIND` | Stable UI kind identifier |
-| `--scope` | Frontend scope |
-| `--safe-mode` | Ignore user frontend code before reading its manifest |
+| `PROVIDER_SLUG` | Provider pack directory slug |
+| `UI_KIND_SLUG` | UI kind pack directory slug |
+| `--scope` | Which copy to check |
+| `--safe-mode` | Report what safe mode serves: the built-in, reading no frontend file |
 
 ### `afui frontend diff`
 
-Compare workspace and global frontend files.
+Compare the workspace's and the global copy of one frontend.
 
 ```
-afui frontend diff <PROVIDER_ID> <UI_KIND>
+afui frontend diff <PROVIDER_SLUG> <UI_KIND_SLUG>
 ```
 
 | Argument | Meaning |
 |---|---|
-| `PROVIDER_ID` | Stable Provider identifier |
-| `UI_KIND` | Stable UI kind identifier |
+| `PROVIDER_SLUG` | Provider pack directory slug |
+| `UI_KIND_SLUG` | UI kind pack directory slug |
 
 ### `afui frontend disable`
 
-Remove explicit trust for one frontend.
+Withdraw trust from one workspace frontend.
 
 ```
-afui frontend disable <PROVIDER_ID> <UI_KIND> [--scope <workspace>]
+afui frontend disable <PROVIDER_SLUG> <UI_KIND_SLUG>
 ```
 
 | Argument | Meaning |
 |---|---|
-| `PROVIDER_ID` | Stable Provider identifier |
-| `UI_KIND` | Stable UI kind identifier |
-| `--scope` | Frontend scope |
+| `PROVIDER_SLUG` | Provider pack directory slug |
+| `UI_KIND_SLUG` | UI kind pack directory slug |
 
 ### `afui frontend enable`
 
-Explicitly trust the current contents of one frontend.
+Trust the current contents of one workspace frontend.
 
 ```
-afui frontend enable <PROVIDER_ID> <UI_KIND> [--scope <workspace>]
+afui frontend enable <PROVIDER_SLUG> <UI_KIND_SLUG>
 ```
 
 | Argument | Meaning |
 |---|---|
-| `PROVIDER_ID` | Stable Provider identifier |
-| `UI_KIND` | Stable UI kind identifier |
-| `--scope` | Frontend scope |
+| `PROVIDER_SLUG` | Provider pack directory slug |
+| `UI_KIND_SLUG` | UI kind pack directory slug |
 
 ### `afui frontend init`
 
 Create a frontend directory and manifest.
 
 ```
-afui frontend init <PROVIDER_ID> <UI_KIND> [--scope <workspace|global>] --frontend-id <FRONTEND_ID> [--ui-api-version <VERSION>]
+afui frontend init <PROVIDER_SLUG> <UI_KIND_SLUG> --frontend-id <FRONTEND_ID> [--ui-api-version <VERSION>] [--scope <workspace|global>]
 ```
+
+If omitted, `--scope` = `workspace`, `--ui-api-version` = `1.0`.
 
 | Argument | Meaning |
 |---|---|
-| `PROVIDER_ID` | Stable Provider identifier |
-| `UI_KIND` | Stable UI kind identifier |
-| `--scope` | Frontend scope |
+| `PROVIDER_SLUG` | Provider pack directory slug |
+| `UI_KIND_SLUG` | UI kind pack directory slug |
 | `--frontend-id` | Stable identifier for this frontend implementation |
-| `--ui-api-version` | Provider-defined typed UI API version |
+| `--ui-api-version` | The Provider UI API version the frontend is written for, major.minor |
+| `--scope` | Where the new frontend lives |
 
-### `afui frontend preview`
+### `afui frontend list`
 
-Prepare a validated frontend for Provider-owned preview.
+List the frontends of the workspace and the global configuration, with their trust.
 
 ```
-afui frontend preview <PROVIDER_ID> <UI_KIND> [--scope <workspace|global>] [--safe-mode]
+afui frontend list
+```
+
+### `afui host list`
+
+List every UI session running on this machine.
+
+#### `host-list` — One snapshot of the live registry
+
+```
+afui host list [--context <VALUE>]
+```
+
+Output: protocol events; `--output` json/yaml/plain (default `json`), `--output-to` split/stdout/stderr (default `split`).
+
+#### `host-list-follow` — An ordered stream of registry changes until interrupted
+
+```
+afui host list --follow [--interval-ms <MILLISECONDS>] [--context <VALUE>]
+```
+
+Output: protocol events; `--output` json/yaml/plain (default `json`), `--output-to` stdout/stderr (default `stdout`).
+
+Arguments across every shape above:
+
+| Argument | Meaning |
+|---|---|
+| `--follow` | Watch announcements, subject or decision updates, and endings |
+| `--interval-ms` | Polling interval for --follow; defaults to 500 ms |
+| `--context` | Only sessions with this exact launcher label |
+
+### `afui host open`
+
+Open a window onto one running session.
+
+```
+afui host open <SESSION_ID>
 ```
 
 | Argument | Meaning |
 |---|---|
-| `PROVIDER_ID` | Stable Provider identifier |
-| `UI_KIND` | Stable UI kind identifier |
-| `--scope` | Frontend scope |
-| `--safe-mode` | Ignore user frontend code before reading its manifest |
+| `SESSION_ID` | Session identifier from `afui host list` |
+
+### `afui host serve`
+
+Expose session discovery, attention and reverse proxies to a host; no dashboard. Binds a port and stops there: getting to that port is an SSH tunnel, WireGuard, Tailscale, or a TLS reverse proxy, none of which this is.
+
+#### `host-serve` — Mount sessions on paths or wildcard session hostnames
+
+```
+afui host serve [--listen <ADDRESS>] [--context <VALUE>] [--advertise-host <HOST>] [--idle-minutes <MINUTES>] [--grace-minutes <MINUTES>] [--session-origin-host <HOST>]
+```
+
+#### `host-serve-ports` — Serve native hosts with a separate non-persistent store per session on dedicated ports
+
+```
+afui host serve [--listen <ADDRESS>] [--context <VALUE>] [--advertise-host <HOST>] [--idle-minutes <MINUTES>] [--grace-minutes <MINUTES>] --session-origin-ports
+```
+
+Output: protocol events; `--output` json/yaml/plain (default `json`), `--output-to` stdout/stderr (default `stdout`).
+
+#### Shared defaults
+
+If omitted, `--listen` = `127.0.0.1:8787`.
+
+Arguments across every shape above:
+
+| Argument | Meaning |
+|---|---|
+| `--listen` | Address to bind. Loopback by default; widen it only behind a tunnel or VPN you trust |
+| `--context` | Only expose sessions with this exact launcher label |
+| `--advertise-host` | Authority to put in the URL when the bound address is not one anybody can open |
+| `--idle-minutes` | Start the warning this long after nobody is attending the page: no visible tab, no traffic through a session. Overrides AFUI's global `attention.idle_timeout_s`; `0` disables attention expiry |
+| `--grace-minutes` | How long the page warns first, still fully working, with a button that renews it. Overrides AFUI's global `attention.grace_period_s`; `0` lapses without warning |
+| `--session-origin-ports` | Use a dedicated OS-assigned port per mount; only for native hosts with a separate non-persistent data store per session. Browser pages and shared profiles are unsupported |
+| `--session-origin-host` | Give every session an origin of its own, `s-<credential>.<HOST>`, so a framed UI keeps browser storage. Needs `*.<HOST>` to resolve here, and a wildcard certificate behind TLS; `localhost` needs neither, because browsers resolve `*.localhost` to this machine. Also the host the control entry is served on |
+
+When neither override is supplied, AFUI reads `attention.idle_timeout_s` (default `0`, no expiry) and `attention.grace_period_s` (default `300`) from the global AFUI `config.json`: `~/Library/Application Support/afui/config.json` on macOS, `$XDG_CONFIG_HOME/afui/config.json` on Linux (or `~/.config/afui/config.json` when `XDG_CONFIG_HOME` is unset), or `%APPDATA%\afui\config.json` on Windows. The launch file’s `config_directory_path` replaces that file's parent directory. The same policy controls direct `link` delivery.
+
+The serving progress event reports the resolved values as `idle_timeout_s` and `grace_period_s`; `idle_timeout_s` is `null` when expiry is disabled.
+
+The shared entry URL stays valid until this process exits. Unattended revokes all mounts and streams while the current session list remains available. Heartbeat resumes attendance; lapsed mounts need explicit reopening. Direct links redirect to their provider page and retain terminal Expired delivery.
+
+### `afui runtime decode`
+
+Print one runtime wire batch as readable frames, one per line. JSON payloads are shown as they are; binary payloads as their length. Without an --input option the batch is read from standard input.
+
+```
+afui runtime decode [--input <TEXT>|--input-env <VAR>|--input-file <PATH>|--input-fd <N>]
+```
+
+| Argument | Meaning |
+|---|---|
+| `--input` | The batch as hexadecimal or base64 text |
+| `--input-env` | The batch as hexadecimal or base64 text, from an environment variable |
+| `--input-file` | The batch as hexadecimal or base64 text, from a file, or - for stdin |
+| `--input-fd` | The batch as hexadecimal or base64 text, from an inherited file descriptor |
 
 ### `afui session close`
 
@@ -203,125 +240,314 @@ afui session close <SESSION_ID>
 
 | Argument | Meaning |
 |---|---|
-| `SESSION_ID` | Session identifier from `afui session list` |
+| `SESSION_ID` | Session identifier from `afui host list` |
 
-### `afui session list`
+### `afui session serve-script`
 
-List every UI session running on this machine.
-
-```
-afui session list
-```
-
-### `afui session open`
-
-Open a window onto one running session.
+Publish a script-owned surface: page directory and type declaration, with AFDATA JSONL on child stdin/stdout. The launch configuration must name the script protocol contract the script is written for, as event_protocol {"version":"1.0"}, and credentials belong only in environment_secret.
 
 ```
-afui session open <SESSION_ID>
-```
-
-| Argument | Meaning |
-|---|---|
-| `SESSION_ID` | Session identifier from `afui session list` |
-
-### `afui session serve`
-
-Serve every running session to a browser on another device. Binds a port and stops there: getting to that port is an SSH tunnel, WireGuard, Tailscale, or a TLS reverse proxy, none of which this is.
-
-```
-afui session serve [--listen <ADDRESS>] [--advertise-host <HOST>] [--idle-minutes <MINUTES>] [--grace-minutes <MINUTES>] [--session-origin-host <HOST>]
+afui session serve-script (--request-env <VAR>|--request-file <PATH>|--request-fd <N>)
 ```
 
 Output: protocol events; `--output` json/yaml/plain (default `json`), `--output-to` stdout/stderr (default `stdout`).
 
 | Argument | Meaning |
 |---|---|
-| `--listen` | Address to bind. Loopback by default; widen it only behind a tunnel or VPN you trust |
-| `--advertise-host` | Authority to put in the URL when the bound address is not one anybody can open |
-| `--idle-minutes` | Start the warning this long after nobody is attending the page: no visible tab, no traffic through a session. Overrides AFUI's global `attention.idle_timeout_s`; `0` disables attention expiry |
-| `--grace-minutes` | How long the page warns first, still fully working, with a button that renews it. Overrides AFUI's global `attention.grace_period_s`; `0` lapses without warning |
-| `--session-origin-host` | Give every session an origin of its own, `s-<credential>.<HOST>`, so a framed UI keeps browser storage. Needs `*.<HOST>` to resolve here, and a wildcard certificate behind TLS; `localhost` needs neither, because browsers resolve `*.localhost` to this machine. Also the host the page itself is served on |
+| `--request-env` | JSON launch configuration, from an environment variable |
+| `--request-file` | JSON launch configuration, from a file, or - for stdin |
+| `--request-fd` | JSON launch configuration, from an inherited file descriptor |
 
-When neither override is supplied, AFUI reads `attention.idle_timeout_s` (default `900`) and `attention.grace_period_s` (default `300`) from the global AFUI `config.json`: `~/Library/Application Support/afui/config.json` on macOS, `$XDG_CONFIG_HOME/afui/config.json` on Linux (or `~/.config/afui/config.json` when `XDG_CONFIG_HOME` is unset), or `%APPDATA%\afui\config.json` on Windows. `AFUI_CONFIG_DIR` replaces that file's parent directory. The same policy controls direct `link` delivery.
+### `afui session wait`
 
-The serving progress event reports the resolved values as `idle_timeout_s` and `grace_period_s`; `idle_timeout_s` is `null` when expiry is disabled.
+Wait for the result of a page started with `show --detach`.
 
-The shared entry URL stays valid until this process exits. Unattended revokes all mounts and streams while the current session list remains available. Heartbeat resumes attendance; lapsed cards need Reopen. Direct links retain terminal Expired delivery. AFUI-owned controls follow Accept-Language (English, Simplified or Traditional Chinese, English fallback).
+```
+afui session wait <SESSION_ID> [--timeout-s <SECONDS>]
+```
+
+| Argument | Meaning |
+|---|---|
+| `SESSION_ID` | Session identifier from the `show_started` result |
+| `--timeout-s` | Stop waiting after this long and report `show_pending`; the page stays open. Absent or `0` waits until it ends |
+
+### `afui show`
+
+Show a person a template rendered from your data, by window, link, or hosted delivery, and wait for the action that ends it.
+
+#### `show` — Open the page and wait for its result
+
+```
+afui show <TEMPLATE_SLUG> (--data <JSON>|--data-env <VAR>|--data-file <PATH>|--data-fd <N>) [--mode <window|link|hosted>] [--detach] [--safe-mode]
+```
+
+#### `show-render` — Render the request without opening anything
+
+```
+afui show <TEMPLATE_SLUG> (--data <JSON>|--data-env <VAR>|--data-file <PATH>|--data-fd <N>) --render [--safe-mode]
+```
+
+#### `show-directory` — Open a template from an explicit directory and wait for its result
+
+```
+afui show (--data <JSON>|--data-env <VAR>|--data-file <PATH>|--data-fd <N>) [--mode <window|link|hosted>] [--detach] --template-dir <PATH> [--safe-mode]
+```
+
+#### `show-directory-render` — Render a template from an explicit directory
+
+```
+afui show (--data <JSON>|--data-env <VAR>|--data-file <PATH>|--data-fd <N>) --render --template-dir <PATH>
+```
+
+#### `show-with-contract` — Open the page and wait for its result
+
+```
+afui show <TEMPLATE_SLUG> (--data <JSON>|--data-env <VAR>|--data-file <PATH>|--data-fd <N>) [--mode <window|link|hosted>] [--detach] [--safe-mode] --expect-contract-name <NAME> --expect-contract-version <MAJOR.MINOR>
+```
+
+#### `show-render-with-contract` — Render the request without opening anything
+
+```
+afui show <TEMPLATE_SLUG> (--data <JSON>|--data-env <VAR>|--data-file <PATH>|--data-fd <N>) --render [--safe-mode] --expect-contract-name <NAME> --expect-contract-version <MAJOR.MINOR>
+```
+
+#### `show-directory-with-contract` — Open a template from an explicit directory and wait for its result
+
+```
+afui show (--data <JSON>|--data-env <VAR>|--data-file <PATH>|--data-fd <N>) [--mode <window|link|hosted>] [--detach] --template-dir <PATH> [--safe-mode] --expect-contract-name <NAME> --expect-contract-version <MAJOR.MINOR>
+```
+
+#### `show-directory-render-with-contract` — Render a template from an explicit directory
+
+```
+afui show (--data <JSON>|--data-env <VAR>|--data-file <PATH>|--data-fd <N>) --render --template-dir <PATH> --expect-contract-name <NAME> --expect-contract-version <MAJOR.MINOR>
+```
+
+Arguments across every shape above:
+
+| Argument | Meaning |
+|---|---|
+| `TEMPLATE_SLUG` | Template slug from `template list`. |
+| `--data` | The template's input as JSON |
+| `--data-env` | The template's input as JSON, from an environment variable |
+| `--data-file` | The template's input as JSON, from a file, or - for stdin |
+| `--data-fd` | The template's input as JSON, from an inherited file descriptor |
+| `--mode` | How this reaches the person: window a browser window is open on this machine; link the page is reachable from this machine's network at the link URL; hosted the session is registered for a host to present; open it with `afui host open` or reach it through `afui host serve`. Defaults to hosted when AFUI_LAUNCH_FILE supplies a registry, or window otherwise |
+| `--detach` | Return once the page is ready; collect the result later with `session wait` |
+| `--render` | Print the rendered view request, which can be piped into `afui show view --data-file -` |
+| `--template-dir` | Use this directory as the template. No name lookup and no trust step: it is as much yours as the data you pass |
+| `--safe-mode` | Use built-in presets for template name lookup and the built-in frontend |
+| `--expect-contract-name` | Expected template contract name, paired with --expect-contract-version |
+| `--expect-contract-version` | Expected template contract version, paired with --expect-contract-name |
 
 ### `afui skill install`
 
-Install the Agent-First UI skill.
+Install the Agent-First UI skill
 
-#### `skill-install-every-agent` — Target every agent that supports the scope
-
-```
-afui skill install [--agent all] [--scope <personal|workspace>] [--force]
-```
-
-#### `skill-install-one-agent` — Target one named agent; only this shape accepts --skills-dir
+#### `skill-install-standard` — Install into the standard skill folders
 
 ```
-afui skill install --agent <codex|claude-code|opencode|hermes> [--scope <personal|workspace>] [--skills-dir <DIR>] [--force]
+afui skill install [--scope <personal|workspace>] [--force]
+```
+
+If omitted, `--scope` = `personal`.
+
+#### `skill-install-directory` — Install into one skills directory
+
+```
+afui skill install --skills-dir <PATH> [--force]
 ```
 
 Arguments across every shape above:
 
 | Argument | Meaning |
 |---|---|
-| `--agent` | Agent to manage |
-| `--scope` | Skill scope |
-| `--skills-dir` | Directory that contains skill folders |
-| `--force` | Overwrite or remove an unmanaged Agent-First UI skill at the target path |
+| `--scope` | Standard folders under the home directory (personal) or the current directory (workspace) |
+| `--skills-dir` | One skills directory to use instead of the standard folders |
+| `--force` | Overwrite or remove a skill at the target path that afui did not install |
 
 ### `afui skill status`
 
-Show whether the Agent-First UI skill is installed, valid, and up to date.
+Report whether the Agent-First UI skill is installed, valid, and current
 
-#### `skill-status-every-agent` — Target every agent that supports the scope
-
-```
-afui skill status [--agent all] [--scope <personal|workspace>]
-```
-
-#### `skill-status-one-agent` — Target one named agent; only this shape accepts --skills-dir
+#### `skill-status-standard` — Report on the standard skill folders
 
 ```
-afui skill status --agent <codex|claude-code|opencode|hermes> [--scope <personal|workspace>] [--skills-dir <DIR>]
+afui skill status [--scope <personal|workspace>]
+```
+
+If omitted, `--scope` = `personal`.
+
+#### `skill-status-directory` — Report on one skills directory
+
+```
+afui skill status --skills-dir <PATH>
 ```
 
 Arguments across every shape above:
 
 | Argument | Meaning |
 |---|---|
-| `--agent` | Agent to manage |
-| `--scope` | Skill scope |
-| `--skills-dir` | Directory that contains skill folders |
+| `--scope` | Standard folders under the home directory (personal) or the current directory (workspace) |
+| `--skills-dir` | One skills directory to use instead of the standard folders |
 
 ### `afui skill uninstall`
 
-Remove an afui-managed Agent-First UI skill.
+Remove the Agent-First UI skill that afui installed
 
-#### `skill-uninstall-every-agent` — Target every agent that supports the scope
-
-```
-afui skill uninstall [--agent all] [--scope <personal|workspace>] [--force]
-```
-
-#### `skill-uninstall-one-agent` — Target one named agent; only this shape accepts --skills-dir
+#### `skill-uninstall-standard` — Remove from the standard skill folders
 
 ```
-afui skill uninstall --agent <codex|claude-code|opencode|hermes> [--scope <personal|workspace>] [--skills-dir <DIR>] [--force]
+afui skill uninstall [--scope <personal|workspace>] [--force]
+```
+
+If omitted, `--scope` = `personal`.
+
+#### `skill-uninstall-directory` — Remove from one skills directory
+
+```
+afui skill uninstall --skills-dir <PATH> [--force]
 ```
 
 Arguments across every shape above:
 
 | Argument | Meaning |
 |---|---|
-| `--agent` | Agent to manage |
-| `--scope` | Skill scope |
-| `--skills-dir` | Directory that contains skill folders |
-| `--force` | Overwrite or remove an unmanaged Agent-First UI skill at the target path |
+| `--scope` | Standard folders under the home directory (personal) or the current directory (workspace) |
+| `--skills-dir` | One skills directory to use instead of the standard folders |
+| `--force` | Overwrite or remove a skill at the target path that afui did not install |
+
+### `afui template check`
+
+Validate one template and report its trust state.
+
+```
+afui template check <TEMPLATE_SLUG> [--scope <workspace|global>] [--safe-mode]
+```
+
+If omitted, `--scope` = `workspace`.
+
+| Argument | Meaning |
+|---|---|
+| `TEMPLATE_SLUG` | Template pack directory slug |
+| `--scope` | Which copy to check |
+| `--safe-mode` | Report what safe mode serves: the built-in, reading no template file |
+
+### `afui template diff`
+
+Compare the workspace's and the global copy of one template.
+
+```
+afui template diff <TEMPLATE_SLUG>
+```
+
+| Argument | Meaning |
+|---|---|
+| `TEMPLATE_SLUG` | Template pack directory slug |
+
+### `afui template disable`
+
+Withdraw trust from one workspace template.
+
+```
+afui template disable <TEMPLATE_SLUG>
+```
+
+| Argument | Meaning |
+|---|---|
+| `TEMPLATE_SLUG` | Template pack directory slug |
+
+### `afui template enable`
+
+Trust the current contents of one workspace template.
+
+```
+afui template enable <TEMPLATE_SLUG>
+```
+
+| Argument | Meaning |
+|---|---|
+| `TEMPLATE_SLUG` | Template pack directory slug |
+
+### `afui template init`
+
+Copy a template into a new directory of your own.
+
+```
+afui template init <TEMPLATE_SLUG> [--from <TEMPLATE>] [--scope <workspace|global>]
+```
+
+If omitted, `--from` = `view`, `--scope` = `workspace`.
+
+| Argument | Meaning |
+|---|---|
+| `TEMPLATE_SLUG` | Template pack directory slug |
+| `--from` | The template to start from |
+| `--scope` | Where the new template lives |
+
+### `afui template list`
+
+List the templates of the workspace and the global configuration, with their trust.
+
+```
+afui template list
+```
+
+### `afui theme css`
+
+Generate the light and dark CSS variables of a theme, with its diagnostics.
+
+```
+afui theme css <FILE>
+```
+
+| Argument | Meaning |
+|---|---|
+| `FILE` | A theme JSON document |
+
+### `afui theme resolve`
+
+Resolve a theme for one scheme into the JSON every renderer reads.
+
+```
+afui theme resolve <FILE> [--scheme <light|dark>]
+```
+
+If omitted, `--scheme` = `light`.
+
+| Argument | Meaning |
+|---|---|
+| `FILE` | A theme JSON document |
+| `--scheme` | The color scheme to resolve for |
+
+### `afui validate`
+
+Identify and validate a document against a registered schema
+
+```
+afui validate <FILE> [--max-file-bytes <BYTES>]
+```
+
+If omitted, `--max-file-bytes` = `16777216`.
+
+| Argument | Meaning |
+|---|---|
+| `FILE` | JSON, TOML, or YAML file, or - for stdin |
+| `--max-file-bytes` | Largest input to read in bytes |
+
+### `afui view catalog`
+
+Read the bundled View catalog or a subtree, offline.
+
+```
+afui view catalog [<POINTER>]
+```
+
+| Argument | Meaning |
+|---|---|
+| `POINTER` | JSON Pointer into the catalog, such as /components/Button or /functions/format_string. Omit it for the full catalog |
+
+The result has code `view_catalog` and `catalog_version` from the bundled catalog’s `version` field (View major.minor). The `pointer` is empty for the root, and `value` is the JSON at that pointer, including null if present. Explore `/authored` (the messages a Provider writes), `/session` and `/renderer` (what the session and a renderer send), `/components`, `/functions`, and `/$defs`. Schema references are relative to the full catalog. An unresolved pointer reports `view_catalog_path_not_found` with the requested `path`.
 
 ## Exit codes
 

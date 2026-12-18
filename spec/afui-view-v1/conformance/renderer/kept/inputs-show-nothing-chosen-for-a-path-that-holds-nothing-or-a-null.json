@@ -1,0 +1,309 @@
+{
+  "id": "inputs-show-nothing-chosen-for-a-path-that-holds-nothing-or-a-null",
+  "title": "Every input reads a path that holds nothing and a path that holds a null the same way, as nothing entered or chosen: nothing has to be written for it first, nothing is reported, and nothing is sent as an edit.",
+  "wire": "afui-view",
+  "covers": [
+    "R-INPUT-5"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "nulls": {
+                    "text": null,
+                    "number": null,
+                    "check": null,
+                    "one": null,
+                    "many": null,
+                    "when": null,
+                    "files": null,
+                    "progress": null
+                  }
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "title": "Fields",
+                    "children": [
+                      "text_absent",
+                      "number_absent",
+                      "check_absent",
+                      "one_absent",
+                      "many_absent",
+                      "when_absent",
+                      "files_absent",
+                      "progress_absent",
+                      "text_null",
+                      "number_null",
+                      "check_null",
+                      "one_null",
+                      "many_null",
+                      "when_null",
+                      "files_null",
+                      "progress_null",
+                      "save"
+                    ]
+                  },
+                  {
+                    "id": "text_absent",
+                    "component": "TextInput",
+                    "label": "Text",
+                    "value": {
+                      "@path": "/absent/text"
+                    }
+                  },
+                  {
+                    "id": "number_absent",
+                    "component": "NumberInput",
+                    "label": "Number",
+                    "value": {
+                      "@path": "/absent/number"
+                    }
+                  },
+                  {
+                    "id": "check_absent",
+                    "component": "BooleanInput",
+                    "label": "Check",
+                    "value": {
+                      "@path": "/absent/check"
+                    }
+                  },
+                  {
+                    "id": "one_absent",
+                    "component": "ChoiceInput",
+                    "label": "One",
+                    "options": [
+                      {
+                        "label": "Yes",
+                        "value": "yes"
+                      },
+                      {
+                        "label": "No",
+                        "value": "no"
+                      }
+                    ],
+                    "value": {
+                      "@path": "/absent/one"
+                    }
+                  },
+                  {
+                    "id": "many_absent",
+                    "component": "ChoiceInput",
+                    "label": "Many",
+                    "options": [
+                      {
+                        "label": "Red",
+                        "value": "red"
+                      },
+                      {
+                        "label": "Blue",
+                        "value": "blue"
+                      }
+                    ],
+                    "value": {
+                      "@path": "/absent/many"
+                    },
+                    "multiple": true
+                  },
+                  {
+                    "id": "when_absent",
+                    "component": "DateTimeInput",
+                    "label": "When",
+                    "value": {
+                      "@path": "/absent/when"
+                    },
+                    "kind": "date_time"
+                  },
+                  {
+                    "id": "files_absent",
+                    "component": "FileInput",
+                    "label": "Files",
+                    "value": {
+                      "@path": "/absent/files"
+                    }
+                  },
+                  {
+                    "id": "progress_absent",
+                    "component": "Progress",
+                    "label": "Progress",
+                    "value": {
+                      "@path": "/absent/progress"
+                    }
+                  },
+                  {
+                    "id": "text_null",
+                    "component": "TextInput",
+                    "label": "Text",
+                    "value": {
+                      "@path": "/nulls/text"
+                    }
+                  },
+                  {
+                    "id": "number_null",
+                    "component": "NumberInput",
+                    "label": "Number",
+                    "value": {
+                      "@path": "/nulls/number"
+                    }
+                  },
+                  {
+                    "id": "check_null",
+                    "component": "BooleanInput",
+                    "label": "Check",
+                    "value": {
+                      "@path": "/nulls/check"
+                    }
+                  },
+                  {
+                    "id": "one_null",
+                    "component": "ChoiceInput",
+                    "label": "One",
+                    "options": [
+                      {
+                        "label": "Yes",
+                        "value": "yes"
+                      },
+                      {
+                        "label": "No",
+                        "value": "no"
+                      }
+                    ],
+                    "value": {
+                      "@path": "/nulls/one"
+                    }
+                  },
+                  {
+                    "id": "many_null",
+                    "component": "ChoiceInput",
+                    "label": "Many",
+                    "options": [
+                      {
+                        "label": "Red",
+                        "value": "red"
+                      },
+                      {
+                        "label": "Blue",
+                        "value": "blue"
+                      }
+                    ],
+                    "value": {
+                      "@path": "/nulls/many"
+                    },
+                    "multiple": true
+                  },
+                  {
+                    "id": "when_null",
+                    "component": "DateTimeInput",
+                    "label": "When",
+                    "value": {
+                      "@path": "/nulls/when"
+                    },
+                    "kind": "date_time"
+                  },
+                  {
+                    "id": "files_null",
+                    "component": "FileInput",
+                    "label": "Files",
+                    "value": {
+                      "@path": "/nulls/files"
+                    }
+                  },
+                  {
+                    "id": "progress_null",
+                    "component": "Progress",
+                    "label": "Progress",
+                    "value": {
+                      "@path": "/nulls/progress"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "reports": [],
+        "faulted": false,
+        "text": [
+          {
+            "component": "text_absent",
+            "text": ""
+          },
+          {
+            "component": "text_null",
+            "text": ""
+          }
+        ],
+        "files": [
+          {
+            "path": "/absent/files",
+            "entries": []
+          },
+          {
+            "path": "/nulls/files",
+            "entries": []
+          }
+        ],
+        "progress": [
+          {
+            "component": "progress_absent",
+            "indeterminate": true,
+            "label": "Progress"
+          },
+          {
+            "component": "progress_null",
+            "indeterminate": true,
+            "label": "Progress"
+          }
+        ],
+        "model": [
+          {
+            "path": "/absent",
+            "absent": true
+          },
+          {
+            "path": "/nulls/one",
+            "value": null
+          }
+        ],
+        "edits_sent": [],
+        "actions_sent": 1
+      }
+    }
+  ]
+}

@@ -8,18 +8,18 @@
 //! compile — under `--no-default-features` — the moment the words move back
 //! behind a feature.
 //!
-//! Nothing here reads `AFUI_DELIVERY`: that variable is process-global and
+//! Nothing here reads `AFUI_LAUNCH_FILE`: that variable is process-global and
 //! belongs to `tests/delivery_priority.rs`, which owns it. What this pins is
 //! the tier, not the priority.
 
-use agent_first_ui::{DELIVERY_ENV, UiDeliveryMode};
+use agent_first_ui::{LAUNCH_FILE_ENV, UiDeliveryMode};
 
 #[test]
 fn the_word_list_parses_and_spells_itself_without_a_session() {
     for mode in [
         UiDeliveryMode::Window,
         UiDeliveryMode::Link,
-        UiDeliveryMode::Session,
+        UiDeliveryMode::Hosted,
     ] {
         assert_eq!(UiDeliveryMode::parse(mode.as_str()).unwrap(), mode);
         assert!(!mode.description().is_empty());
@@ -30,8 +30,8 @@ fn the_word_list_parses_and_spells_itself_without_a_session() {
 #[test]
 fn an_explicit_mode_resolves_without_a_session() {
     assert_eq!(
-        UiDeliveryMode::resolve(Some(UiDeliveryMode::Session)).unwrap(),
-        UiDeliveryMode::Session
+        UiDeliveryMode::resolve(Some(UiDeliveryMode::Hosted)).unwrap(),
+        UiDeliveryMode::Hosted
     );
 }
 
@@ -40,5 +40,5 @@ fn an_explicit_mode_resolves_without_a_session() {
 /// than a string literal of its own.
 #[test]
 fn the_environment_variable_name_is_a_constant_not_a_literal() {
-    assert_eq!(DELIVERY_ENV, "AFUI_DELIVERY");
+    assert_eq!(LAUNCH_FILE_ENV, "AFUI_LAUNCH_FILE");
 }

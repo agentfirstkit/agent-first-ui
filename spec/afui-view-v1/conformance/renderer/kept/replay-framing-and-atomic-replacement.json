@@ -1,0 +1,130 @@
+{
+  "id": "replay-framing-and-atomic-replacement",
+  "title": "A replacement swaps the display in one step to what all of its messages build, and one with no messages empties the display.",
+  "wire": "afui-view",
+  "covers": [
+    "R-REPLAY-1",
+    "R-REPLAY-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "Old"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "Old"
+          }
+        ],
+        "displayed": true
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 1,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "First"
+                  }
+                ]
+              }
+            },
+            {
+              "update_data_model": {
+                "value": {
+                  "note": 0
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "Second"
+                  }
+                ]
+              }
+            },
+            {
+              "update_data_model": {
+                "path": "/note",
+                "value": 1
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "Second"
+          }
+        ],
+        "model": [
+          {
+            "path": "/note",
+            "value": 1
+          }
+        ],
+        "displayed": true
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 2,
+          "edits": 0,
+          "messages": []
+        }
+      },
+      "expect": {
+        "displayed": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "kind": "request",
+    "request": {
+      "host": {
+        "focus": {
+          "disposition": "background",
+          "panel": "inventory",
+          "values": {
+            "inspector:item": {
+              "data": "226974656d2d3722",
+              "encoding": "json"
+            }
+          }
+        },
+        "kind": "focus"
+      },
+      "kind": "host",
+      "request_id": "f-1"
+    }
+  }
+]

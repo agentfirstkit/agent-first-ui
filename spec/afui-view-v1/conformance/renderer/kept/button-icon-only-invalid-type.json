@@ -1,0 +1,60 @@
+{
+  "id": "button-icon-only-invalid-type",
+  "title": "An icon-only button requires a literal boolean for icon_only.",
+  "wire": "afui-view",
+  "covers": [
+    "R-BUTTON-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Button",
+                    "label": {
+                      "@path": "/label"
+                    },
+                    "icon": "refresh",
+                    "icon_only": {
+                      "@path": "/label"
+                    },
+                    "action": {
+                      "event": {
+                        "name": "refresh"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal",
+            "code": "view_validation_failed",
+            "path": "/messages/0/update_components/components/0/icon_only"
+          }
+        ]
+      }
+    }
+  ]
+}

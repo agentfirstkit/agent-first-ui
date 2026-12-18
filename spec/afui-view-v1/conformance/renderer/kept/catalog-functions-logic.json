@@ -1,0 +1,437 @@
+{
+  "id": "catalog-functions-logic",
+  "title": "The logic and comparison functions answer yes and no as they should, if chooses between its branches, and the validation functions pass and fail the checks they are in.",
+  "wire": "afui-view",
+  "covers": [
+    "R-CATALOG-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "flag": true,
+                  "off": false,
+                  "a": 1,
+                  "list": [
+                    1,
+                    2
+                  ],
+                  "name": "ada@example.com",
+                  "n": "7"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "and",
+                      "or",
+                      "not",
+                      "eq",
+                      "contains",
+                      "lt",
+                      "lte",
+                      "gt",
+                      "gte",
+                      "entry"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "and",
+                    "component": "Text",
+                    "text": {
+                      "@call": "if",
+                      "args": {
+                        "condition": {
+                          "@call": "and",
+                          "args": {
+                            "values": [
+                              true,
+                              {
+                                "@path": "/flag"
+                              }
+                            ]
+                          }
+                        },
+                        "then": "yes",
+                        "else": "no"
+                      }
+                    }
+                  },
+                  {
+                    "id": "or",
+                    "component": "Text",
+                    "text": {
+                      "@call": "if",
+                      "args": {
+                        "condition": {
+                          "@call": "or",
+                          "args": {
+                            "values": [
+                              false,
+                              {
+                                "@path": "/flag"
+                              }
+                            ]
+                          }
+                        },
+                        "then": "yes",
+                        "else": "no"
+                      }
+                    }
+                  },
+                  {
+                    "id": "not",
+                    "component": "Text",
+                    "text": {
+                      "@call": "if",
+                      "args": {
+                        "condition": {
+                          "@call": "not",
+                          "args": {
+                            "value": {
+                              "@path": "/off"
+                            }
+                          }
+                        },
+                        "then": "yes",
+                        "else": "no"
+                      }
+                    }
+                  },
+                  {
+                    "id": "eq",
+                    "component": "Text",
+                    "text": {
+                      "@call": "if",
+                      "args": {
+                        "condition": {
+                          "@call": "eq",
+                          "args": {
+                            "left": {
+                              "@path": "/a"
+                            },
+                            "right": 1
+                          }
+                        },
+                        "then": "yes",
+                        "else": "no"
+                      }
+                    }
+                  },
+                  {
+                    "id": "contains",
+                    "component": "Text",
+                    "text": {
+                      "@call": "if",
+                      "args": {
+                        "condition": {
+                          "@call": "contains",
+                          "args": {
+                            "items": {
+                              "@path": "/list"
+                            },
+                            "item": 2
+                          }
+                        },
+                        "then": "yes",
+                        "else": "no"
+                      }
+                    }
+                  },
+                  {
+                    "id": "lt",
+                    "component": "Text",
+                    "text": {
+                      "@call": "if",
+                      "args": {
+                        "condition": {
+                          "@call": "lt",
+                          "args": {
+                            "left": {
+                              "@path": "/a"
+                            },
+                            "right": 2
+                          }
+                        },
+                        "then": "yes",
+                        "else": "no"
+                      }
+                    }
+                  },
+                  {
+                    "id": "lte",
+                    "component": "Text",
+                    "text": {
+                      "@call": "if",
+                      "args": {
+                        "condition": {
+                          "@call": "lte",
+                          "args": {
+                            "left": {
+                              "@path": "/a"
+                            },
+                            "right": 1
+                          }
+                        },
+                        "then": "yes",
+                        "else": "no"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gt",
+                    "component": "Text",
+                    "text": {
+                      "@call": "if",
+                      "args": {
+                        "condition": {
+                          "@call": "gt",
+                          "args": {
+                            "left": {
+                              "@path": "/a"
+                            },
+                            "right": 0
+                          }
+                        },
+                        "then": "yes",
+                        "else": "no"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gte",
+                    "component": "Text",
+                    "text": {
+                      "@call": "if",
+                      "args": {
+                        "condition": {
+                          "@call": "gte",
+                          "args": {
+                            "left": {
+                              "@path": "/a"
+                            },
+                            "right": 1
+                          }
+                        },
+                        "then": "yes",
+                        "else": "no"
+                      }
+                    }
+                  },
+                  {
+                    "id": "entry",
+                    "component": "TextInput",
+                    "label": "Entry",
+                    "value": {
+                      "@path": "/name"
+                    },
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "required",
+                          "args": {
+                            "value": {
+                              "@path": "/name"
+                            }
+                          }
+                        },
+                        "message": "required fails"
+                      },
+                      {
+                        "condition": {
+                          "@call": "length",
+                          "args": {
+                            "value": {
+                              "@path": "/name"
+                            },
+                            "min": 3,
+                            "max": 40
+                          }
+                        },
+                        "message": "length fails"
+                      },
+                      {
+                        "condition": {
+                          "@call": "numeric",
+                          "args": {
+                            "value": {
+                              "@path": "/n"
+                            },
+                            "min": 1,
+                            "max": 10
+                          }
+                        },
+                        "message": "numeric fails"
+                      },
+                      {
+                        "condition": {
+                          "@call": "email",
+                          "args": {
+                            "value": {
+                              "@path": "/name"
+                            }
+                          }
+                        },
+                        "message": "email fails"
+                      },
+                      {
+                        "condition": {
+                          "@call": "regex",
+                          "args": {
+                            "value": {
+                              "@path": "/name"
+                            },
+                            "pattern": "^[a-z]+@"
+                          }
+                        },
+                        "message": "regex fails"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "and",
+            "text": "yes"
+          },
+          {
+            "component": "or",
+            "text": "yes"
+          },
+          {
+            "component": "not",
+            "text": "yes"
+          },
+          {
+            "component": "eq",
+            "text": "yes"
+          },
+          {
+            "component": "contains",
+            "text": "yes"
+          },
+          {
+            "component": "lt",
+            "text": "yes"
+          },
+          {
+            "component": "lte",
+            "text": "yes"
+          },
+          {
+            "component": "gt",
+            "text": "yes"
+          },
+          {
+            "component": "gte",
+            "text": "yes"
+          }
+        ],
+        "check_messages": [
+          {
+            "component": "entry",
+            "messages": []
+          }
+        ],
+        "faulted": false,
+        "reports": []
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "value": {
+            "flag": false,
+            "off": true,
+            "a": 2,
+            "list": [],
+            "name": "",
+            "n": "x"
+          },
+          "revision": 1
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "and",
+            "text": "no"
+          },
+          {
+            "component": "or",
+            "text": "no"
+          },
+          {
+            "component": "not",
+            "text": "no"
+          },
+          {
+            "component": "eq",
+            "text": "no"
+          },
+          {
+            "component": "contains",
+            "text": "no"
+          },
+          {
+            "component": "lt",
+            "text": "no"
+          },
+          {
+            "component": "lte",
+            "text": "no"
+          },
+          {
+            "component": "gt",
+            "text": "yes"
+          },
+          {
+            "component": "gte",
+            "text": "yes"
+          }
+        ],
+        "check_messages": [
+          {
+            "component": "entry",
+            "messages": [
+              "required fails",
+              "length fails",
+              "numeric fails",
+              "email fails",
+              "regex fails"
+            ]
+          }
+        ],
+        "faulted": false,
+        "reports": []
+      }
+    }
+  ]
+}

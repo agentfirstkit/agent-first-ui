@@ -1,0 +1,110 @@
+{
+  "id": "edits-go-out-when-focus-leaves",
+  "title": "An edit is sent as soon as focus leaves the control, without waiting for the person to pause.",
+  "wire": "afui-view",
+  "covers": [
+    "R-EDIT-8"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "form": {
+                    "name": "",
+                    "note": ""
+                  },
+                  "other": ""
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "name",
+                      "note",
+                      "save"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/form/name"
+                    }
+                  },
+                  {
+                    "id": "note",
+                    "component": "TextInput",
+                    "label": "Note",
+                    "value": {
+                      "@path": "/form/note"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "name",
+      "state": "focus",
+      "value": true
+    },
+    {
+      "op": "edit",
+      "path": "/form/name",
+      "value": "Ada",
+      "expect": {
+        "edits_sent": []
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "name",
+      "state": "focus",
+      "value": false,
+      "expect": {
+        "edits_sent": [
+          {
+            "path": "/form/name",
+            "value": "Ada"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,493 @@
+{
+  "description": "Which runtime primitive each layer that a Provider, a page or a host reaches the session through can express. A supported cell names the cases that prove it; an unsupported one says why in one sentence. tests/primitive_coverage.rs holds the table to the code: every public member of the Provider's session handle, of what it receives and of whom it addresses belongs to a primitive here, and every case named exists.",
+  "case_reference": "A case is `PATH::NAME` or a bare `PATH`, relative to the crate root. A bare path names a file that must exist, such as a wire sample. In a `.rs` file the name identifies a function with a test attribute such as `#[test]` or `#[tokio::test]`. In a `.go` file it identifies a `func NAME(`, in a `.py` file a `def NAME(`, and in a `.mjs` file a `test(\"NAME\"` or a `// case: NAME` line above a block.",
+  "layers": {
+    "rust_api": "The Provider's session handle UiSessionRuntime, what it receives (UiIncoming) and whom it addresses (UiAudience).",
+    "session_wire": "The session protocol, spec/afui-session-v2/session.proto, as the page kernel src/page_runtime/kernel.js speaks it.",
+    "script_protocol": "The script protocol, spec/afui-script-v1/: a Provider running as a child process.",
+    "go_sdk": "The Go helper for the script protocol, go/.",
+    "python_sdk": "The Python helper for the script protocol, python/.",
+    "typescript_sdk": "The TypeScript helper for the script protocol, typescript/.",
+    "bash_sdk": "The Bash helper for the script protocol, bash/afui.sh."
+  },
+  "primitives": {
+    "shared_values": {
+      "description": "A value every participant, or one participant, holds the latest of; kept for as long as the session lives and sent again in every sync.",
+      "rust_members": [
+        "UiSessionRuntime::publish_value",
+        "UiSessionRuntime::publish_value_raw",
+        "UiSessionRuntime::clear_value",
+        "UiSessionRuntime::value_stats"
+      ],
+      "layers": {
+        "rust_api": {"supported": true, "cases": [
+          "tests/session_runtime.rs::values_requests_and_messages_cross_only_inside_the_afui_envelope",
+          "tests/session_runtime.rs::shared_and_watched_values_of_one_key_live_apart",
+          "src/session_protocol/values.rs::a_watched_key_and_a_shared_key_of_the_same_name_coexist"
+        ]},
+        "session_wire": {"supported": true, "cases": [
+          "spec/afui-session-v2/samples/value.json",
+          "spec/afui-session-v2/samples/value_cleared.json",
+          "tests/page_kernel.mjs::shared-values-before-and-after-the-sync",
+          "tests/page_kernel.mjs::shared-and-watched-values-are-separate-namespaces",
+          "tests/page_kernel.mjs::revoking-a-watch-leaves-the-shared-value"
+        ]},
+        "script_protocol": {"supported": true, "cases": [
+          "tests/script_events.rs::a_page_script_publishes_null_and_clears_a_key_as_separate_operations",
+          "tests/script_provider.rs::python_surface_registry_requests_focus_credentials_and_exit",
+          "tests/script_sdk_conformance.rs::reference_provider_runs_both_interactive_scenarios_through_the_relay",
+          "tests/script_events.rs::a_page_value_without_a_key_is_refused_alone"
+        ]},
+        "go_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::go_provider_sdk", "go/session_test.go::TestPublishingNullAndClearingUseSeparateEvents"]},
+        "python_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::python_provider_sdk", "python/tests/test_participants_and_bytes.py::test_null_and_clear_use_separate_events"]},
+        "typescript_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::typescript_provider_sdk", "typescript/tests/host.test.mjs::publishing null and clearing a key send separate events"]},
+        "bash_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::bash_provider_sdk_page"]}
+      }
+    },
+    "watched_values": {
+      "description": "A value only the participants watching its key hold; a namespace apart from the shared values, kept only while someone watches the key.",
+      "rust_members": [
+        "UiSessionRuntime::publish_value",
+        "UiSessionRuntime::publish_value_raw",
+        "UiSessionRuntime::clear_value"
+      ],
+      "layers": {
+        "rust_api": {"supported": true, "cases": [
+          "tests/session_runtime.rs::a_watched_key_receives_its_value_and_an_unwatched_one_does_not",
+          "tests/session_runtime.rs::a_key_watched_later_receives_the_retained_value_at_once",
+          "tests/session_runtime.rs::shared_and_watched_values_of_one_key_live_apart"
+        ]},
+        "session_wire": {"supported": true, "cases": [
+          "spec/afui-session-v2/samples/value_watched.json",
+          "tests/page_kernel.mjs::unwatching-forgets-the-watched-value",
+          "tests/page_kernel.mjs::shared-and-watched-values-are-separate-namespaces",
+          "tests/page_kernel.mjs::revoking-a-watch-leaves-the-shared-value"
+        ]},
+        "script_protocol": {"supported": true, "cases": [
+          "tests/script_events.rs::a_page_script_publishes_null_and_clears_a_key_as_separate_operations",
+          "tests/script_provider.rs::python_surface_registry_requests_focus_credentials_and_exit",
+          "tests/script_sdk_conformance.rs::reference_provider_runs_both_interactive_scenarios_through_the_relay"
+        ]},
+        "go_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::go_provider_sdk", "go/session_test.go::TestPublishingNullAndClearingUseSeparateEvents"]},
+        "python_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::python_provider_sdk", "python/tests/test_participants_and_bytes.py::test_null_and_clear_use_separate_events"]},
+        "typescript_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::typescript_provider_sdk", "typescript/tests/host.test.mjs::publishing null and clearing a key send separate events"]},
+        "bash_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::bash_provider_sdk_page"]}
+      }
+    },
+    "watched_keys": {
+      "description": "Which keys the participants watch, as one union, so a Provider publishes a watched value when its key starts being watched.",
+      "rust_members": [
+        "UiSessionRuntime::subscribe_watched"
+      ],
+      "layers": {
+        "rust_api": {"supported": true, "cases": [
+          "tests/session_runtime.rs::the_provider_sees_the_union_and_loses_a_key_when_its_only_participant_leaves",
+          "tests/session_runtime.rs::a_watch_set_over_the_limit_is_refused_and_the_old_set_stays"
+        ]},
+        "session_wire": {"supported": true, "cases": [
+          "spec/afui-session-v2/samples/watch.json",
+          "tests/page_kernel.mjs::the-hello-carries-the-watch-set"
+        ]},
+        "script_protocol": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::reference_provider_runs_both_interactive_scenarios_through_the_relay",
+          "tests/script_provider.rs::python_surface_registry_requests_focus_credentials_and_exit",
+          "tests/script_sdk_conformance.rs::audiences_requests_to_participants_and_bytes_validate_in_their_direction"
+        ]},
+        "go_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::go_provider_sdk"
+        ]},
+        "python_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::python_provider_sdk"
+        ]},
+        "typescript_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::typescript_provider_sdk"
+        ]},
+        "bash_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::bash_provider_sdk_page"]}
+      }
+    },
+    "participant_values": {
+      "description": "A value a participant sets for itself, of which only the latest matters; the Provider reads every participant's, and a participant's go when it leaves.",
+      "rust_members": [
+        "UiSessionRuntime::subscribe_participant_values"
+      ],
+      "layers": {
+        "rust_api": {"supported": true, "cases": [
+          "tests/session_runtime.rs::participant_values_reach_the_provider_per_participant_and_vanish_when_it_leaves",
+          "tests/session_runtime.rs::a_participant_value_over_the_limit_is_refused_and_the_rest_stand"
+        ]},
+        "session_wire": {"supported": true, "cases": [
+          "spec/afui-session-v2/samples/value.json",
+          "tests/page_kernel.mjs::participant-values-and-reconnect"
+        ]},
+        "script_protocol": {"supported": true, "cases": [
+          "tests/script_provider.rs::python_surface_registry_requests_focus_credentials_and_exit",
+          "tests/script_sdk_conformance.rs::reference_provider_runs_both_interactive_scenarios_through_the_relay"
+        ]},
+        "go_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::go_provider_sdk"]},
+        "python_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::python_provider_sdk"]},
+        "typescript_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::typescript_provider_sdk"]},
+        "bash_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::bash_provider_sdk_page"]}
+      }
+    },
+    "ordered_messages": {
+      "description": "A message delivered once and in order, in either direction, replayed across a reconnect and bounded by a backlog.",
+      "rust_members": [
+        "UiSessionRuntime::send_message",
+        "UiSessionRuntime::send_message_raw",
+        "UiSessionRuntime::validate_message_size",
+        "UiSessionRuntime::max_ordered_backlog",
+        "UiSessionRuntime::recv",
+        "UiIncoming::Message"
+      ],
+      "layers": {
+        "rust_api": {"supported": true, "cases": [
+          "tests/session_runtime.rs::a_message_for_one_participant_reaches_only_that_participant",
+          "tests/session_runtime.rs::values_requests_and_messages_cross_only_inside_the_afui_envelope",
+          "tests/view_session.rs::an_update_over_one_message_reaches_a_viewer_whole",
+          "tests/runtime_client.rs::a_native_client_answers_a_request_from_the_provider"
+        ]},
+        "session_wire": {"supported": true, "cases": [
+          "spec/afui-session-v2/samples/message.json",
+          "spec/afui-session-v2/samples/message_in_pieces.json",
+          "spec/afui-session-v2/samples/ack.json",
+          "tests/page_kernel.mjs::the-ordered-path",
+          "tests/page_kernel.mjs::payloads-in-pieces",
+          "tests/page_kernel.mjs::messages-from-the-page"
+        ]},
+        "script_protocol": {"supported": true, "cases": [
+          "tests/script_provider.rs::python_surface_registry_requests_focus_credentials_and_exit",
+          "tests/script_sdk_conformance.rs::reference_provider_runs_both_interactive_scenarios_through_the_relay"
+        ]},
+        "go_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::go_provider_sdk"]},
+        "python_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::python_provider_sdk"]},
+        "typescript_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::typescript_provider_sdk"]},
+        "bash_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::bash_provider_sdk_page"]}
+      }
+    },
+    "participant_gate": {
+      "description": "Holding everything for a participant that starts from nothing until the Provider hands it its full state.",
+      "rust_members": [
+        "UiSessionRuntime::is_gated",
+        "UiSessionRuntime::start_participant",
+        "UiSessionRuntime::start_participant_raw"
+      ],
+      "layers": {
+        "rust_api": {"supported": true, "cases": [
+          "tests/session_runtime.rs::the_gate_holds_messages_until_the_participant_is_started"
+        ]},
+        "session_wire": {"supported": true, "cases": [
+          "spec/afui-session-v2/samples/restart.json"
+        ]},
+        "script_protocol": {"supported": true, "note": "A page chooses the gate in its launch configuration; a View renderer gates every viewer itself.", "cases": [
+          "tests/script_provider.rs::python_surface_registry_requests_focus_credentials_and_exit",
+          "tests/script_events.rs::only_a_page_launch_chooses_its_gate",
+          "tests/script_events.rs::an_audience_is_one_choice_and_a_runtime_refusal_refuses_the_event_alone"
+        ]},
+        "go_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::go_provider_sdk"
+        ]},
+        "python_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::python_provider_sdk"
+        ]},
+        "typescript_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::typescript_provider_sdk"
+        ]},
+        "bash_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::bash_provider_sdk_page"]}
+      }
+    },
+    "requests_to_the_provider": {
+      "description": "A participant asks the Provider and waits for one answer, with progress on the way and cancellation. One request primitive whatever its destination: it travels on the ordered path, a reconnect of the same instance keeps it open at both ends, and a restart of either end ends it with ui_request_interrupted without sending it again.",
+      "rust_members": [
+        "UiSessionRuntime::recv",
+        "UiIncoming::Request"
+      ],
+      "layers": {
+        "rust_api": {"supported": true, "cases": [
+          "tests/session_runtime.rs::values_requests_and_messages_cross_only_inside_the_afui_envelope",
+          "tests/session_runtime.rs::a_request_dropped_unanswered_fails_instead_of_hanging",
+          "tests/runtime_client.rs::a_restarted_endpoint_interrupts_every_open_request_and_resends_none"
+        ]},
+        "session_wire": {"supported": true, "cases": [
+          "spec/afui-session-v2/samples/request_provider.json",
+          "spec/afui-session-v2/samples/request_progress.json",
+          "spec/afui-session-v2/samples/request_result_provider.json",
+          "spec/afui-session-v2/samples/request_result_error.json",
+          "spec/afui-session-v2/samples/request_cancel.json",
+          "tests/page_kernel.mjs::requests-from-the-page",
+          "tests/page_kernel.mjs::a-pending-request-is-replayed",
+          "tests/page_kernel.mjs::a-restarted-runtime-interrupts-every-request"
+        ]},
+        "script_protocol": {"supported": true, "cases": [
+          "tests/script_provider.rs::python_surface_registry_requests_focus_credentials_and_exit",
+          "tests/script_sdk_conformance.rs::reference_provider_runs_both_interactive_scenarios_through_the_relay",
+          "tests/script_events.rs::a_mistake_in_one_event_refuses_that_event_and_the_session_goes_on_under_either_renderer"
+        ]},
+        "go_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::go_provider_sdk",
+          "go/session_test.go::TestRequestTerminalAndCancellation"
+        ]},
+        "python_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::python_provider_sdk",
+          "python/tests/test_session.py::test_only_one_terminal_reply",
+          "python/tests/test_session.py::test_cancelled_request_suppresses_late_reply"
+        ]},
+        "typescript_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::typescript_provider_sdk"]},
+        "bash_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::bash_provider_sdk",
+          "tests/script_sdk_conformance.rs::bash_provider_sdk_page"
+        ]}
+      }
+    },
+    "requests_to_a_participant": {
+      "description": "The Provider asks one participant and waits for its single answer, with the lifecycle of every request.",
+      "rust_members": [
+        "UiSessionRuntime::request",
+        "UiSessionRuntime::request_raw"
+      ],
+      "layers": {
+        "rust_api": {"supported": true, "cases": [
+          "tests/session_runtime.rs::a_participant_answers_a_request_and_only_the_addressed_participant_can",
+          "tests/session_runtime.rs::a_request_fails_when_its_participant_leaves_times_out_or_is_cancelled",
+          "src/session_protocol/core.rs::a_new_instance_drops_what_the_old_one_held"
+        ]},
+        "session_wire": {"supported": true, "cases": [
+          "tests/page_kernel.mjs::requests-from-the-provider",
+          "tests/page_kernel.mjs::a-restarted-runtime-interrupts-every-request"
+        ]},
+        "script_protocol": {"supported": true, "note": "A page's script asks its participants; a View renderer's page answers no request of the Provider's, so a View script has no such event.", "cases": [
+          "tests/script_sdk_conformance.rs::reference_provider_runs_both_interactive_scenarios_through_the_relay",
+          "tests/script_provider.rs::python_surface_registry_requests_focus_credentials_and_exit",
+          "tests/script_events.rs::the_scripts_own_numbers_rise_per_kind_under_either_renderer",
+          "tests/script_sdk_conformance.rs::audiences_requests_to_participants_and_bytes_validate_in_their_direction"
+        ]},
+        "go_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::go_provider_sdk",
+          "go/session_test.go::TestParticipantRequestReportsProgressThenItsAnswer",
+          "go/session_test.go::TestParticipantRequestWithdrawnWhenItsContextEnds"
+        ]},
+        "python_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::python_provider_sdk",
+          "python/tests/test_participants_and_bytes.py::test_a_participant_request_reports_progress_then_its_answer",
+          "python/tests/test_participants_and_bytes.py::test_a_withdrawn_participant_request_tells_the_host_and_hears_nothing_more",
+          "python/tests/test_participants_and_bytes.py::test_participant_requests_past_the_window_wait_their_turn"
+        ]},
+        "typescript_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::typescript_provider_sdk",
+          "typescript/tests/host.test.mjs::a participant request hears its progress and resolves with the participant's answer",
+          "typescript/tests/host.test.mjs::aborting a participant request withdraws it and nothing it answers afterwards counts"
+        ]},
+        "bash_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::bash_provider_sdk_page"]}
+      }
+    },
+    "requests_to_a_host": {
+      "description": "A page, a native client or the Provider asks a host by a named host method (focus, open_external), with the lifecycle of every request: cancellation, delivery once across a reconnect, ui_request_interrupted when the host starts over, ui_request_unsupported when no host offers the method. The runtime answers open_external itself for the local window it opened.",
+      "rust_members": [
+        "UiSessionRuntime::request_host",
+        "UiSessionRuntime::request_focus",
+        "UiSessionRuntime::request_panel_focus"
+      ],
+      "layers": {
+        "rust_api": {"supported": true, "cases": [
+          "tests/session_runtime.rs::a_host_pushes_focus_and_every_viewer_hears_it",
+          "tests/session_runtime.rs::the_provider_can_ask_the_host_for_focus_itself",
+          "tests/session_runtime.rs::a_host_declares_dispositions_and_requests_carry_only_what_it_declared",
+          "tests/session_runtime.rs::a_host_request_nobody_offers_is_unsupported",
+          "tests/runtime_client.rs::a_host_request_survives_a_host_reconnect_and_ends_at_a_host_restart",
+          "src/session_protocol/core.rs::a_resumed_host_answers_the_request_it_held_and_the_answer_reaches_the_asker",
+          "src/session_protocol/core.rs::a_restarted_host_never_receives_the_request_again_and_the_asker_hears_interrupted",
+          "src/session_protocol/core.rs::a_cancelled_host_request_is_withdrawn_from_its_host_and_a_late_answer_is_dropped",
+          "src/runtime.rs::only_the_window_key_makes_a_surface_local",
+          "src/external.rs::only_plain_http_and_https_urls_are_eligible"
+        ]},
+        "session_wire": {"supported": true, "cases": [
+          "spec/afui-session-v2/samples/request_focus.json",
+          "spec/afui-session-v2/samples/request_open_external.json",
+          "spec/afui-session-v2/samples/request_result_focus.json",
+          "spec/afui-session-v2/samples/request_result_open_external.json",
+          "spec/afui-session-v2/samples/hosts.json",
+          "spec/afui-session-v2/samples/hello_host.json",
+          "tests/page_kernel.mjs::focus",
+          "tests/page_kernel.mjs::focus-dispositions",
+          "tests/page_kernel.mjs::open-external",
+          "tests/page_kernel.mjs::a-pending-request-is-replayed",
+          "tests/page_kernel.mjs::a-restarted-runtime-interrupts-every-request"
+        ]},
+        "script_protocol": {"supported": true, "cases": [
+          "tests/script_provider.rs::python_surface_registry_requests_focus_credentials_and_exit",
+          "tests/script_sdk_conformance.rs::host_requests_name_one_method_and_answer_in_its_shape",
+          "tests/script_sdk_conformance.rs::reference_provider_runs_both_interactive_scenarios_through_the_relay",
+          "tests/script_events.rs::a_mistake_in_one_event_refuses_that_event_and_the_session_goes_on_under_either_renderer"
+        ]},
+        "go_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::go_provider_sdk",
+          "go/session_test.go::TestHostRequestWithdrawnWhenItsContextEnds",
+          "go/session_test.go::TestEveryHostMethodGoesThroughTheOneRequest"
+        ]},
+        "python_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::python_provider_sdk",
+          "python/tests/test_host.py::test_more_than_one_window_completes_in_order",
+          "python/tests/test_host.py::test_a_timed_out_request_is_withdrawn_and_frees_its_turn",
+          "python/tests/test_host.py::test_every_method_goes_through_the_one_request"
+        ]},
+        "typescript_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::typescript_provider_sdk",
+          "typescript/tests/host.test.mjs::every host method goes through the one request",
+          "typescript/tests/host.test.mjs::aborting withdraws the request, tells the host, and frees its turn"
+        ]},
+        "bash_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::bash_provider_sdk",
+          "tests/script_sdk_conformance.rs::bash_provider_sdk_page"
+        ]}
+      }
+    },
+    "focus": {
+      "description": "The host's current selection, which every participant and the Provider hear. Asking a host to take focus is a request to a host.",
+      "rust_members": [
+        "UiSessionRuntime::subscribe_focus"
+      ],
+      "layers": {
+        "rust_api": {"supported": true, "cases": [
+          "tests/session_runtime.rs::a_host_pushes_focus_and_every_viewer_hears_it"
+        ]},
+        "session_wire": {"supported": true, "cases": [
+          "spec/afui-session-v2/samples/focus.json",
+          "tests/page_kernel.mjs::focus"
+        ]},
+        "script_protocol": {"supported": true, "cases": [
+          "tests/script_provider.rs::python_surface_registry_requests_focus_credentials_and_exit"
+        ]},
+        "go_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::go_provider_sdk"]},
+        "python_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::python_provider_sdk"]},
+        "typescript_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::typescript_provider_sdk"]},
+        "bash_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::bash_provider_sdk"]}
+      }
+    },
+    "bytes": {
+      "description": "Bytes one side offers and the other reads by position, without either holding them whole, released when no longer needed.",
+      "rust_members": [
+        "UiSessionRuntime::offer_bytes",
+        "UiSessionRuntime::offer_file",
+        "UiSessionRuntime::read_bytes",
+        "UiSessionRuntime::release_bytes"
+      ],
+      "layers": {
+        "rust_api": {"supported": true, "cases": [
+          "tests/session_runtime.rs::offered_bytes_are_bounded_served_and_revoked_by_afui",
+          "tests/session_runtime.rs::an_offered_file_reports_its_size_and_a_missing_one_is_not_found",
+          "tests/session_runtime.rs::a_runtime_without_a_bytes_policy_offers_nothing"
+        ]},
+        "session_wire": {"supported": true, "cases": [
+          "spec/afui-session-v2/samples/bytes_wanted.json",
+          "spec/afui-session-v2/samples/hello_bytes.json",
+          "spec/afui-session-v2/samples/bytes_read.json",
+          "spec/afui-session-v2/samples/bytes_chunk.json",
+          "spec/afui-session-v2/samples/bytes_failed.json",
+          "spec/afui-session-v2/samples/bytes_read_cancel.json",
+          "spec/afui-session-v2/samples/bytes_release.json",
+          "tests/page_kernel.mjs::bytes"
+        ]},
+        "script_protocol": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::reference_provider_runs_both_interactive_scenarios_through_the_relay",
+          "tests/script_provider.rs::python_surface_registry_requests_focus_credentials_and_exit",
+          "tests/script_events.rs::the_scripts_own_numbers_rise_per_kind_under_either_renderer",
+          "tests/script_sdk_conformance.rs::audiences_requests_to_participants_and_bytes_validate_in_their_direction"
+        ]},
+        "go_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::go_provider_sdk",
+          "go/session_test.go::TestOfferAnsweredWithItsReference",
+          "go/session_test.go::TestReadAnsweredWithDecodedBytes"
+        ]},
+        "python_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::python_provider_sdk",
+          "python/tests/test_participants_and_bytes.py::test_an_offer_is_answered_with_its_reference",
+          "python/tests/test_participants_and_bytes.py::test_a_read_is_answered_with_decoded_bytes",
+          "python/tests/test_participants_and_bytes.py::test_a_revoked_offer_reaches_its_handler"
+        ]},
+        "typescript_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::typescript_provider_sdk",
+          "typescript/tests/host.test.mjs::an offer sends its bytes as base64 and resolves with the reference the host answers",
+          "typescript/tests/host.test.mjs::a read resolves with the decoded bytes, and reading all follows the chunks to the end"
+        ]},
+        "bash_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::bash_provider_sdk_page"]}
+      }
+    },
+    "participants": {
+      "description": "Who is looking: the participant list with each participant's role, visibility, caller and Provider content, a participant starting from nothing, a connection refused before it joins, the grace period of a dropped one and the last human input.",
+      "rust_members": [
+        "UiSessionRuntime::subscribe_participants",
+        "UiSessionRuntime::set_participant_grace",
+        "UiSessionRuntime::last_input_epoch_ms",
+        "UiIncoming::ParticipantRestarted",
+        "UiIncoming::ParticipantFellBehind",
+        "UiIncoming::ParticipantRefused"
+      ],
+      "layers": {
+        "rust_api": {"supported": true, "cases": [
+          "tests/session_runtime.rs::visibility_is_reported_separately_from_provider_content_and_values",
+          "tests/session_runtime.rs::a_connected_participant_is_listed_with_its_hello",
+          "tests/session_runtime.rs::reconnecting_within_the_grace_period_never_leaves_the_list_and_grace_ends_it",
+          "tests/session_runtime.rs::input_frame_updates_registry_and_runtime_and_throttles_disk_writes",
+          "tests/session_runtime.rs::the_gate_holds_messages_until_the_participant_is_started",
+          "tests/session_runtime.rs::a_participant_that_falls_behind_keeps_its_values_and_requests_until_its_instance_changes",
+          "tests/view_session.rs::a_connection_the_session_cannot_be_drawn_by_is_refused_before_it_is_listed"
+        ]},
+        "session_wire": {"supported": true, "cases": [
+          "spec/afui-session-v2/samples/hello.json",
+          "spec/afui-session-v2/samples/hello_host.json",
+          "spec/afui-session-v2/samples/welcome.json",
+          "spec/afui-session-v2/samples/visibility.json",
+          "tests/page_kernel.mjs::independent-visibility",
+          "spec/afui-session-v2/samples/participant_active.json",
+          "spec/afui-session-v2/samples/closed_refusal_detail.json",
+          "tests/page_kernel.mjs::a-reload-is-a-new-instance",
+          "tests/page_kernel.mjs::the-hello-carries-the-viewer",
+          "tests/page_kernel.mjs::the-hello-names-the-panel",
+          "tests/page_kernel.mjs::human-input"
+        ]},
+        "script_protocol": {"supported": true, "note": "The full roster, restarts, backlog losses and refusals reach a script; the grace period and the last input time do not.", "cases": [
+          "tests/script_events.rs::script_roster_matches_runtime_participants_and_visibility"
+        ]},
+        "go_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::go_provider_sdk"]},
+        "python_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::python_provider_sdk"]},
+        "typescript_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::typescript_provider_sdk"]},
+        "bash_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::bash_provider_sdk_page"]}
+      }
+    },
+    "audience": {
+      "description": "Whom a value or a message is for: every participant, the participants watching a key, or one participant.",
+      "rust_members": [
+        "UiAudience::All",
+        "UiAudience::Watching",
+        "UiAudience::Participant"
+      ],
+      "layers": {
+        "rust_api": {"supported": true, "cases": [
+          "tests/session_runtime.rs::a_message_for_one_participant_reaches_only_that_participant",
+          "tests/session_runtime.rs::a_shared_key_keeps_the_audience_it_was_first_published_to",
+          "tests/session_runtime.rs::a_watched_key_receives_its_value_and_an_unwatched_one_does_not"
+        ]},
+        "session_wire": {"supported": false, "reason": "The runtime resolves the audience before it sends, so a frame reaches only the participants it is for and names none."},
+        "script_protocol": {"supported": true, "cases": [
+          "tests/script_provider.rs::python_surface_registry_requests_focus_credentials_and_exit",
+          "tests/script_sdk_conformance.rs::reference_provider_runs_both_interactive_scenarios_through_the_relay",
+          "tests/script_sdk_conformance.rs::audiences_requests_to_participants_and_bytes_validate_in_their_direction",
+          "tests/script_events.rs::an_audience_is_one_choice_and_a_runtime_refusal_refuses_the_event_alone"
+        ]},
+        "go_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::go_provider_sdk",
+          "go/session_test.go::TestAudienceShapeOnTheWire"
+        ]},
+        "python_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::python_provider_sdk",
+          "python/tests/test_participants_and_bytes.py::test_value_and_message_to_the_watchers_of_a_key",
+          "python/tests/test_participants_and_bytes.py::test_every_audience_has_one_key"
+        ]},
+        "typescript_sdk": {"supported": true, "cases": [
+          "tests/script_sdk_conformance.rs::typescript_provider_sdk",
+          "typescript/tests/host.test.mjs::an audience reaches the wire as one key, for a value and a message to the watchers of a key"
+        ]},
+        "bash_sdk": {"supported": true, "cases": ["tests/script_sdk_conformance.rs::bash_provider_sdk_page"]}
+      }
+    }
+  }
+}

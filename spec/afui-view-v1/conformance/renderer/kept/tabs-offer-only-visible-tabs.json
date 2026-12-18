@@ -1,0 +1,171 @@
+{
+  "id": "tabs-offer-only-visible-tabs",
+  "title": "A Tab that is not visible offers no tab, and when the selected tab is hidden the first visible one is shown.",
+  "wire": "afui-view",
+  "covers": [
+    "R-UISTATE-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "advanced": true
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "sections",
+                    "component": "Tabs",
+                    "children": [
+                      "basic",
+                      "advanced"
+                    ]
+                  },
+                  {
+                    "id": "basic",
+                    "component": "Tab",
+                    "title": "Basic",
+                    "children": [
+                      "one"
+                    ]
+                  },
+                  {
+                    "id": "advanced",
+                    "component": "Tab",
+                    "title": "Advanced",
+                    "visible": {
+                      "@path": "/advanced"
+                    },
+                    "children": [
+                      "two"
+                    ]
+                  },
+                  {
+                    "id": "one",
+                    "component": "Text",
+                    "text": "First page"
+                  },
+                  {
+                    "id": "two",
+                    "component": "Text",
+                    "text": "Second page"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "sections"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": true,
+        "component_visible": [
+          {
+            "component": "advanced",
+            "visible": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "sections",
+      "state": "selected-tab",
+      "value": 1,
+      "expect": {
+        "ui_state": [
+          {
+            "component": "sections",
+            "state": "selected-tab",
+            "value": 1
+          }
+        ],
+        "component_visible": [
+          {
+            "component": "two",
+            "visible": true
+          },
+          {
+            "component": "one",
+            "visible": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/advanced",
+          "value": false,
+          "revision": 1
+        }
+      },
+      "expect": {
+        "faulted": false,
+        "component_visible": [
+          {
+            "component": "advanced",
+            "visible": false
+          },
+          {
+            "component": "one",
+            "visible": true
+          }
+        ],
+        "ui_state": [
+          {
+            "component": "sections",
+            "state": "selected-tab",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/advanced",
+          "value": true,
+          "revision": 2
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "advanced",
+            "visible": true
+          },
+          {
+            "component": "two",
+            "visible": true
+          }
+        ],
+        "ui_state": [
+          {
+            "component": "sections",
+            "state": "selected-tab",
+            "value": 1
+          }
+        ]
+      }
+    }
+  ]
+}

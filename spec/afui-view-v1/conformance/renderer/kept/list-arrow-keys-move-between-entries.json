@@ -1,0 +1,487 @@
+{
+  "id": "list-arrow-keys-move-between-entries",
+  "title": "List arrow keys move focus between rows and retain row navigation after an update.",
+  "wire": "afui-view",
+  "covers": [
+    "R-LIST-2"
+  ],
+  "host": {
+    "panel": "main",
+    "reads_focus": [
+      "inspector:item"
+    ],
+    "requests_focus": [
+      "inspector:item"
+    ],
+    "dispositions": {
+      "inspector:item": [
+        "new",
+        "background"
+      ]
+    }
+  },
+  "viewport": {
+    "width": 700,
+    "height": 700
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": [
+                      "i0",
+                      "i1",
+                      "i2",
+                      "i3",
+                      "i4",
+                      "i5",
+                      "i6"
+                    ]
+                  },
+                  {
+                    "id": "i0",
+                    "component": "Item",
+                    "title": "Entry 0",
+                    "primary_action": "p0"
+                  },
+                  {
+                    "id": "p0",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "e0"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "i1",
+                    "component": "Item",
+                    "title": "Entry 1",
+                    "primary_action": "p1"
+                  },
+                  {
+                    "id": "p1",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "e1"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "i2",
+                    "component": "Item",
+                    "title": "Entry 2",
+                    "primary_action": "p2"
+                  },
+                  {
+                    "id": "p2",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "e2"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "i3",
+                    "component": "Item",
+                    "title": "Entry 3",
+                    "primary_action": "p3"
+                  },
+                  {
+                    "id": "p3",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "e3"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "i4",
+                    "component": "Item",
+                    "title": "Entry 4",
+                    "primary_action": "p4"
+                  },
+                  {
+                    "id": "p4",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "e4"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "i5",
+                    "component": "Item",
+                    "title": "Entry 5",
+                    "primary_action": "p5"
+                  },
+                  {
+                    "id": "p5",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "e5"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "i6",
+                    "component": "Item",
+                    "title": "Entry 6",
+                    "primary_action": "p6"
+                  },
+                  {
+                    "id": "p6",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "e6"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "key",
+      "component": "i0",
+      "key": "ArrowDown",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "i1",
+            "state": "focus",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "key",
+      "component": "i1",
+      "key": "ArrowDown",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "i2",
+            "state": "focus",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "key",
+      "component": "i2",
+      "key": "ArrowUp",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "i1",
+            "state": "focus",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "key",
+      "component": "i1",
+      "key": "Enter",
+      "expect": {
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "e1"
+            },
+            "panel": "main"
+          }
+        ],
+        "actions_sent": 0
+      }
+    },
+    {
+      "op": "answer-focus",
+      "accepted": true
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 1,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": [
+                      "i0",
+                      "i1",
+                      "i2",
+                      "i3",
+                      "i4",
+                      "i5",
+                      "i6"
+                    ]
+                  },
+                  {
+                    "id": "i0",
+                    "component": "Item",
+                    "title": "Entry 0",
+                    "primary_action": "p0"
+                  },
+                  {
+                    "id": "p0",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "e0"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "i1",
+                    "component": "Item",
+                    "title": "Entry 1",
+                    "primary_action": "p1"
+                  },
+                  {
+                    "id": "p1",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "e1"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "i2",
+                    "component": "Item",
+                    "title": "Entry 2",
+                    "primary_action": "p2"
+                  },
+                  {
+                    "id": "p2",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "e2"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "i3",
+                    "component": "Item",
+                    "title": "Entry 3",
+                    "primary_action": "p3"
+                  },
+                  {
+                    "id": "p3",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "e3"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "i4",
+                    "component": "Item",
+                    "title": "Entry 4",
+                    "primary_action": "p4"
+                  },
+                  {
+                    "id": "p4",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "e4"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "i5",
+                    "component": "Item",
+                    "title": "Entry 5",
+                    "primary_action": "p5"
+                  },
+                  {
+                    "id": "p5",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "e5"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "i6",
+                    "component": "Item",
+                    "title": "Entry 6",
+                    "primary_action": "p6"
+                  },
+                  {
+                    "id": "p6",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "e6"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "key",
+      "component": "i0",
+      "key": "ArrowDown",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "i1",
+            "state": "focus",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "key",
+      "component": "i1",
+      "key": "ArrowDown",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "i2",
+            "state": "focus",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "key",
+      "component": "i2",
+      "key": "ArrowUp",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "i1",
+            "state": "focus",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "key",
+      "component": "i1",
+      "key": "ArrowUp",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "i0",
+            "state": "focus",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "key",
+      "component": "i0",
+      "key": "End",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "i6",
+            "state": "focus",
+            "value": true
+          }
+        ]
+      }
+    }
+  ]
+}

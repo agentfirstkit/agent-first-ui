@@ -1,0 +1,98 @@
+{
+  "id": "link-and-markdown-link-have-an-entry-that-copies-the-address",
+  "title": "A followed Link and a link in a Markdown open a menu with a copy entry from the secondary gesture and from the keyboard, and copy the address as it is followed.",
+  "wire": "afui-view",
+  "covers": [
+    "R-AFFORD-5"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {}
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "lk",
+                      "md"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "lk",
+                    "component": "Link",
+                    "text": "Docs",
+                    "url": "https://example.net/docs"
+                  },
+                  {
+                    "id": "md",
+                    "component": "Markdown",
+                    "text": "See [more](https://example.net/more)."
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "menu",
+      "via": "contextmenu",
+      "component": "lk",
+      "expect": {
+        "menu_items": [
+          "Copy link"
+        ]
+      }
+    },
+    {
+      "op": "menu-choose",
+      "item": "Copy link",
+      "expect": {
+        "copied": [
+          "https://example.net/docs"
+        ]
+      }
+    },
+    {
+      "op": "menu",
+      "via": "keyboard",
+      "component": "md",
+      "expect": {
+        "menu_items": [
+          "Copy link"
+        ]
+      }
+    },
+    {
+      "op": "menu-choose",
+      "item": "Copy link",
+      "expect": {
+        "copied": [
+          "https://example.net/docs",
+          "https://example.net/more"
+        ]
+      }
+    }
+  ]
+}

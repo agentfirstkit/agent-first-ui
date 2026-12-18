@@ -1,0 +1,116 @@
+{
+  "id": "focus-gestures-leave-an-event-action-alone",
+  "title": "A modifier on the click of an entry whose action is an event changes nothing: one event goes to the provider, and no focus request is made.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FOCUS-2"
+  ],
+  "host": {
+    "panel": "main",
+    "reads_focus": [
+      "inspector:item"
+    ],
+    "requests_focus": [
+      "inspector:item"
+    ],
+    "dispositions": {
+      "inspector:item": [
+        "new",
+        "background"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "items": [
+                    {
+                      "id": "a",
+                      "name": "Alpha",
+                      "note": "First"
+                    },
+                    {
+                      "id": "b",
+                      "name": "Beta"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/items"
+                      },
+                      "component": "row"
+                    }
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/name"
+                    },
+                    "primary_action": "run"
+                  },
+                  {
+                    "id": "run",
+                    "component": "Button",
+                    "label": "Run",
+                    "action": {
+                      "event": {
+                        "name": "run",
+                        "context": {
+                          "id": {
+                            "@item": "/id"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "activate",
+      "component": "row",
+      "instance": "/items/1",
+      "gesture": "new",
+      "expect": {
+        "actions_sent": 1,
+        "last_action": {
+          "name": "run",
+          "source_component": "run",
+          "context": {
+            "id": "b"
+          }
+        },
+        "focus_requests": []
+      }
+    }
+  ]
+}

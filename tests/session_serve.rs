@@ -11,15 +11,25 @@
 //! and in nothing else, so an invariant that held in only one of them would be
 //! an invariant this listener does not have.
 
-#![cfg(feature = "session")]
+#![cfg(feature = "web")]
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+#[path = "support/control.rs"]
+mod control;
+#[path = "support/ws.rs"]
+mod ws;
+
+use agent_first_ui::runtime_client::{
+    UiControlClient, UiControlMount, UiControlServer, UiControlServerState, UiControlSession,
+    UiControlState,
+};
 use agent_first_ui::{
     ActiveUiSession, Outcome, SessionServer, UiAttentionPolicy, UiExpiry, UiSecurityPolicy,
-    UiSession, UiUrlDelivery, UiWindowConfig,
+    UiSession, UiSessionIsolation, UiUrlDelivery, UiWindowConfig, session_mount_url,
 };
 use axum::Router;
 use axum::body::Body;
@@ -43,65 +53,57 @@ enum Shape {
     /// `*.localhost` is loopback in every browser without any DNS at all, which
     /// is what makes this shape testable here and usable on a laptop.
     OriginPerSession,
+    OriginPerPort,
 }
 
-/// One test body, run against both shapes.
+/// One test body, run against both shapes with a fresh registry per run.
 ///
 /// The body is a plain `async fn` rather than a `#[test]`, so the clippy
 /// allowances a test gets for free have to be written out — which is why they
 /// are here rather than on each body.
 macro_rules! in_both_shapes {
-    ($(#[doc = $doc:expr])* async fn $name:ident($shape:ident: Shape $(,)?) $body:block) => {
+    ($(#[doc = $doc:expr])* async fn $name:ident($shape:ident: Shape, $registry:ident: &Path $(,)?) $body:block $(; $ports:ident)?) => {
         $(#[doc = $doc])*
         mod $name {
             use super::*;
 
             #[allow(clippy::expect_used, clippy::unwrap_used)]
-            async fn run($shape: Shape) $body
+            async fn run($shape: Shape, $registry: &Path) $body
 
             #[tokio::test]
             async fn on_one_origin() {
-                run(Shape::OneOrigin).await;
+                let registry = tempfile::tempdir().unwrap();
+                run(Shape::OneOrigin, registry.path()).await;
             }
 
             #[tokio::test]
             async fn with_an_origin_per_session() {
-                run(Shape::OriginPerSession).await;
+                let registry = tempfile::tempdir().unwrap();
+                run(Shape::OriginPerSession, registry.path()).await;
             }
+            $(#[tokio::test]
+            async fn $ports() {
+                let registry = tempfile::tempdir().unwrap();
+                run(Shape::OriginPerPort, registry.path()).await;
+            })?
         }
     };
 }
 
-/// One registry root for this binary, so tests cannot see each other's config
-/// directory. They do share the session directory, so every assertion here is
-/// about a session this test created, never about the directory as a whole.
-///
-/// The helpers below fail loudly rather than threading a `Result` up into every
-/// test: a fixture that could not be built has nothing to assert about. Clippy
-/// allows that inside a `#[test]` function but not in a helper, hence the
-/// scoped allowances.
-#[allow(clippy::expect_used)]
-fn registry_root() -> &'static tempfile::TempDir {
-    static ROOT: OnceLock<tempfile::TempDir> = OnceLock::new();
-    ROOT.get_or_init(|| {
-        let root = tempfile::tempdir().expect("temporary registry root");
-        // SAFETY: written exactly once, before any test reads it, and every
-        // test enters through this function.
-        unsafe { std::env::set_var(agent_first_ui::CONFIG_DIR_ENV, root.path()) };
-        root
-    })
-}
-
 /// A running session, as a Provider would have created it.
-async fn provider_session(router: Router) -> ActiveUiSession<()> {
-    provider_session_with(router, UiSecurityPolicy::isolated()).await
+async fn provider_session(registry: &Path, router: Router) -> ActiveUiSession<()> {
+    provider_session_with(registry, router, UiSecurityPolicy::isolated()).await
 }
 
 #[allow(clippy::expect_used)]
-async fn provider_session_with(router: Router, policy: UiSecurityPolicy) -> ActiveUiSession<()> {
-    registry_root();
+async fn provider_session_with(
+    registry: &Path,
+    router: Router,
+    policy: UiSecurityPolicy,
+) -> ActiveUiSession<()> {
     UiSession::<()>::new("inspector", "table_inspect")
         .expect("session")
+        .with_registry_directory(registry)
         .with_subject("public.orders")
         .with_security_policy(policy)
         .serve(router, UiUrlDelivery::new(UiExpiry::Never))
@@ -122,6 +124,11 @@ struct Shell {
     page_path: String,
     shape: Shape,
     handle: tokio::task::JoinHandle<()>,
+    /// The host on this listener's control connection, connected the first
+    /// time something needs it: a connected host is what makes the listener
+    /// follow the registry, and tests about what happens without one must not
+    /// have it.
+    control: tokio::sync::OnceCell<UiControlClient>,
 }
 
 /// One session as the browser reaches it: an address to connect to, a name to
@@ -133,17 +140,24 @@ struct Framed {
 }
 
 #[allow(clippy::expect_used)]
-async fn serving(shape: Shape) -> Shell {
-    serving_with(shape, UiAttentionPolicy::never()).await
+async fn serving(registry: &Path, shape: Shape) -> Shell {
+    serving_with(registry, shape, UiAttentionPolicy::never()).await
 }
 
 #[allow(clippy::expect_used)]
-async fn serving_with(shape: Shape, attention_policy: UiAttentionPolicy) -> Shell {
-    registry_root();
+async fn serving_with(registry: &Path, shape: Shape, attention_policy: UiAttentionPolicy) -> Shell {
     let mut server = SessionServer::new("127.0.0.1:0".parse().expect("address"))
+        .with_resolver(
+            agent_first_ui::SessionResolver::default()
+                .with_external(std::sync::Arc::new(agent_first_ui::transport::TcpDialer)),
+        )
+        .with_sessions_directory(registry)
         .with_attention_policy(attention_policy);
     if shape == Shape::OriginPerSession {
         server = server.with_session_origin_host("localhost");
+    }
+    if shape == Shape::OriginPerPort {
+        server = server.with_session_origin_ports();
     }
     let served = server.bind().await.expect("bind");
     let wire = served.local_addr().to_string();
@@ -161,6 +175,7 @@ async fn serving_with(shape: Shape, attention_policy: UiAttentionPolicy) -> Shel
         page_path: format!("/{page_path}"),
         shape,
         handle,
+        control: tokio::sync::OnceCell::new(),
     }
 }
 
@@ -197,28 +212,93 @@ impl Shell {
         .await
     }
 
-    /// The session the page is showing, as the page sees it.
-    #[allow(clippy::expect_used)]
-    async fn listed(&self, session_id: &str) -> Option<serde_json::Value> {
-        let reply = self.page("sessions", &[], None).await;
-        assert_eq!(reply.status, 200, "{}", reply.body);
-        let body: serde_json::Value = serde_json::from_str(&reply.body).expect("sessions json");
-        assert_eq!(
-            body["isolation"],
-            match self.shape {
-                Shape::OneOrigin => "opaque-origin",
-                Shape::OriginPerSession => "own-origin",
-            },
-            "the page is told which boundary it is building frames against"
-        );
-        body["sessions"]
-            .as_array()?
-            .iter()
-            .find(|session| session["session_id"] == session_id)
-            .cloned()
+    /// The host on this listener's control connection.
+    async fn control(&self) -> &UiControlClient {
+        self.control
+            .get_or_init(|| async {
+                control::connect(&format!("http://{}{}", self.host, self.page_path), "host").await
+            })
+            .await
     }
 
-    /// The same card, insisted upon: a session the page is showing.
+    fn isolation(&self) -> UiSessionIsolation {
+        match self.shape {
+            Shape::OneOrigin => UiSessionIsolation::Opaque,
+            Shape::OriginPerSession => UiSessionIsolation::Host,
+            Shape::OriginPerPort => UiSessionIsolation::Port,
+        }
+    }
+
+    /// What the server shows now, after it looked at the registry again.
+    async fn fresh(&self) -> (Vec<UiControlSession>, Option<UiControlServer>) {
+        let (sessions, view) = control::fresh(self.control().await).await;
+        let view = view.expect("the server's own state arrives with the sync");
+        assert_eq!(
+            view.isolation,
+            self.isolation(),
+            "the host is told which boundary it is building frames against"
+        );
+        (sessions, Some(view))
+    }
+
+    /// Where a mount is reached, built the way a host builds it.
+    #[allow(clippy::expect_used)]
+    fn mount_address(&self, mount: &UiControlMount) -> String {
+        let base = url::Url::parse(&format!("http://{}{}", self.host, self.page_path))
+            .expect("the page address");
+        session_mount_url(
+            &base,
+            self.isolation(),
+            &mount.mount_secret,
+            mount.mount_port,
+        )
+        .expect("a mount address inside the declared boundary")
+        .to_string()
+    }
+
+    /// One session as the old page described it: its state, its countdown and
+    /// the address it is framed at. The address is absent once it lapsed.
+    #[allow(clippy::expect_used)]
+    fn described(&self, session: &UiControlSession) -> serde_json::Value {
+        let mut card = serde_json::json!({
+            "session_id": session.session_id,
+            "provider_slug": session.provider_slug,
+            "ui_kind_slug": session.ui_kind_slug,
+            "subject": session.subject,
+            "context": session.context,
+            "waits_for_decision": session.waits_for_decision,
+            "state": match session.state {
+                UiControlState::Live => "live",
+                UiControlState::Expiring { .. } => "expiring",
+                UiControlState::Dead => "dead",
+            },
+        });
+        if let UiControlState::Expiring {
+            expires_at_epoch_ms: at,
+        } = session.state
+        {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("the clock")
+                .as_millis();
+            card["expires_in_ms"] = serde_json::json!(u128::from(at).saturating_sub(now) as u64);
+        }
+        if let Some(mount) = &session.mount {
+            card["proxy_url_secret"] = serde_json::json!(self.mount_address(mount));
+        }
+        card
+    }
+
+    /// The session the host is shown.
+    async fn listed(&self, session_id: &str) -> Option<serde_json::Value> {
+        let (sessions, _) = self.fresh().await;
+        sessions
+            .iter()
+            .find(|session| session.session_id == session_id)
+            .map(|session| self.described(session))
+    }
+
+    /// The same card, insisted upon: a session the host is shown.
     #[allow(clippy::expect_used)]
     async fn card(&self, session_id: &str) -> serde_json::Value {
         self.listed(session_id)
@@ -226,16 +306,25 @@ impl Shell {
             .expect("the session is listed")
     }
 
-    /// The page saying somebody is in front of it, and what they can see.
-    async fn attend(&self, session_ids: &[&str]) -> u16 {
-        let body = serde_json::json!({ "sessions": session_ids }).to_string();
-        self.page(
-            "attention",
-            &[("Content-Type", "application/json")],
-            Some(&body),
-        )
-        .await
-        .status
+    /// The host saying somebody is in front of it, and what they can see.
+    #[allow(clippy::expect_used)]
+    async fn attend(&self, session_ids: &[&str]) {
+        let ids: Vec<String> = session_ids.iter().map(|id| (*id).to_owned()).collect();
+        self.control()
+            .await
+            .attend(&ids)
+            .await
+            .expect("attendance is sent");
+    }
+
+    /// Put one lapsed session back, as a person pressing its button would.
+    #[allow(clippy::expect_used)]
+    async fn reopen(&self, session_id: &str) -> UiControlMount {
+        self.control()
+            .await
+            .reopen(session_id)
+            .await
+            .expect("the lapsed session is reopened")
     }
 
     /// Where one live session is framed, as the page was told it.
@@ -255,42 +344,43 @@ impl Shell {
         self.frame_of(card["proxy_url_secret"].as_str().expect("a framed address"))
     }
 
-    /// Take apart the one address the page is given.
+    /// Take apart the one address a mount is given.
     ///
-    /// A path in one shape and a scheme-relative URL in the other, which is the
-    /// whole of the difference the page sees.
+    /// A path on the page's own origin in one shape, an authority of its own in
+    /// the other two, which is the whole of the difference a host sees.
     #[allow(clippy::expect_used)]
     fn frame_of(&self, framed_at: &str) -> Framed {
-        match framed_at.strip_prefix("//") {
-            Some(rest) => {
-                assert_eq!(
-                    self.shape,
-                    Shape::OriginPerSession,
-                    "only a session with an origin of its own is framed at an authority: \
-                     {framed_at}"
-                );
-                let (authority, path) = rest.split_once('/').expect("a path under the authority");
+        let url = url::Url::parse(framed_at).expect("a mount address");
+        let authority = match url.port() {
+            Some(port) => format!("{}:{port}", url.host_str().expect("a mount host")),
+            None => url.host_str().expect("a mount host").to_owned(),
+        };
+        match self.shape {
+            Shape::OriginPerPort => Framed {
+                wire: authority.clone(),
+                host: authority,
+                path: url.path().to_owned(),
+            },
+            Shape::OriginPerSession => {
                 assert!(
                     authority.starts_with("s-") && authority.ends_with(&self.host),
                     "a session is one label under the page's own authority: {framed_at}"
                 );
                 Framed {
                     wire: self.wire.clone(),
-                    host: authority.to_owned(),
-                    path: format!("/{path}"),
+                    host: authority,
+                    path: url.path().to_owned(),
                 }
             }
-            None => {
+            Shape::OneOrigin => {
                 assert_eq!(
-                    self.shape,
-                    Shape::OneOrigin,
-                    "a session with an origin of its own is never framed at a bare path: \
-                     {framed_at}"
+                    authority, self.host,
+                    "a session without an origin of its own is a path on the page's: {framed_at}"
                 );
                 Framed {
                     wire: self.wire.clone(),
                     host: self.host.clone(),
-                    path: framed_at.to_owned(),
+                    path: url.path().to_owned(),
                 }
             }
         }
@@ -392,10 +482,10 @@ fn parse(raw: &str) -> Reply {
 // ── The proxy streams ───────────────────────────────────────────────
 
 in_both_shapes! {
-    async fn the_proxy_hands_on_each_frame_instead_of_waiting_for_the_last_one(shape: Shape) {
+    async fn the_proxy_hands_on_each_frame_instead_of_waiting_for_the_last_one(shape: Shape, registry: &Path) {
         let (sender, receiver) = tokio::sync::mpsc::channel::<Result<Vec<u8>, std::io::Error>>(4);
         let receiver = Arc::new(Mutex::new(Some(receiver)));
-        let session = provider_session(Router::new().route(
+        let session = provider_session(registry, Router::new().route(
             "/stream",
             get(move || {
                 let receiver = Arc::clone(&receiver);
@@ -413,7 +503,7 @@ in_both_shapes! {
             }),
         ))
         .await;
-        let shell = serving(shape).await;
+        let shell = serving(registry, shape).await;
         let framed = shell.framed(&session).await;
 
         let mut stream = TcpStream::connect(&framed.wire).await.expect("connect");
@@ -537,9 +627,10 @@ in_both_shapes! {
     /// request carries one, and the Provider must never see it: joined onto
     /// an announced base, it would climb out of that base with the session's
     /// query attached.
-    async fn a_dot_segment_is_refused_before_it_reaches_the_provider(shape: Shape) {
+    async fn a_dot_segment_is_refused_before_it_reaches_the_provider(shape: Shape, registry: &Path) {
         let seen = Seen::default();
         let session = provider_session(
+            registry,
             Router::new()
                 .fallback(|State(seen): State<Seen>, request: Request| async move {
                     if let Ok(mut recorded) = seen.0.lock() {
@@ -550,23 +641,24 @@ in_both_shapes! {
                 .with_state(seen.clone()),
         )
         .await;
-        let shell = serving(shape).await;
+        let shell = serving(registry, shape).await;
         let framed = shell.framed(&session).await;
         for suffix in ["../x", "%2e%2E/x", "a/..", "a/./b", "a\\..\\b"] {
             let reply = framed.request(suffix, &[], None).await;
             assert_eq!(reply.status, 404, "{suffix}: {}", reply.body);
         }
         assert_eq!(framed.request("a/b", &[], None).await.status, 200);
-        let recorded = seen.0.lock().map(|recorded| recorded.clone()).unwrap_or_default();
+        let recorded = seen.0.lock().map_or_default(|recorded| recorded.clone());
         assert_eq!(recorded.len(), 1, "only the plain path is forwarded: {recorded:?}");
         shell.handle.abort();
     }
 }
 
 in_both_shapes! {
-    async fn nothing_the_person_authenticated_with_is_forwarded_to_a_provider(shape: Shape) {
+    async fn nothing_the_person_authenticated_with_is_forwarded_to_a_provider(shape: Shape, registry: &Path) {
         let seen = Seen::default();
         let session = provider_session(
+            registry,
             Router::new()
                 .route(
                     "/echo",
@@ -584,7 +676,7 @@ in_both_shapes! {
                 .with_state(seen.clone()),
         )
         .await;
-        let shell = serving(shape).await;
+        let shell = serving(registry, shape).await;
         let credential = shell.credential();
         let framed = shell.framed(&session).await;
         let page_url = format!("http://{}{}", shell.host, shell.page_path);
@@ -635,9 +727,9 @@ in_both_shapes! {
 }
 
 in_both_shapes! {
-    async fn a_providers_own_credential_is_never_described_to_the_page(shape: Shape) {
-        let session = provider_session(Router::new().route("/", get(|| async { "panel" }))).await;
-        let shell = serving(shape).await;
+    async fn a_providers_own_credential_is_never_described_to_the_page(shape: Shape, registry: &Path) {
+        let session = provider_session(registry, Router::new().route("/", get(|| async { "panel" }))).await;
+        let shell = serving(registry, shape).await;
         let session_id = session.metadata().session_id.as_str().to_owned();
         let upstream_credential = session
             .access_url()
@@ -646,12 +738,21 @@ in_both_shapes! {
             .expect("the session's own credential")
             .to_owned();
 
-        let reply = shell.page("sessions", &[], None).await;
-        assert!(reply.body.contains(&session_id));
+        let (sessions, view) = shell.fresh().await;
+        assert!(sessions.iter().any(|session| session.session_id == session_id));
+        let described = format!("{sessions:?} {view:?}");
         assert!(
-            !reply.body.contains(&upstream_credential),
-            "a session's own credential must stay in this process: {}",
-            reply.body
+            !described.contains(&upstream_credential),
+            "a session's own credential must stay in this process: {described}"
+        );
+        let mounts: Vec<String> = sessions
+            .iter()
+            .filter_map(|session| session.mount.as_ref())
+            .map(|mount| shell.mount_address(mount))
+            .collect();
+        assert!(
+            mounts.iter().all(|mount| !mount.contains(&upstream_credential)),
+            "{mounts:?}"
         );
 
         drop(session);
@@ -662,9 +763,9 @@ in_both_shapes! {
 // ── An unauthenticated request is refused ───────────────────────────
 
 in_both_shapes! {
-    async fn a_request_without_the_credential_is_refused_and_told_nothing(shape: Shape) {
-        let session = provider_session(Router::new().route("/", get(|| async { "panel" }))).await;
-        let shell = serving(shape).await;
+    async fn a_request_without_the_credential_is_refused_and_told_nothing(shape: Shape, registry: &Path) {
+        let session = provider_session(registry, Router::new().route("/", get(|| async { "panel" }))).await;
+        let shell = serving(registry, shape).await;
         let credential = shell.credential();
 
         for path in [
@@ -694,10 +795,13 @@ in_both_shapes! {
             assert!(!reply.body.contains("proxy_url_secret"), "{path}");
         }
 
-        // The same listener, with the credential, is a page.
+        // The credential grants host controls, not a window-management page.
         let reply = shell.page("", &[], None).await;
-        assert_eq!(reply.status, 200);
-        assert!(reply.body.contains("Open interfaces"));
+        assert_eq!(reply.status, 404);
+        assert!(!reply.body.contains("Open interfaces"));
+        for asset in ["shell.js", "shell.css", "assets/page.html"] {
+            assert_eq!(shell.page(asset, &[], None).await.status, 404);
+        }
 
         // A live session is reachable at its own address and at no other. In
         // the per-session shape that is the whole claim: the path a session
@@ -747,12 +851,17 @@ in_both_shapes! {
 #[tokio::test]
 #[allow(clippy::expect_used)]
 async fn a_page_advertised_away_from_its_sessions_names_refuses_to_bind() {
-    registry_root();
+    let directory = tempfile::tempdir().expect("registry");
     let address = "127.0.0.1:0".parse().expect("address");
     // The default advertised authority is the bound one, and an address has no
     // names under it.
     assert!(
         SessionServer::new(address)
+            .with_resolver(
+                agent_first_ui::SessionResolver::default()
+                    .with_external(std::sync::Arc::new(agent_first_ui::transport::TcpDialer))
+            )
+            .with_sessions_directory(directory.path())
             .with_advertised_host("127.0.0.1")
             .with_session_origin_host("localhost")
             .bind()
@@ -761,6 +870,11 @@ async fn a_page_advertised_away_from_its_sessions_names_refuses_to_bind() {
     );
     assert!(
         SessionServer::new(address)
+            .with_resolver(
+                agent_first_ui::SessionResolver::default()
+                    .with_external(std::sync::Arc::new(agent_first_ui::transport::TcpDialer))
+            )
+            .with_sessions_directory(directory.path())
             .with_session_origin_host("127.0.0.1")
             .bind()
             .await
@@ -769,6 +883,11 @@ async fn a_page_advertised_away_from_its_sessions_names_refuses_to_bind() {
     // Naming the same host twice, once with the port the page is reached on, is
     // not a conflict.
     let served = SessionServer::new(address)
+        .with_resolver(
+            agent_first_ui::SessionResolver::default()
+                .with_external(std::sync::Arc::new(agent_first_ui::transport::TcpDialer)),
+        )
+        .with_sessions_directory(directory.path())
         .with_advertised_host("localhost:9999")
         .with_session_origin_host("localhost")
         .bind()
@@ -780,9 +899,9 @@ async fn a_page_advertised_away_from_its_sessions_names_refuses_to_bind() {
 // ── A session that ends disappears ──────────────────────────────────
 
 in_both_shapes! {
-    async fn a_session_that_ends_leaves_the_page_and_takes_its_path_with_it(shape: Shape) {
-        let session = provider_session(Router::new().route("/", get(|| async { "panel" }))).await;
-        let shell = serving(shape).await;
+    async fn a_session_that_ends_leaves_the_page_and_takes_its_path_with_it(shape: Shape, registry: &Path) {
+        let session = provider_session(registry, Router::new().route("/", get(|| async { "panel" }))).await;
+        let shell = serving(registry, shape).await;
         let session_id = session.metadata().session_id.as_str().to_owned();
         let framed = shell.framed(&session).await;
         assert_eq!(framed.request("", &[], None).await.status, 200);
@@ -810,8 +929,9 @@ in_both_shapes! {
 // ── What framing costs, and what it does not ────────────────────────
 
 in_both_shapes! {
-    async fn a_framed_provider_keeps_its_policy_except_for_who_may_frame_it(shape: Shape) {
+    async fn a_framed_provider_keeps_its_policy_except_for_who_may_frame_it(shape: Shape, registry: &Path) {
         let session = provider_session_with(
+            registry,
             Router::new().route(
                 "/",
                 get(|| async { ([(header::SET_COOKIE, "provider_state=1")], "panel") }),
@@ -823,7 +943,7 @@ in_both_shapes! {
             ),
         )
         .await;
-        let shell = serving(shape).await;
+        let shell = serving(registry, shape).await;
         let framed = shell.framed(&session).await;
 
         let reply = framed.request("", &[("Origin", "null")], None).await;
@@ -844,6 +964,10 @@ in_both_shapes! {
                     policy.contains(", sandbox allow-scripts allow-forms allow-popups"),
                     "{policy}"
                 );
+            }
+            Shape::OriginPerPort => {
+                assert!(policy.contains("frame-ancestors 'self'"));
+                assert!(!policy.contains("sandbox"));
             }
             Shape::OriginPerSession => {
                 assert!(
@@ -901,8 +1025,14 @@ in_both_shapes! {
 #[tokio::test]
 #[allow(clippy::expect_used)]
 async fn a_preflight_is_answered_here_rather_than_asked_of_a_provider() {
-    let session = provider_session(Router::new().route("/input", get(|| async { "unused" }))).await;
-    let shell = serving(Shape::OneOrigin).await;
+    let directory = tempfile::tempdir().unwrap();
+    let registry = directory.path();
+    let session = provider_session(
+        registry,
+        Router::new().route("/input", get(|| async { "unused" })),
+    )
+    .await;
+    let shell = serving(registry, Shape::OneOrigin).await;
     let framed = shell.framed(&session).await;
 
     let mut stream = TcpStream::connect(&framed.wire).await.expect("connect");
@@ -983,12 +1113,12 @@ fn last_seen(seen: &Seen) -> String {
 }
 
 in_both_shapes! {
-    async fn a_cookie_one_session_set_is_never_sent_to_another(shape: Shape) {
+    async fn a_cookie_one_session_set_is_never_sent_to_another(shape: Shape, registry: &Path) {
         let alpha_seen = Seen::default();
         let beta_seen = Seen::default();
-        let alpha = provider_session(handoff_provider("alpha", alpha_seen.clone())).await;
-        let beta = provider_session(handoff_provider("beta", beta_seen.clone())).await;
-        let shell = serving(shape).await;
+        let alpha = provider_session(registry, handoff_provider("alpha", alpha_seen.clone())).await;
+        let beta = provider_session(registry, handoff_provider("beta", beta_seen.clone())).await;
+        let shell = serving(registry, shape).await;
         let alpha_framed = shell.framed(&alpha).await;
         let beta_framed = shell.framed(&beta).await;
         assert_ne!(
@@ -1055,7 +1185,7 @@ in_both_shapes! {
         drop(alpha);
         drop(beta);
         shell.handle.abort();
-    }
+    }; on_separate_ports
 }
 
 // ── A session AFUI does not serve ───────────────────────────────────
@@ -1088,10 +1218,9 @@ fn foreign_panel(seen: Seen) -> Router {
 }
 
 in_both_shapes! {
-    async fn a_session_that_is_only_named_is_framed_exactly_like_one_that_is_served(shape: Shape) {
+    async fn a_session_that_is_only_named_is_framed_exactly_like_one_that_is_served(shape: Shape, registry: &Path) {
         use agent_first_ui::UiUpstream;
 
-        registry_root();
         let seen = Seen::default();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
             .await
@@ -1105,16 +1234,17 @@ in_both_shapes! {
         let announced = UiUpstream::new("remote", "takeover", &panel_url)
             .expect("upstream")
             .with_subject("captcha wall")
+            .with_registry_directory(registry)
             .announce()
             .expect("announce");
 
-        let shell = serving(shape).await;
+        let shell = serving(registry, shape).await;
         let session_id = announced.metadata().session_id.as_str().to_owned();
         let card = shell.listed(&session_id).await.expect("listed");
         // The page is handed exactly the fields a served session gives it, and no
         // way of telling the two apart.
-        assert_eq!(card["provider_id"], "remote");
-        assert_eq!(card["ui_kind"], "takeover");
+        assert_eq!(card["provider_slug"], "remote");
+        assert_eq!(card["ui_kind_slug"], "takeover");
         assert_eq!(card["subject"], "captcha wall");
         assert!(card.get("access_url_secret").is_none());
         assert!(
@@ -1151,6 +1281,7 @@ in_both_shapes! {
             format!("http://{upstream_addr}/takeover/panel"),
         )
         .expect("upstream")
+        .with_registry_directory(registry)
         .announce()
         .expect("announce");
         let bare = shell
@@ -1176,27 +1307,19 @@ in_both_shapes! {
 /// evidence rather than a restatement of the proxy's own code.
 #[allow(clippy::expect_used)]
 fn websocket_echo() -> Router {
-    use axum::response::Response;
-    use hyper_util::rt::TokioIo;
-    use tokio_tungstenite::WebSocketStream;
-    use tokio_tungstenite::tungstenite::Message;
-    use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
-    use tokio_tungstenite::tungstenite::protocol::Role;
+    use ws::{Message, WebSocketStream};
 
     Router::new().route(
         "/socket",
         any(|mut upgrade: Request| async move {
-            let Some(key) = upgrade.headers().get(header::SEC_WEBSOCKET_KEY).cloned() else {
+            let Ok((response, upgraded)) = yawc::WebSocket::upgrade(&mut upgrade) else {
                 return StatusCode::BAD_REQUEST.into_response();
             };
-            let accept = derive_accept_key(key.as_bytes());
             tokio::spawn(async move {
-                let Ok(upgraded) = hyper::upgrade::on(&mut upgrade).await else {
+                let Ok(socket) = upgraded.await else {
                     return;
                 };
-                let mut socket =
-                    WebSocketStream::from_raw_socket(TokioIo::new(upgraded), Role::Server, None)
-                        .await;
+                let mut socket = WebSocketStream::new(socket);
                 // Spoken without being asked, so the test can tell a frame that
                 // travelled server-to-client from one that is merely an echo.
                 let _ignored = socket.send(Message::text("hello from the provider")).await;
@@ -1206,31 +1329,20 @@ fn websocket_echo() -> Router {
                     }
                 }
             });
-            Response::builder()
-                .status(StatusCode::SWITCHING_PROTOCOLS)
-                .header(header::CONNECTION, "upgrade")
-                .header(header::UPGRADE, "websocket")
-                .header(header::SEC_WEBSOCKET_ACCEPT, accept)
-                .body(Body::empty())
-                .map_or_else(
-                    |_| StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-                    IntoResponse::into_response,
-                )
+            response.into_response()
         }),
     )
 }
 
 #[allow(clippy::expect_used)]
-async fn established_websocket(framed: &Framed) -> tokio_tungstenite::WebSocketStream<TcpStream> {
-    use tokio_tungstenite::tungstenite::Message;
+async fn established_websocket(framed: &Framed) -> ws::WebSocketStream {
+    use ws::Message;
 
     let stream = TcpStream::connect(&framed.wire).await.expect("connect");
-    let (mut socket, response) = tokio_tungstenite::client_async(
-        format!("ws://{}{}socket", framed.host, framed.path),
-        stream,
-    )
-    .await
-    .expect("establish the WebSocket through the proxy");
+    let (mut socket, response) =
+        ws::client_async(format!("ws://{}{}socket", framed.host, framed.path), stream)
+            .await
+            .expect("establish the WebSocket through the proxy");
     assert_eq!(response.status(), StatusCode::SWITCHING_PROTOCOLS);
     let greeting = tokio::time::timeout(Duration::from_secs(3), socket.next())
         .await
@@ -1246,19 +1358,20 @@ in_both_shapes! {
     /// an upgrade the proxy refuses to perform cannot be framed at all.
     async fn frames_cross_the_proxy_in_both_directions_once_the_connection_is_upgraded(
         shape: Shape,
+        registry: &Path,
     ) {
-        use tokio_tungstenite::tungstenite::Message;
+        use ws::Message;
 
-        let session = provider_session(websocket_echo()).await;
-        let shell = serving(shape).await;
+        let session = provider_session(registry, websocket_echo()).await;
+        let shell = serving(registry, shape).await;
         let framed = shell.framed(&session).await;
 
         let stream = TcpStream::connect(&framed.wire).await.expect("connect");
-        // tungstenite mints the key, and checks the `Sec-WebSocket-Accept` derived
+        // The client library mints the key, and checks the `Sec-WebSocket-Accept` derived
         // from it. Both have to have crossed intact for this to return at all.
         // The address is the session's own — which in one shape is a name this
         // process never resolves, because the connection above is already open.
-        let (mut socket, response) = tokio_tungstenite::client_async(
+        let (mut socket, response) = ws::client_async(
             format!("ws://{}{}socket", framed.host, framed.path),
             stream,
         )
@@ -1289,7 +1402,7 @@ in_both_shapes! {
             assert_eq!(echoed, Message::text(keystroke));
         }
 
-        socket.close(None).await.expect("close");
+        socket.close().await.expect("close");
         drop(session);
         shell.handle.abort();
     }
@@ -1316,15 +1429,68 @@ fn lapsing() -> UiAttentionPolicy {
 async fn away_from_one_card(shell: &Shell) {
     for _ in 0..5 {
         tokio::time::sleep(IDLE / 2).await;
-        assert_eq!(shell.attend(&[]).await, 204);
+        shell.attend(&[]).await;
     }
 }
 
+#[tokio::test]
+#[allow(clippy::unwrap_used)]
+async fn viewer_visibility_does_not_renew_a_remote_mount() {
+    use agent_first_ui::UiParticipantVisibility::{Hidden, Visible};
+    use agent_first_ui::runtime_client::UiRuntimeClient;
+
+    let registry = tempfile::tempdir().unwrap();
+    let (provider, runtime) = UiSession::<()>::new("inspector", "review")
+        .unwrap()
+        .with_registry_directory(registry.path())
+        .with_runtime()
+        .unwrap();
+    let session = provider
+        .serve(Router::new(), UiUrlDelivery::new(UiExpiry::Never))
+        .await
+        .unwrap();
+    let shell = serving_with(registry.path(), Shape::OneOrigin, lapsing()).await;
+    let framed = shell.framed(&session).await;
+    let client = UiRuntimeClient::connect(
+        &format!("http://{}{}", framed.host, framed.path),
+        "viewer-visibility",
+        agent_first_ui::UiParticipantRole::viewer(),
+    )
+    .unwrap();
+    let mut roster = runtime.subscribe_participants();
+    client.set_visibility(Visible).unwrap();
+    tokio::time::timeout(
+        IDLE,
+        roster.wait_for(|viewers| {
+            viewers
+                .get("viewer-visibility")
+                .is_some_and(|viewer| viewer.is_actively_visible())
+        }),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+
+    for index in 0..7 {
+        tokio::time::sleep(IDLE / 3).await;
+        shell.attend(&[]).await;
+        client
+            .set_visibility(if index % 2 == 0 { Hidden } else { Visible })
+            .unwrap();
+    }
+    assert_eq!(runtime.last_input_epoch_ms(), None);
+    assert_eq!(
+        shell.card(session.metadata().session_id.as_str()).await["state"],
+        "dead"
+    );
+    shell.handle.abort();
+}
+
 in_both_shapes! {
-    async fn an_established_sse_stream_ends_when_its_unattended_mount_expires(shape: Shape) {
+    async fn an_established_sse_stream_ends_when_its_unattended_mount_expires(shape: Shape, registry: &Path) {
         let (router, sender) = event_stream_router();
-        let session = provider_session(router).await;
-        let shell = serving_with(shape, lapsing()).await;
+        let session = provider_session(registry, router).await;
+        let shell = serving_with(registry, shape, lapsing()).await;
         let session_id = session.metadata().session_id.as_str().to_owned();
         let framed = shell.framed(&session).await;
         let mut reader = established_event_stream(&framed, &sender).await;
@@ -1341,19 +1507,19 @@ in_both_shapes! {
 
         assert!(!session.access_token().is_revoked());
         assert_eq!(shell.card(&session_id).await["state"], "dead");
-        assert_eq!(framed.request("stream", &[], None).await.status, 404);
+        if shape!=Shape::OriginPerPort { assert_eq!(framed.request("stream", &[], None).await.status, 404); }
         drop(sender);
         drop(session);
         shell.handle.abort();
-    }
+    }; with_dedicated_ports
 }
 
 in_both_shapes! {
-    async fn an_established_websocket_ends_when_its_unattended_mount_expires(shape: Shape) {
-        use tokio_tungstenite::tungstenite::Message;
+    async fn an_established_websocket_ends_when_its_unattended_mount_expires(shape: Shape, registry: &Path) {
+        use ws::Message;
 
-        let session = provider_session(websocket_echo()).await;
-        let shell = serving_with(shape, lapsing()).await;
+        let session = provider_session(registry, websocket_echo()).await;
+        let shell = serving_with(registry, shape, lapsing()).await;
         let session_id = session.metadata().session_id.as_str().to_owned();
         let framed = shell.framed(&session).await;
         let mut socket = established_websocket(&framed).await;
@@ -1372,23 +1538,23 @@ in_both_shapes! {
             .await
             .expect("the old WebSocket must end without another mount request");
         assert!(
-            matches!(ended, None | Some(Err(_)) | Some(Ok(Message::Close(_)))),
+            matches!(ended, None | Some(Err(_) | Ok(Message::Close))),
             "an expired mount must end its old WebSocket: {ended:?}"
         );
 
         assert!(!session.access_token().is_revoked());
         assert_eq!(shell.card(&session_id).await["state"], "dead");
-        assert_eq!(framed.request("socket", &[], None).await.status, 404);
+        if shape!=Shape::OriginPerPort { assert_eq!(framed.request("socket", &[], None).await.status, 404); }
         drop(session);
         shell.handle.abort();
-    }
+    }; with_dedicated_ports
 }
 
 in_both_shapes! {
-    async fn an_established_sse_stream_survives_warning_and_renewed_attention(shape: Shape) {
+    async fn an_established_sse_stream_survives_warning_and_renewed_attention(shape: Shape, registry: &Path) {
         let (router, sender) = event_stream_router();
-        let session = provider_session(router).await;
-        let shell = serving_with(shape, lapsing()).await;
+        let session = provider_session(registry, router).await;
+        let shell = serving_with(registry, shape, lapsing()).await;
         let session_id = session.metadata().session_id.as_str().to_owned();
         let framed = shell.framed(&session).await;
         let mut reader = established_event_stream(&framed, &sender).await;
@@ -1398,12 +1564,12 @@ in_both_shapes! {
         let warning = read_for(&mut reader, "data: during warning", GRACE / 2).await;
         assert!(warning.contains("data: during warning"), "{warning}");
 
-        assert_eq!(shell.attend(&[&session_id]).await, 204);
+        shell.attend(&[&session_id]).await;
         // Cross the stream's initial deadline while resetting that same clock.
         // No replacement URL or connection is opened to make the test pass.
         for _ in 0..3 {
             tokio::time::sleep(IDLE / 2).await;
-            assert_eq!(shell.attend(&[&session_id]).await, 204);
+            shell.attend(&[&session_id]).await;
         }
         sender.send(Ok(b"data: still attended\n\n".to_vec())).await.expect("renewed event");
         let renewed = read_for(&mut reader, "data: still attended", GRACE / 2).await;
@@ -1417,11 +1583,11 @@ in_both_shapes! {
 }
 
 in_both_shapes! {
-    async fn an_established_websocket_survives_warning_and_renewed_attention(shape: Shape) {
-        use tokio_tungstenite::tungstenite::Message;
+    async fn an_established_websocket_survives_warning_and_renewed_attention(shape: Shape, registry: &Path) {
+        use ws::Message;
 
-        let session = provider_session(websocket_echo()).await;
-        let shell = serving_with(shape, lapsing()).await;
+        let session = provider_session(registry, websocket_echo()).await;
+        let shell = serving_with(registry, shape, lapsing()).await;
         let session_id = session.metadata().session_id.as_str().to_owned();
         let framed = shell.framed(&session).await;
         let mut socket = established_websocket(&framed).await;
@@ -1432,28 +1598,27 @@ in_both_shapes! {
             .await.expect("warning echo arrives").expect("warning echo").expect("read warning echo");
         assert_eq!(warning, Message::text("during warning"));
 
-        assert_eq!(shell.attend(&[&session_id]).await, 204);
+        shell.attend(&[&session_id]).await;
         for _ in 0..3 {
             tokio::time::sleep(IDLE / 2).await;
-            assert_eq!(shell.attend(&[&session_id]).await, 204);
+            shell.attend(&[&session_id]).await;
         }
         socket.send(Message::text("still attended")).await.expect("renewed frame");
         let renewed = tokio::time::timeout(GRACE / 2, socket.next())
             .await.expect("renewed echo arrives").expect("renewed echo").expect("read renewed echo");
         assert_eq!(renewed, Message::text("still attended"));
 
-        socket.close(None).await.expect("close");
+        socket.close().await.expect("close");
         drop(session);
         shell.handle.abort();
     }
 }
 
 in_both_shapes! {
-    async fn removing_an_announced_mount_ends_its_existing_streams_while_the_upstream_lives(shape: Shape) {
+    async fn removing_an_announced_mount_ends_its_existing_streams_while_the_upstream_lives(shape: Shape, registry: &Path) {
         use agent_first_ui::UiUpstream;
-        use tokio_tungstenite::tungstenite::Message;
+        use ws::Message;
 
-        registry_root();
         let (router, sender) = event_stream_router();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind upstream");
         let upstream_addr = listener.local_addr().expect("upstream address");
@@ -1461,9 +1626,12 @@ in_both_shapes! {
             let _ignored = axum::serve(listener, router.merge(websocket_echo())).await;
         });
         let announced = UiUpstream::new("reviewer", "panel", format!("http://{upstream_addr}/"))
-            .expect("upstream").announce().expect("announce");
+            .expect("upstream")
+            .with_registry_directory(registry)
+            .announce()
+            .expect("announce");
         let session_id = announced.metadata().session_id.as_str().to_owned();
-        let shell = serving(shape).await;
+        let shell = serving(registry, shape).await;
         let framed = shell.framed_id(&session_id).await;
         let mut events = established_event_stream(&framed, &sender).await;
         let mut socket = established_websocket(&framed).await;
@@ -1477,7 +1645,7 @@ in_both_shapes! {
             .await.expect("withdrawn SSE ends").expect("read withdrawn SSE end");
         let ended = tokio::time::timeout(Duration::from_secs(3), socket.next())
             .await.expect("withdrawn WebSocket ends");
-        assert!(matches!(ended, None | Some(Err(_)) | Some(Ok(Message::Close(_)))), "{ended:?}");
+        assert!(matches!(ended, None | Some(Err(_) | Ok(Message::Close))), "{ended:?}");
         assert!(!panel.is_finished(), "the independent upstream is still serving");
         assert_eq!(framed.request("stream", &[], None).await.status, 404);
 
@@ -1488,10 +1656,9 @@ in_both_shapes! {
 }
 
 in_both_shapes! {
-    async fn a_slow_answer_is_waited_for_and_an_abandoned_one_releases_the_provider(shape: Shape) {
+    async fn a_slow_answer_is_waited_for_and_an_abandoned_one_releases_the_provider(shape: Shape, registry: &Path) {
         use agent_first_ui::UiUpstream;
 
-        registry_root();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind upstream");
         let upstream_addr = listener.local_addr().expect("upstream address");
         let (closed, mut closed_connections) = tokio::sync::mpsc::channel(1);
@@ -1504,7 +1671,7 @@ in_both_shapes! {
                     loop {
                         let mut line = String::new();
                         match reader.read_line(&mut line).await {
-                            Ok(0) | Err(_) => return, // registry liveness probe
+                            Ok(0) | Err(_) => return,
                             Ok(_) if line == "\r\n" => break,
                             Ok(_) if request_line.is_empty() => request_line = line,
                             Ok(_) => {}
@@ -1529,8 +1696,11 @@ in_both_shapes! {
             }
         });
         let announced = UiUpstream::new("reviewer", "panel", format!("http://{upstream_addr}/"))
-            .expect("upstream").announce().expect("announce");
-        let shell = serving(shape).await;
+            .expect("upstream")
+            .with_registry_directory(registry)
+            .announce()
+            .expect("announce");
+        let shell = serving(registry, shape).await;
         let framed = shell.framed_id(announced.metadata().session_id.as_str()).await;
 
         let reply = tokio::time::timeout(Duration::from_secs(15), framed.request("slow", &[], None))
@@ -1555,9 +1725,9 @@ in_both_shapes! {
 }
 
 in_both_shapes! {
-    async fn refusing_an_expired_url_before_the_first_poll_does_not_remount_it(shape: Shape) {
-        let session = provider_session(Router::new().route("/", get(|| async { "panel" }))).await;
-        let shell = serving_with(shape, lapsing()).await;
+    async fn refusing_an_expired_url_before_the_first_poll_does_not_remount_it(shape: Shape, registry: &Path) {
+        let session = provider_session(registry, Router::new().route("/", get(|| async { "panel" }))).await;
+        let shell = serving_with(registry, shape, lapsing()).await;
         let session_id = session.metadata().session_id.as_str().to_owned();
         let framed = shell.framed(&session).await;
 
@@ -1576,14 +1746,14 @@ in_both_shapes! {
 }
 
 in_both_shapes! {
-    async fn a_late_named_heartbeat_before_the_first_poll_does_not_remount_a_lapsed_view(shape: Shape) {
-        let session = provider_session(Router::new().route("/", get(|| async { "panel" }))).await;
-        let shell = serving_with(shape, lapsing()).await;
+    async fn a_late_named_heartbeat_before_the_first_poll_does_not_remount_a_lapsed_view(shape: Shape, registry: &Path) {
+        let session = provider_session(registry, Router::new().route("/", get(|| async { "panel" }))).await;
+        let shell = serving_with(registry, shape, lapsing()).await;
         let session_id = session.metadata().session_id.as_str().to_owned();
         let framed = shell.framed(&session).await;
 
         away_from_one_card(&shell).await;
-        assert_eq!(shell.attend(&[&session_id]).await, 204);
+        shell.attend(&[&session_id]).await;
         assert_eq!(framed.request("", &[], None).await.status, 404);
         let card = shell.card(&session_id).await;
         assert_eq!(card["state"], "dead");
@@ -1598,9 +1768,9 @@ in_both_shapes! {
 in_both_shapes! {
     /// The whole arc, through the wire the browser uses: warned while still
     /// working, kept open by a person, then left alone until it is not.
-    async fn a_view_warns_then_ends_and_the_address_it_was_reached_at_stops_working(shape: Shape) {
-        let session = provider_session(Router::new().route("/", get(|| async { "panel" }))).await;
-        let shell = serving_with(shape, lapsing()).await;
+    async fn a_view_warns_then_ends_and_the_address_it_was_reached_at_stops_working(shape: Shape, registry: &Path) {
+        let session = provider_session(registry, Router::new().route("/", get(|| async { "panel" }))).await;
+        let shell = serving_with(registry, shape, lapsing()).await;
         let session_id = session.metadata().session_id.as_str().to_owned();
         let framed = shell.framed(&session).await;
         assert_eq!(framed.request("", &[], None).await.status, 200);
@@ -1609,7 +1779,7 @@ in_both_shapes! {
         // Warned — and completely usable, which is the difference between a
         // warning and the outage arriving five minutes early.
         tokio::time::sleep(IDLE).await;
-        assert_eq!(shell.attend(&[]).await, 204);
+        shell.attend(&[]).await;
         let warned = shell.card(&session_id).await;
         assert_eq!(warned["state"], "expiring");
         assert!(warned["expires_in_ms"].as_u64().expect("a countdown") > 0);
@@ -1618,9 +1788,9 @@ in_both_shapes! {
         // A person presses the button. The address does not move, so the frame
         // is not rebuilt and whatever it was holding survives.
         tokio::time::sleep(IDLE).await;
-        assert_eq!(shell.attend(&[]).await, 204);
+        shell.attend(&[]).await;
         assert_eq!(shell.card(&session_id).await["state"], "expiring");
-        assert_eq!(shell.attend(&[&session_id]).await, 204);
+        shell.attend(&[&session_id]).await;
         let kept = shell.card(&session_id).await;
         assert_eq!(kept["state"], "live");
         assert_eq!(kept["proxy_url_secret"], warned["proxy_url_secret"]);
@@ -1651,9 +1821,9 @@ in_both_shapes! {
 in_both_shapes! {
     /// Coming back is a person acting on one card, and it never resurrects the
     /// credential that lapsed.
-    async fn a_lapsed_view_is_reopened_at_an_address_it_never_had_before(shape: Shape) {
-        let session = provider_session(Router::new().route("/", get(|| async { "panel" }))).await;
-        let shell = serving_with(shape, lapsing()).await;
+    async fn a_lapsed_view_is_reopened_at_an_address_it_never_had_before(shape: Shape, registry: &Path) {
+        let session = provider_session(registry, Router::new().route("/", get(|| async { "panel" }))).await;
+        let shell = serving_with(registry, shape, lapsing()).await;
         let session_id = session.metadata().session_id.as_str().to_owned();
         let was = shell.framed(&session).await;
         away_from_one_card(&shell).await;
@@ -1661,14 +1831,12 @@ in_both_shapes! {
 
         // The heartbeat names it, as the page names everything it is showing.
         // That must not undo the lapse, or nothing would ever stay lapsed.
-        assert_eq!(shell.attend(&[&session_id]).await, 204);
+        shell.attend(&[&session_id]).await;
         assert_eq!(shell.card(&session_id).await["state"], "dead");
 
-        let reopened = shell
-            .page(&format!("sessions/{session_id}/reopen"), &[], Some(""))
-            .await;
-        assert_eq!(reopened.status, 204, "{}", reopened.body);
+        let reopened = shell.reopen(&session_id).await;
         let back = shell.card(&session_id).await;
+        assert_eq!(back["proxy_url_secret"], shell.mount_address(&reopened));
         assert_eq!(back["state"], "live");
         let now = shell.frame_of(back["proxy_url_secret"].as_str().expect("an address"));
         assert_eq!(now.request("", &[], None).await.status, 200);
@@ -1685,10 +1853,10 @@ in_both_shapes! {
 
 in_both_shapes! {
     /// The original remote entry reaches questions created after walking away.
-    async fn unattended_page_keeps_its_entry_and_reopens_new_questions(shape: Shape) {
+    async fn unattended_page_keeps_its_entry_and_reopens_new_questions(shape: Shape, registry: &Path) {
         let (router, sender) = event_stream_router();
-        let old = provider_session(router).await;
-        let shell = serving_with(shape, UiAttentionPolicy::default()
+        let old = provider_session(registry, router).await;
+        let shell = serving_with(registry, shape, UiAttentionPolicy::default()
             .with_idle_timeout(Duration::from_secs(1))
             .with_grace_period(Duration::ZERO)).await;
         let old_id = old.metadata().session_id.as_str().to_owned();
@@ -1701,7 +1869,7 @@ in_both_shapes! {
         assert_eq!(framed.request("stream", &[], None).await.status, 404);
         assert!(shell.card(&old_id).await["proxy_url_secret"].is_null());
 
-        let session = UiSession::<u8>::new("reviewer", "question").unwrap();
+        let session = UiSession::<u8>::new("reviewer", "question").unwrap().with_registry_directory(registry);
         let completion = session.completion();
         let router = Router::new().route("/complete", get(move || {
             let completion = completion.clone();
@@ -1709,22 +1877,21 @@ in_both_shapes! {
         }));
         let active = session.serve(router, UiUrlDelivery::new(UiExpiry::Never)).await.unwrap();
         let id = active.metadata().session_id.as_str().to_owned();
-        assert_eq!(shell.page("", &[], None).await.status, 200);
+        assert_eq!(shell.page("", &[], None).await.status, 404);
         for _ in 0..2 {
             let card = shell.card(&id).await;
             assert_eq!(card["state"], "dead");
             assert!(card["proxy_url_secret"].is_null());
         }
-        let list = shell.page("sessions", &[], None).await;
-        let list: serde_json::Value = serde_json::from_str(&list.body).unwrap();
-        assert_eq!(list["page"]["state"], "unattended");
-        assert_eq!(shell.attend(&[&old_id, &id]).await, 204);
+        let (_, view) = shell.fresh().await;
+        assert_eq!(view.expect("the server's state").state, UiControlServerState::Unattended);
+        shell.attend(&[&old_id, &id]).await;
         assert!(shell.card(&id).await["proxy_url_secret"].is_null());
         assert!(shell.card(&old_id).await["proxy_url_secret"].is_null());
         // New arrivals after attendance resumes are automatically mounted again.
-        let arriving = provider_session(Router::new()).await;
+        let arriving = provider_session(registry, Router::new()).await;
         assert!(shell.card(arriving.metadata().session_id.as_str()).await["proxy_url_secret"].is_string());
-        assert_eq!(shell.page(&format!("sessions/{id}/reopen"), &[], Some("")).await.status, 204);
+        shell.reopen(&id).await;
         let card = shell.card(&id).await;
         let reopened = shell.frame_of(card["proxy_url_secret"].as_str().unwrap());
         assert_eq!(reopened.request("complete", &[], None).await.status, 200);
@@ -1741,9 +1908,9 @@ in_both_shapes! {
     /// nobody else, and a listener that answered a passing scan with "an AFUI
     /// page expired here" would be answering the question the 404 exists to
     /// refuse — before and after the lapse alike.
-    async fn a_lapsed_listener_still_says_nothing_to_a_credential_it_does_not_know(shape: Shape) {
-        let session = provider_session(Router::new().route("/", get(|| async { "panel" }))).await;
-        let shell = serving_with(shape, lapsing()).await;
+    async fn a_lapsed_listener_still_says_nothing_to_a_credential_it_does_not_know(shape: Shape, registry: &Path) {
+        let session = provider_session(registry, Router::new().route("/", get(|| async { "panel" }))).await;
+        let shell = serving_with(registry, shape, lapsing()).await;
 
         let before = shell.wrong_credential().await;
         assert_eq!(before.status, 404, "{}", before.body);
@@ -1770,9 +1937,9 @@ in_both_shapes! {
     /// Traffic through a frame is the only evidence there is that somebody is
     /// using a Provider UI, since what happens inside one is on an origin this
     /// listener cannot read.
-    async fn a_frame_being_used_keeps_itself_and_the_page_alive(shape: Shape) {
-        let session = provider_session(Router::new().route("/", get(|| async { "panel" }))).await;
-        let shell = serving_with(shape, lapsing()).await;
+    async fn a_frame_being_used_keeps_itself_and_the_page_alive(shape: Shape, registry: &Path) {
+        let session = provider_session(registry, Router::new().route("/", get(|| async { "panel" }))).await;
+        let shell = serving_with(registry, shape, lapsing()).await;
         let session_id = session.metadata().session_id.as_str().to_owned();
         let framed = shell.framed(&session).await;
 
@@ -1797,7 +1964,6 @@ in_both_shapes! {
 async fn a_window_still_opens_when_nothing_is_being_served() {
     use std::os::unix::fs::PermissionsExt;
 
-    registry_root();
     // §2.6: the delivery a Provider uses when nobody is remote must not depend
     // on this file existing. Nothing is serving in this test, on purpose.
     let directory = tempfile::tempdir().expect("stub directory");
@@ -1814,7 +1980,9 @@ async fn a_window_still_opens_when_nothing_is_being_served() {
     .expect("write stub");
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("chmod");
 
-    let session = UiSession::<()>::new("reviewer", "case_review").expect("session");
+    let session = UiSession::<()>::new("reviewer", "case_review")
+        .expect("session")
+        .with_registry_directory(directory.path().join("sessions"));
     let outcome = session
         .window(
             Router::new().route("/", get(|| async { "review" })),
@@ -1835,50 +2003,47 @@ async fn a_window_still_opens_when_nothing_is_being_served() {
 }
 
 in_both_shapes! {
-    /// Shell POSTs accept TLS termination on the same authority and reject
-    /// opaque or foreign origins in both delivery shapes.
-    async fn shell_posts_accept_the_same_authority_over_https(shape: Shape) {
-        let shell = serving(shape).await;
+    /// The control address accepts TLS termination on the same authority and
+    /// rejects opaque or foreign origins in every delivery shape. A request
+    /// that passes the origin check and is not an upgrade is still refused,
+    /// but not as forbidden.
+    async fn the_control_address_accepts_the_same_authority_over_https(shape: Shape, registry: &Path) {
+        let shell = serving(registry, shape).await;
         for scheme in ["http", "https"] {
             let origin = format!("{scheme}://{}", shell.host);
             let headers = [("Origin", origin.as_str())];
-            assert_eq!(shell.page("attention", &headers, Some("{}")).await.status, 204);
-            assert_eq!(shell.page("sessions/missing/reopen", &headers, Some("")).await.status, 404);
+            assert_ne!(shell.page("control", &headers, None).await.status, 403);
         }
         for origin in ["null", "https://foreign.example", "http://foreign.example"] {
             let headers = [("Origin", origin)];
-            for route in ["attention", "sessions/missing/reopen"] {
-                assert_eq!(shell.page(route, &headers, Some("{}")).await.status, 403);
-            }
+            assert_eq!(shell.page("control", &headers, None).await.status, 403);
         }
         shell.handle.abort();
     }
 }
 
 in_both_shapes! {
-    /// The shell's End button uses its own origin for either frame shape.
-    async fn the_shell_can_end_a_session_on_its_own_origin(shape: Shape) {
-        let active = provider_session(Router::new()).await;
+    /// A host can end a session through the control connection, and only one
+    /// the server shows.
+    async fn a_host_can_end_a_session_through_the_control_connection(shape: Shape, registry: &Path) {
+        let active = provider_session(registry, Router::new()).await;
         let id = active.metadata().session_id.as_str().to_owned();
-        let shell = serving(shape).await;
+        let shell = serving(registry, shape).await;
         shell.card(&id).await;
-        let origin = format!("http://{}", shell.host);
-        let route = format!("sessions/{id}/end");
-        assert_eq!(shell.page(&route, &[("Origin", "null")], Some("")).await.status, 403);
-        assert_eq!(shell.page(&route, &[("Origin", origin.as_str())], Some("")).await.status, 204);
+        shell.control().await.end(&id).await.expect("the session ends");
         assert_eq!(tokio::time::timeout(Duration::from_secs(3), active.wait()).await.unwrap().unwrap(), Outcome::Closed);
-        assert_eq!(shell.page("sessions/missing/end", &[("Origin", origin.as_str())], Some("")).await.status, 404);
+        let missing = shell.control().await.end("missing").await.expect_err("no such session");
+        assert_eq!(missing.code(), "ui_control_session_unknown");
         shell.handle.abort();
     }
 }
 
 in_both_shapes! {
     /// A Provider that takes the end request and never answers it costs the
-    /// page one bounded wait and a `504`, not a control that hangs.
-    async fn the_shell_gives_up_on_a_provider_that_never_answers_an_end(shape: Shape) {
+    /// host one bounded wait and a timeout, not a control that hangs.
+    async fn the_shell_gives_up_on_a_provider_that_never_answers_an_end(shape: Shape, registry: &Path) {
         use agent_first_ui::UiUpstream;
 
-        registry_root();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind upstream");
         let upstream_addr = listener.local_addr().expect("upstream address");
         let (asked, mut requests) = tokio::sync::mpsc::unbounded_channel();
@@ -1888,7 +2053,6 @@ in_both_shapes! {
                 tokio::spawn(async move {
                     let mut reader = BufReader::new(stream);
                     let mut line = String::new();
-                    // A registry liveness probe sends nothing and is not a request.
                     if matches!(reader.read_line(&mut line).await, Ok(1..)) {
                         let _ignored = asked.send(line);
                         // Held open and never answered, until the proxy lets go.
@@ -1899,19 +2063,21 @@ in_both_shapes! {
             }
         });
         let announced = UiUpstream::new("reviewer", "panel", format!("http://{upstream_addr}/"))
-            .expect("upstream").announce().expect("announce");
+            .expect("upstream")
+            .with_registry_directory(registry)
+            .announce()
+            .expect("announce");
         let id = announced.metadata().session_id.as_str().to_owned();
-        let shell = serving(shape).await;
+        let shell = serving(registry, shape).await;
         shell.card(&id).await;
-        let origin = format!("http://{}", shell.host);
 
         let started = std::time::Instant::now();
-        let reply = tokio::time::timeout(
+        let refused = tokio::time::timeout(
             Duration::from_secs(15),
-            shell.page(&format!("sessions/{id}/end"), &[("Origin", origin.as_str())], Some("")),
+            shell.control().await.end(&id),
         ).await.expect("the end request has a finite budget");
         let elapsed = started.elapsed();
-        assert_eq!(reply.status, 504, "{}", reply.body);
+        assert_eq!(refused.expect_err("an end nobody answers").code(), "ui_control_timeout");
         assert!(elapsed >= Duration::from_millis(4500), "gave up before its budget: {elapsed:?}");
         assert!(elapsed < Duration::from_secs(12), "gave up long after its budget: {elapsed:?}");
         // The wait was on the Provider: it was asked, at the reserved route.
@@ -1923,26 +2089,163 @@ in_both_shapes! {
     }
 }
 
-in_both_shapes! {
-    async fn sessions_controls_follow_accept_language(shape: Shape) {
-        let shell = serving(shape).await;
-        let chinese = shell.page("", &[("Accept-Language", "zh-CN")], None).await;
-        assert_eq!(chinese.status, 200);
-        for text in ["lang=\"zh-CN\"", "已打开的界面", "更多操作", "重新打开", "正在连接", "data-words="] {
-            assert!(chinese.body.contains(text), "missing {text}");
-        }
-        for tag in ["zh-TW", "zh-HK", "zh-Hant"] {
-            let traditional = shell.page("", &[("Accept-Language", tag)], None).await;
-            assert_eq!(traditional.status, 200);
-            for text in ["lang=\"zh-Hant\"", "已開啟的介面", "更多操作", "重新開啟", "正在連線", "data-words="] {
-                assert!(traditional.body.contains(text), "{tag}: missing {text}");
-            }
-        }
-        let hans_hk = shell.page("", &[("Accept-Language", "zh-Hans-HK")], None).await;
-        assert!(hans_hk.body.contains("lang=\"zh-CN\""));
-        let english = shell.page("", &[("Accept-Language", "fr-FR")], None).await;
-        assert!(english.body.contains("lang=\"en\""));
-        assert!(english.body.contains("More actions"));
-        shell.handle.abort();
+#[tokio::test]
+async fn port_origin_builder_refuses_a_hostname_shape_in_either_order() {
+    let directory = tempfile::tempdir().unwrap();
+    for server in [
+        SessionServer::new("127.0.0.1:0".parse().unwrap())
+            .with_resolver(
+                agent_first_ui::SessionResolver::default()
+                    .with_external(std::sync::Arc::new(agent_first_ui::transport::TcpDialer)),
+            )
+            .with_sessions_directory(directory.path())
+            .with_session_origin_ports()
+            .with_session_origin_host("localhost"),
+        SessionServer::new("127.0.0.1:0".parse().unwrap())
+            .with_resolver(
+                agent_first_ui::SessionResolver::default()
+                    .with_external(std::sync::Arc::new(agent_first_ui::transport::TcpDialer)),
+            )
+            .with_sessions_directory(directory.path())
+            .with_session_origin_host("localhost")
+            .with_session_origin_ports(),
+    ] {
+        assert!(matches!(
+            server.bind().await,
+            Err(agent_first_ui::Error::ConflictingSessionOrigins)
+        ));
     }
+}
+
+#[tokio::test]
+async fn native_ports_keep_headers_routing_attention_and_listener_lifetimes_together() {
+    let directory = tempfile::tempdir().unwrap();
+    let registry = directory.path();
+    let alpha = provider_session(
+        registry,
+        Router::new().route("/", get(|| async { "alpha" })),
+    )
+    .await;
+    let beta = provider_session(registry, Router::new().route("/", get(|| async { "beta" }))).await;
+    let shell = serving_with(
+        registry,
+        Shape::OriginPerPort,
+        UiAttentionPolicy::never()
+            .with_idle_timeout(Duration::from_millis(800))
+            .with_grace_period(Duration::from_millis(200)),
+    )
+    .await;
+    let a = shell.framed(&alpha).await;
+    let b = shell.framed(&beta).await;
+    assert_ne!(a.wire, b.wire);
+    assert_ne!(a.wire, shell.wire);
+    let reply = a.request("", &[], None).await;
+    assert_eq!(reply.status, 200);
+    assert_eq!(reply.body, "alpha");
+    assert!(!reply.header("content-security-policy").contains("sandbox"));
+    assert!(
+        reply
+            .header("content-security-policy")
+            .contains("frame-ancestors 'self'")
+    );
+    assert!(
+        !reply
+            .header("content-security-policy")
+            .contains(&shell.host)
+    );
+    assert_eq!(reply.header("referrer-policy"), "no-referrer");
+    for origin in [
+        "null",
+        "https://foreign.example",
+        &format!("http://{}", b.host),
+    ] {
+        assert_eq!(a.request("", &[("Origin", origin)], None).await.status, 403);
+    }
+    assert_eq!(
+        a.request("", &[("Origin", &format!("http://{}", a.host))], None)
+            .await
+            .status,
+        200
+    );
+    assert_eq!(
+        request(&a.wire, &b.host, &a.path, &[], None).await.status,
+        404
+    );
+    assert_eq!(
+        request(&a.wire, &a.host, &b.path, &[], None).await.status,
+        404
+    );
+    assert_eq!(
+        request(&shell.wire, &shell.host, &a.path, &[], None)
+            .await
+            .status,
+        404
+    );
+    let page = shell.page("", &[], None).await;
+    assert!(
+        page.header("content-security-policy")
+            .contains("frame-src 'none'")
+    );
+    assert!(!page.body.contains("<iframe"));
+    assert_eq!(page.status, 404);
+    let was = shell.card(alpha.metadata().session_id.as_str()).await;
+    assert_eq!(
+        was["proxy_url_secret"],
+        shell.card(alpha.metadata().session_id.as_str()).await["proxy_url_secret"]
+    );
+    tokio::time::sleep(Duration::from_millis(1300)).await;
+    let dead = shell.card(alpha.metadata().session_id.as_str()).await;
+    assert_eq!(dead["state"], "dead");
+    assert!(dead["proxy_url_secret"].is_null());
+    assert!(
+        TcpStream::connect(&a.wire).await.is_err(),
+        "lapse closes the child listener"
+    );
+    shell.attend(&[]).await;
+    shell.reopen(alpha.metadata().session_id.as_str()).await;
+    let fresh = shell.framed(&alpha).await;
+    assert_ne!(fresh.path, a.path);
+    assert_eq!(
+        request(&fresh.wire, &fresh.host, &a.path, &[], None)
+            .await
+            .status,
+        404
+    );
+    assert_eq!(fresh.request("", &[], None).await.status, 200);
+    drop(alpha);
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert!(
+        TcpStream::connect(&fresh.wire).await.is_err(),
+        "registry withdrawal closes the listener without a client poll"
+    );
+    shell.handle.abort();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(TcpStream::connect(&b.wire).await.is_err());
+}
+
+in_both_shapes! {
+    async fn shutdown_and_replacement_interrupt_both_streams(shape:Shape,registry:&Path){
+        for shutdown in [false,true] {
+            let (router,sender)=event_stream_router();
+            let session=provider_session(registry,router.merge(websocket_echo())).await;
+            let shell=serving(registry,shape).await;
+            let framed=shell.framed(&session).await;
+            let mut events=established_event_stream(&framed,&sender).await;
+            let mut socket=established_websocket(&framed).await;
+            if shutdown {
+                shell.handle.abort();
+            } else {
+                let file=std::fs::read_dir(registry).unwrap().flatten().map(|f|f.path()).find(|p|p.extension().is_some_and(|ext|ext=="json")).unwrap();
+                let mut entry:serde_json::Value=serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+                entry["registration_id"]="replacement".into();
+                std::fs::write(file,serde_json::to_vec(&entry).unwrap()).unwrap();
+            }
+            let mut tail=vec![];
+            tokio::time::timeout(Duration::from_secs(3),events.read_to_end(&mut tail)).await.unwrap().unwrap();
+            assert!(!tail.ends_with(b"0\r\n\r\n"),"revoked chunks must be incomplete");
+            let end=tokio::time::timeout(Duration::from_secs(3),socket.next()).await.unwrap();
+            assert!(matches!(end,None|Some(Err(_)|Ok(ws::Message::Close))));
+            shell.handle.abort();
+        }
+    }; with_dedicated_ports
 }

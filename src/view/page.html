@@ -1,0 +1,16 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ afui.document.title }}</title>
+  <link rel="stylesheet" href="{{ afui.base_style_path }}">
+  {% if afui.document.has_app_icon %}<link rel="icon" href="{{ afui.app_icon_path }}">{% endif %}
+  {% if afui.document.has_style_override %}<link rel="stylesheet" href="renderer.css">{% endif %}
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="min-h-dvh antialiased">
+  <div id="app" class="w-full"></div>
+  <!-- afui:trusted-runtime -->
+</body>
+</html>

@@ -1,0 +1,113 @@
+{
+  "id": "file-input-shows-no-file-for-a-value-that-is-not-a-list",
+  "title": "A value that is not a list, and an entry with no name, are shown as no file and reported once; a missing or null value is the empty list and is not a fault.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FILE-4"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "files": "nope"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "f"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "f",
+                    "component": "FileInput",
+                    "label": "Files",
+                    "value": {
+                      "@path": "/files"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "files": [
+          {
+            "path": "/files",
+            "entries": []
+          }
+        ],
+        "reports": [
+          {
+            "severity": "non-fatal",
+            "code": "view_file_value_invalid"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/files",
+          "value": [
+            {
+              "ref": {
+                "ref_id": "held",
+                "media_type": "text/plain",
+                "size_bytes": 3
+              },
+              "name": "ok.txt"
+            },
+            {}
+          ],
+          "revision": 1
+        }
+      },
+      "expect": {
+        "text_includes": [
+          "ok.txt"
+        ],
+        "reports": []
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/files",
+          "value": null,
+          "revision": 2
+        }
+      },
+      "expect": {
+        "text_excludes": [
+          "ok.txt"
+        ],
+        "reports": []
+      }
+    }
+  ]
+}

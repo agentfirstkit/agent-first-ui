@@ -1,0 +1,98 @@
+{
+  "id": "image-variants",
+  "title": "Image variants retain accessible names and use the specified fit and shape.",
+  "wire": "afui-view",
+  "covers": [
+    "R-IMAGE-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "default",
+                      "figure",
+                      "avatar",
+                      "banner"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "default",
+                    "component": "Image",
+                    "url": "/",
+                    "description": "Default image"
+                  },
+                  {
+                    "id": "figure",
+                    "component": "Image",
+                    "url": "/",
+                    "description": "Landscape",
+                    "variant": "figure"
+                  },
+                  {
+                    "id": "avatar",
+                    "component": "Image",
+                    "url": "/",
+                    "description": "Person",
+                    "variant": "avatar"
+                  },
+                  {
+                    "id": "banner",
+                    "component": "Image",
+                    "url": "/",
+                    "description": "Wide landscape",
+                    "variant": "banner"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": true,
+        "reports": [],
+        "image_variants": [
+          {
+            "component": "default",
+            "variant": "figure",
+            "name": "Default image"
+          },
+          {
+            "component": "figure",
+            "variant": "figure",
+            "name": "Landscape"
+          },
+          {
+            "component": "avatar",
+            "variant": "avatar",
+            "name": "Person"
+          },
+          {
+            "component": "banner",
+            "variant": "banner",
+            "name": "Wide landscape"
+          }
+        ]
+      }
+    }
+  ]
+}

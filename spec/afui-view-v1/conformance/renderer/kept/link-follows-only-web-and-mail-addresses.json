@@ -1,0 +1,279 @@
+{
+  "id": "link-follows-only-web-and-mail-addresses",
+  "title": "A link leads to an http, https or mailto address and opens outside the view; any other address is shown as text with nothing to follow, and the session is told once.",
+  "wire": "afui-view",
+  "covers": [
+    "R-LINK-1",
+    "R-LINK-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "show": true,
+                  "label": "Start",
+                  "url": "https://example.org/start"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "web",
+                      "mail",
+                      "bound",
+                      "script",
+                      "relative"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "web",
+                    "component": "Link",
+                    "text": "Docs",
+                    "url": "https://example.com/docs?a=1#top",
+                    "visible": {
+                      "@path": "/show"
+                    }
+                  },
+                  {
+                    "id": "mail",
+                    "component": "Link",
+                    "text": "Write",
+                    "url": "mailto:ada@example.com",
+                    "@accessibility": {
+                      "label": "Write to Ada",
+                      "description": "Opens the mail program"
+                    },
+                    "@metadata": {
+                      "extensions": {}
+                    }
+                  },
+                  {
+                    "id": "bound",
+                    "component": "Link",
+                    "text": {
+                      "@path": "/label"
+                    },
+                    "url": {
+                      "@path": "/url"
+                    }
+                  },
+                  {
+                    "id": "script",
+                    "component": "Link",
+                    "text": "Run",
+                    "url": "javascript:alert(1)"
+                  },
+                  {
+                    "id": "relative",
+                    "component": "Link",
+                    "text": "Local",
+                    "url": "/relative/path"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": true,
+        "faulted": false,
+        "links": [
+          {
+            "component": "web",
+            "address": "https://example.com/docs?a=1#top"
+          },
+          {
+            "component": "mail",
+            "address": "mailto:ada@example.com"
+          },
+          {
+            "component": "bound",
+            "address": "https://example.org/start"
+          },
+          {
+            "component": "script",
+            "address": null
+          },
+          {
+            "component": "relative",
+            "address": null
+          }
+        ],
+        "text": [
+          {
+            "component": "web",
+            "text": "Docs"
+          },
+          {
+            "component": "script",
+            "text": "Run"
+          },
+          {
+            "component": "relative",
+            "text": "Local"
+          },
+          {
+            "component": "bound",
+            "text": "Start"
+          }
+        ],
+        "accessible_names": [
+          {
+            "component": "web",
+            "name": "Docs"
+          },
+          {
+            "component": "mail",
+            "name": "Write to Ada"
+          }
+        ],
+        "reports": [
+          {
+            "severity": "non-fatal",
+            "code": "view_link_url_refused"
+          },
+          {
+            "severity": "non-fatal",
+            "code": "view_link_url_refused"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/url",
+          "value": "file:///etc/passwd",
+          "revision": 1
+        }
+      },
+      "expect": {
+        "links": [
+          {
+            "component": "bound",
+            "address": null
+          }
+        ],
+        "text": [
+          {
+            "component": "bound",
+            "text": "Start"
+          }
+        ],
+        "reports": [
+          {
+            "severity": "non-fatal",
+            "code": "view_link_url_refused"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/url",
+          "value": "https://example.net/",
+          "revision": 2
+        }
+      },
+      "expect": {
+        "links": [
+          {
+            "component": "bound",
+            "address": "https://example.net/"
+          }
+        ],
+        "reports": []
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/url",
+          "value": "ftp://example.com/",
+          "revision": 3
+        }
+      },
+      "expect": {
+        "links": [
+          {
+            "component": "bound",
+            "address": null
+          }
+        ],
+        "reports": []
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/url",
+          "value": null,
+          "revision": 4
+        }
+      },
+      "expect": {
+        "links": [
+          {
+            "component": "bound",
+            "address": null
+          }
+        ],
+        "text": [
+          {
+            "component": "bound",
+            "text": "Start"
+          }
+        ],
+        "reports": []
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/show",
+          "value": false,
+          "revision": 5
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "web",
+            "visible": false
+          },
+          {
+            "component": "mail",
+            "visible": true
+          }
+        ]
+      }
+    }
+  ]
+}

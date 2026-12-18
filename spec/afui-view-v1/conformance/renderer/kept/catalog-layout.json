@@ -1,0 +1,146 @@
+{
+  "id": "catalog-layout",
+  "title": "Root children, List templates, Tabs and Disclosure mount their content in order.",
+  "wire": "afui-view",
+  "covers": [
+    "R-CATALOG-1",
+    "R-LIST-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "items": [
+                    {
+                      "title": "First"
+                    },
+                    {
+                      "title": "Second"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "list",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/items"
+                      },
+                      "component": "item"
+                    },
+                    "empty_text": "No entries",
+                    "visible": true,
+                    "@accessibility": {
+                      "label": "list"
+                    },
+                    "@metadata": {
+                      "extensions": {}
+                    }
+                  },
+                  {
+                    "id": "item",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/title"
+                    }
+                  },
+                  {
+                    "id": "tabs",
+                    "component": "Tabs",
+                    "visible": true,
+                    "@accessibility": {
+                      "label": "tabs"
+                    },
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "children": [
+                      "tabs_tab_0"
+                    ]
+                  },
+                  {
+                    "id": "tabs_tab_0",
+                    "component": "Tab",
+                    "title": "Details",
+                    "children": [
+                      "details"
+                    ],
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "tabs_tab_0",
+                      "description": "tabs_tab_0 described"
+                    },
+                    "visible": true
+                  },
+                  {
+                    "id": "details",
+                    "component": "Disclosure",
+                    "title": "Details",
+                    "description": "More information",
+                    "children": [
+                      "summary",
+                      "extra"
+                    ]
+                  },
+                  {
+                    "id": "summary",
+                    "component": "Text",
+                    "text": "Summary"
+                  },
+                  {
+                    "id": "extra",
+                    "component": "Text",
+                    "text": "Extra"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "list",
+                  "tabs"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": true,
+        "text_includes": [
+          "First",
+          "Second"
+        ],
+        "reports": []
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "details",
+      "state": "open",
+      "value": true,
+      "expect": {
+        "text_includes": [
+          "Summary",
+          "Extra"
+        ],
+        "edits_sent": []
+      }
+    }
+  ]
+}

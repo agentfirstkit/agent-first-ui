@@ -1,0 +1,1737 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentfirstkit.com/spec/agent-first-ui/afui-script-v1/event.schema.json",
+  "title": "AFUI script provider JSONL frames",
+  "description": "Validate known events against the root, or select a direction and renderer under $defs. Receivers allow unknown progress fields and handle unknown event names separately. Maximum encoded line length is 1048576 bytes. Each kind of thing the script opens itself (host requests, requests to participants, byte reads) is bounded to 32 open at once, and its numbers rise.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "progress"
+        },
+        "progress": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/request"
+            },
+            {
+              "$ref": "#/$defs/action"
+            },
+            {
+              "$ref": "#/$defs/message"
+            },
+            {
+              "$ref": "#/$defs/participant_values"
+            },
+            {
+              "$ref": "#/$defs/participant_restarted"
+            },
+            {
+              "$ref": "#/$defs/participant_fell_behind"
+            },
+            {
+              "$ref": "#/$defs/participants"
+            },
+            {
+              "$ref": "#/$defs/participant_refused"
+            },
+            {
+              "$ref": "#/$defs/focus"
+            },
+            {
+              "$ref": "#/$defs/cancel"
+            },
+            {
+              "$ref": "#/$defs/host_result"
+            },
+            {
+              "$ref": "#/$defs/view_rejected"
+            },
+            {
+              "$ref": "#/$defs/edit"
+            },
+            {
+              "$ref": "#/$defs/fault"
+            },
+            {
+              "$ref": "#/$defs/watched"
+            },
+            {
+              "$ref": "#/$defs/participant_progress"
+            },
+            {
+              "$ref": "#/$defs/participant_result"
+            },
+            {
+              "$ref": "#/$defs/bytes_offered"
+            },
+            {
+              "$ref": "#/$defs/bytes_revoked"
+            },
+            {
+              "$ref": "#/$defs/bytes_chunk"
+            },
+            {
+              "$ref": "#/$defs/value"
+            },
+            {
+              "$ref": "#/$defs/value_clear"
+            },
+            {
+              "$ref": "#/$defs/view"
+            },
+            {
+              "$ref": "#/$defs/request_progress"
+            },
+            {
+              "$ref": "#/$defs/request_result"
+            },
+            {
+              "$ref": "#/$defs/request_error"
+            },
+            {
+              "$ref": "#/$defs/session_waiting"
+            },
+            {
+              "$ref": "#/$defs/host_request"
+            },
+            {
+              "$ref": "#/$defs/host_cancel"
+            },
+            {
+              "$ref": "#/$defs/start_participant"
+            },
+            {
+              "$ref": "#/$defs/participant_request"
+            },
+            {
+              "$ref": "#/$defs/participant_cancel"
+            },
+            {
+              "$ref": "#/$defs/bytes_offer"
+            },
+            {
+              "$ref": "#/$defs/bytes_append"
+            },
+            {
+              "$ref": "#/$defs/bytes_finish"
+            },
+            {
+              "$ref": "#/$defs/bytes_withdraw"
+            },
+            {
+              "$ref": "#/$defs/bytes_read"
+            },
+            {
+              "$ref": "#/$defs/bytes_read_cancel"
+            },
+            {
+              "$ref": "#/$defs/bytes_release"
+            }
+          ]
+        },
+        "trace": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "progress",
+        "trace"
+      ]
+    },
+    {
+      "$ref": "#/$defs/log"
+    },
+    {
+      "$ref": "#/$defs/result"
+    },
+    {
+      "$ref": "#/$defs/error"
+    }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "request"
+        },
+        "request_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "participant_id": {
+          "type": "string"
+        },
+        "payload": {}
+      },
+      "required": [
+        "event",
+        "request_id",
+        "participant_id",
+        "payload"
+      ]
+    },
+    "action": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "action"
+        },
+        "request_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "participant_id": {
+          "type": "string"
+        },
+        "payload": {},
+        "panel": {
+          "type": "string"
+        },
+        "data_model": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "event",
+        "request_id",
+        "participant_id",
+        "payload",
+        "panel",
+        "data_model"
+      ]
+    },
+    "message": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "message"
+        },
+        "participant_id": {
+          "type": "string"
+        },
+        "payload": {},
+        "audience": {
+          "$ref": "#/$defs/audience"
+        }
+      },
+      "required": [
+        "event",
+        "payload"
+      ]
+    },
+    "participant_values": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "participant_values"
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "participant_id": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer"
+                },
+                "payload": {}
+              },
+              "required": [
+                "participant_id",
+                "version",
+                "payload"
+              ]
+            }
+          }
+        }
+      },
+      "required": [
+        "event",
+        "values"
+      ]
+    },
+    "participant_restarted": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "participant_restarted"
+        },
+        "participant_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "participant_id"
+      ]
+    },
+    "participant_fell_behind": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "participant_fell_behind"
+        },
+        "participant_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "participant_id"
+      ]
+    },
+    "participants": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "participants"
+        },
+        "participants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "participant_id": {"type": "string", "format": "opaque-key"},
+              "role": {"$ref": "#/$defs/participant_role"},
+              "remote": {"type": "boolean"},
+              "connected": {"type": "boolean"},
+              "visibility": {"enum": ["unknown", "visible", "hidden"]},
+              "caller": {"enum": ["person", "program"]},
+              "content": {}
+            },
+            "required": ["participant_id", "role", "remote", "connected", "visibility", "caller", "content"]
+          }
+        }
+      },
+      "required": [
+        "event",
+        "participants"
+      ]
+    },
+    "participant_role": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "viewer": {
+          "type": "object",
+          "properties": {
+            "panel": {"type": "string", "format": "opaque-key"},
+            "locale": {"type": "string"},
+            "implements": {"$ref": "#/$defs/render_contract"}
+          }
+        },
+        "host": {"$ref": "#/$defs/host_offer"}
+      }
+    },
+    "render_contract": {
+      "type": "object",
+      "properties": {
+        "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+$"},
+        "extensions": {
+          "type": "object",
+          "propertyNames": {"format": "opaque-key"},
+          "additionalProperties": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+$"}
+        }
+      },
+      "required": ["version"]
+    },
+    "host_offer": {
+      "type": "object",
+      "properties": {
+        "focus": {
+          "type": "object",
+          "properties": {
+            "dispositions": {
+              "type": "object",
+              "propertyNames": {"format": "opaque-key"},
+              "additionalProperties": {
+                "type": "array",
+                "items": {"enum": ["new", "background"]},
+                "uniqueItems": true
+              }
+            }
+          },
+          "required": ["dispositions"]
+        },
+        "open_external": {"type": "object"}
+      }
+    },
+    "participant_refused": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "participant_refused"
+        },
+        "participant_id": {
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/$defs/failure"
+        }
+      },
+      "required": [
+        "event",
+        "participant_id",
+        "error"
+      ]
+    },
+    "focus": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "focus"
+        },
+        "values": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "event",
+        "values"
+      ]
+    },
+    "cancel": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "cancel"
+        },
+        "request_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "event",
+        "request_id"
+      ]
+    },
+    "host_result": {
+      "description": "The end of a host request: its result, an object with one key, the method's name, whose value is that method's result; or why it failed. Nothing follows a host_cancel.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "host_result"
+        },
+        "request_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "result": {
+          "$ref": "#/$defs/host_method_result"
+        },
+        "error": {
+          "$ref": "#/$defs/failure"
+        }
+      },
+      "required": [
+        "event",
+        "request_id"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "result"
+          ]
+        },
+        {
+          "required": [
+            "error"
+          ]
+        }
+      ]
+    },
+    "host_method_result": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "focus": {
+          "type": "object",
+          "properties": {
+            "accepted": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "accepted"
+          ]
+        },
+        "open_external": {
+          "type": "object"
+        }
+      }
+    },
+    "view_rejected": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "view_rejected"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "message"
+      ]
+    },
+    "edit": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "edit"
+        },
+        "participant_id": {
+          "type": "string"
+        },
+        "panel": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "value": {}
+      },
+      "required": [
+        "event",
+        "participant_id",
+        "panel",
+        "path",
+        "value"
+      ]
+    },
+    "fault": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "fault"
+        },
+        "participant_id": {
+          "type": "string"
+        },
+        "panel": {
+          "type": "string"
+        },
+        "fatal": {
+          "type": "boolean"
+        },
+        "code": {
+          "type": "string"
+        },
+        "path": {},
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "participant_id",
+        "panel",
+        "fatal",
+        "code",
+        "path",
+        "message"
+      ]
+    },
+    "value": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "value"
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload": {
+          "description": "The JSON value to publish, including null."
+        },
+        "audience": {
+          "$ref": "#/$defs/audience"
+        }
+      },
+      "required": [
+        "event",
+        "key",
+        "payload"
+      ]
+    },
+    "value_clear": {
+      "type": "object",
+      "properties": {
+        "event": {"const": "value_clear"},
+        "key": {"type": "string", "minLength": 1},
+        "audience": {"$ref": "#/$defs/audience"}
+      },
+      "required": ["event", "key"]
+    },
+    "view": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "view"
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "panel": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "event",
+        "messages"
+      ]
+    },
+    "request_progress": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "request_progress"
+        },
+        "request_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "payload": {}
+      },
+      "required": [
+        "event",
+        "request_id",
+        "payload"
+      ]
+    },
+    "request_result": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "request_result"
+        },
+        "request_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "payload": {}
+      },
+      "required": [
+        "event",
+        "request_id",
+        "payload"
+      ]
+    },
+    "request_error": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "request_error"
+        },
+        "request_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "error": {
+          "$ref": "#/$defs/failure"
+        }
+      },
+      "required": [
+        "event",
+        "request_id",
+        "error"
+      ]
+    },
+    "failure": {
+      "description": "Why a request failed: the session protocol's Error. class is one of AFUI's request error classes; details is structured detail for a peer to act on without reading the words; retry_after_ms is how long to wait before trying again.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hint": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "class": {
+          "enum": [
+            "invalid",
+            "denied",
+            "not_found",
+            "conflict",
+            "too_large",
+            "internal",
+            "unprocessable",
+            "unsupported",
+            "unavailable"
+          ]
+        },
+        "details": {},
+        "retry_after_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "retryable"
+      ]
+    },
+    "session_waiting": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "session_waiting"
+        },
+        "waits_for_decision": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "event",
+        "waits_for_decision"
+      ]
+    },
+    "host_request": {
+      "description": "Ask a host. method is an object with exactly one key, the host method's name, whose value is that method's body. request_id rises with every host request.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "host_request"
+        },
+        "request_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "method": {
+          "$ref": "#/$defs/host_method"
+        }
+      },
+      "required": [
+        "event",
+        "request_id",
+        "method"
+      ]
+    },
+    "host_method": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "focus": {
+          "description": "Take focus. panel is the declared panel that asks; the default panel when absent.",
+          "type": "object",
+          "properties": {
+            "values": {
+              "type": "object"
+            },
+            "panel": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "values"
+          ]
+        },
+        "open_external": {
+          "description": "Open a plain http or https URL in the person's own browser.",
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "url"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "host_cancel": {
+      "description": "Withdraw an open host request. No host_result follows it.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "host_cancel"
+        },
+        "request_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "event",
+        "request_id"
+      ]
+    },
+    "messageToScript": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/message"
+        },
+        {
+          "required": [
+            "participant_id"
+          ]
+        }
+      ]
+    },
+    "messageFromScript": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/message"
+        },
+        {
+          "not": {
+            "required": [
+              "participant_id"
+            ]
+          }
+        }
+      ]
+    },
+    "hostRefusalCode": {
+      "description": "The code of a log event refusing one script event: one of the script host's own, or the session runtime's code for what it would not do (ui_*).",
+      "anyOf": [
+        {
+          "enum": [
+            "script_event_unknown",
+            "script_event_invalid",
+            "script_id_not_increasing",
+            "script_request_unknown",
+            "session_waiting_update_failed"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^(ui_|runtime_)"
+        }
+      ]
+    },
+    "hostErrorCode": {
+      "enum": [
+        "script_protocol_unsupported",
+        "script_provider_failed"
+      ]
+    },
+    "log": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "log"
+        },
+        "log": {
+          "type": "object"
+        },
+        "trace": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "log",
+        "trace"
+      ]
+    },
+    "result": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "result"
+        },
+        "result": {
+          "type": "object"
+        },
+        "trace": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "result",
+        "trace"
+      ]
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "error"
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "minLength": 1
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            },
+            "retryable": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "retryable"
+          ]
+        },
+        "trace": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "error",
+        "trace"
+      ]
+    },
+    "pageToScript": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "progress"
+            },
+            "progress": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/participants"
+                },
+                {
+                  "$ref": "#/$defs/participant_refused"
+                },
+                {
+                  "$ref": "#/$defs/focus"
+                },
+                {
+                  "$ref": "#/$defs/cancel"
+                },
+                {
+                  "$ref": "#/$defs/host_result"
+                },
+                {
+                  "$ref": "#/$defs/bytes_offered"
+                },
+                {
+                  "$ref": "#/$defs/bytes_revoked"
+                },
+                {
+                  "$ref": "#/$defs/bytes_chunk"
+                },
+                {
+                  "$ref": "#/$defs/request"
+                },
+                {
+                  "$ref": "#/$defs/messageToScript"
+                },
+                {
+                  "$ref": "#/$defs/participant_values"
+                },
+                {
+                  "$ref": "#/$defs/participant_restarted"
+                },
+                {
+                  "$ref": "#/$defs/participant_fell_behind"
+                },
+                {
+                  "$ref": "#/$defs/watched"
+                },
+                {
+                  "$ref": "#/$defs/participant_progress"
+                },
+                {
+                  "$ref": "#/$defs/participant_result"
+                }
+              ]
+            },
+            "trace": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "progress",
+            "trace"
+          ]
+        }
+      ]
+    },
+    "pageFromScript": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "progress"
+            },
+            "progress": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/request_progress"
+                },
+                {
+                  "$ref": "#/$defs/request_result"
+                },
+                {
+                  "$ref": "#/$defs/request_error"
+                },
+                {
+                  "$ref": "#/$defs/session_waiting"
+                },
+                {
+                  "$ref": "#/$defs/host_request"
+                },
+                {
+                  "$ref": "#/$defs/host_cancel"
+                },
+                {
+                  "$ref": "#/$defs/bytes_offer"
+                },
+                {
+                  "$ref": "#/$defs/bytes_append"
+                },
+                {
+                  "$ref": "#/$defs/bytes_finish"
+                },
+                {
+                  "$ref": "#/$defs/bytes_withdraw"
+                },
+                {
+                  "$ref": "#/$defs/bytes_read"
+                },
+                {
+                  "$ref": "#/$defs/bytes_read_cancel"
+                },
+                {
+                  "$ref": "#/$defs/bytes_release"
+                },
+                {
+                  "$ref": "#/$defs/value"
+                },
+                {
+                  "$ref": "#/$defs/value_clear"
+                },
+                {
+                  "$ref": "#/$defs/messageFromScript"
+                },
+                {
+                  "$ref": "#/$defs/start_participant"
+                },
+                {
+                  "$ref": "#/$defs/participant_request"
+                },
+                {
+                  "$ref": "#/$defs/participant_cancel"
+                }
+              ]
+            },
+            "trace": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "progress",
+            "trace"
+          ]
+        },
+        {
+          "$ref": "#/$defs/log"
+        },
+        {
+          "$ref": "#/$defs/result"
+        },
+        {
+          "$ref": "#/$defs/error"
+        }
+      ]
+    },
+    "viewToScript": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "progress"
+            },
+            "progress": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/participants"
+                },
+                {
+                  "$ref": "#/$defs/participant_refused"
+                },
+                {
+                  "$ref": "#/$defs/focus"
+                },
+                {
+                  "$ref": "#/$defs/cancel"
+                },
+                {
+                  "$ref": "#/$defs/host_result"
+                },
+                {
+                  "$ref": "#/$defs/bytes_offered"
+                },
+                {
+                  "$ref": "#/$defs/bytes_revoked"
+                },
+                {
+                  "$ref": "#/$defs/bytes_chunk"
+                },
+                {
+                  "$ref": "#/$defs/action"
+                },
+                {
+                  "$ref": "#/$defs/edit"
+                },
+                {
+                  "$ref": "#/$defs/view_rejected"
+                },
+                {
+                  "$ref": "#/$defs/fault"
+                }
+              ]
+            },
+            "trace": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "progress",
+            "trace"
+          ]
+        }
+      ]
+    },
+    "viewFromScript": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "progress"
+            },
+            "progress": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/request_progress"
+                },
+                {
+                  "$ref": "#/$defs/request_result"
+                },
+                {
+                  "$ref": "#/$defs/request_error"
+                },
+                {
+                  "$ref": "#/$defs/session_waiting"
+                },
+                {
+                  "$ref": "#/$defs/host_request"
+                },
+                {
+                  "$ref": "#/$defs/host_cancel"
+                },
+                {
+                  "$ref": "#/$defs/bytes_offer"
+                },
+                {
+                  "$ref": "#/$defs/bytes_append"
+                },
+                {
+                  "$ref": "#/$defs/bytes_finish"
+                },
+                {
+                  "$ref": "#/$defs/bytes_withdraw"
+                },
+                {
+                  "$ref": "#/$defs/bytes_read"
+                },
+                {
+                  "$ref": "#/$defs/bytes_read_cancel"
+                },
+                {
+                  "$ref": "#/$defs/bytes_release"
+                },
+                {
+                  "$ref": "#/$defs/view"
+                }
+              ]
+            },
+            "trace": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "progress",
+            "trace"
+          ]
+        },
+        {
+          "$ref": "#/$defs/log"
+        },
+        {
+          "$ref": "#/$defs/result"
+        },
+        {
+          "$ref": "#/$defs/error"
+        }
+      ]
+    },
+    "audience": {
+      "description": "Whom a value or a message is for: every participant, the participants watching a key, or one participant. An object with exactly one key naming the choice. Absent means every participant. For a value, a watching audience names the value's own key.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "all": {
+          "type": "object"
+        },
+        "watching": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "key"
+          ]
+        },
+        "participant": {
+          "type": "object",
+          "properties": {
+            "participant_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "participant_id"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "watched": {
+      "description": "The keys the participants watch, as one union: sent once at the start and again on each change. Publish a watched value when its key enters the union; nothing is kept for a key nobody watches.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "watched"
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "event",
+        "keys"
+      ]
+    },
+    "start_participant": {
+      "description": "Hand a participant that started from nothing its full state, as one ordered message, and open the gate for it. With the launch configuration's gated, ordered messages for that participant are held until this; without it, this is an ordinary message to that participant.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "start_participant"
+        },
+        "participant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload": {}
+      },
+      "required": [
+        "event",
+        "participant_id",
+        "payload"
+      ]
+    },
+    "participant_request": {
+      "description": "Ask one participant and wait for its single answer. request_id rises with every request to a participant; at most 32 are open at once.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "participant_request"
+        },
+        "request_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "participant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload": {},
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "event",
+        "request_id",
+        "participant_id",
+        "payload",
+        "timeout_ms"
+      ]
+    },
+    "participant_progress": {
+      "description": "A participant's progress on a request the script opened.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "participant_progress"
+        },
+        "request_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "payload": {}
+      },
+      "required": [
+        "event",
+        "request_id",
+        "payload"
+      ]
+    },
+    "participant_result": {
+      "description": "The end of a request to a participant: its answer, or why there is none (ui_request_timeout, ui_request_unhandled, ui_participant_left, the runtime's refusal to open it). Nothing follows a participant_cancel.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "participant_result"
+        },
+        "request_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "payload": {},
+        "error": {
+          "$ref": "#/$defs/failure"
+        }
+      },
+      "required": [
+        "event",
+        "request_id"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "payload"
+          ]
+        },
+        {
+          "required": [
+            "error"
+          ]
+        }
+      ]
+    },
+    "participant_cancel": {
+      "description": "Withdraw an open request to a participant. The participant is told; no participant_result follows.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "participant_cancel"
+        },
+        "request_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "event",
+        "request_id"
+      ]
+    },
+    "bytes_source": {
+      "description": "Where offered bytes come from: an object with exactly one key. memory carries them whole; file is read by position, never whole, from an absolute path; growing takes bytes_append until bytes_finish, and a sequential one releases what a reader has moved past.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "memory": {
+          "type": "object",
+          "properties": {
+            "data_base64": {
+              "type": "string",
+              "contentEncoding": "base64"
+            }
+          },
+          "required": [
+            "data_base64"
+          ]
+        },
+        "file": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "path"
+          ]
+        },
+        "growing": {
+          "type": "object",
+          "properties": {
+            "sequential": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "bytes_ref": {
+      "description": "A reference to offered bytes, for any payload: the session runtime's UiBytesRef.",
+      "type": "object",
+      "properties": {
+        "ref_id": {
+          "type": "string"
+        },
+        "media_type": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "ref_id",
+        "media_type"
+      ]
+    },
+    "bytes_offer": {
+      "description": "Offer bytes the participants can read, under the launch configuration's bytes_policy. offer_id rises with every offer. With revoke_on_release, the first reader's release withdraws the offer and bytes_revoked says so.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "bytes_offer"
+        },
+        "offer_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "media_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/$defs/bytes_source"
+        },
+        "revoke_on_release": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "event",
+        "offer_id",
+        "media_type",
+        "source"
+      ]
+    },
+    "bytes_offered": {
+      "description": "The reference to put in a value, a message or an answer, or why the offer was refused.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "bytes_offered"
+        },
+        "offer_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "reference": {
+          "$ref": "#/$defs/bytes_ref"
+        },
+        "error": {
+          "$ref": "#/$defs/failure"
+        }
+      },
+      "required": [
+        "event",
+        "offer_id"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "reference"
+          ]
+        },
+        {
+          "required": [
+            "error"
+          ]
+        }
+      ]
+    },
+    "bytes_append": {
+      "description": "Add bytes at the end of a growing offer.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "bytes_append"
+        },
+        "offer_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "data_base64": {
+          "type": "string",
+          "contentEncoding": "base64"
+        }
+      },
+      "required": [
+        "event",
+        "offer_id",
+        "data_base64"
+      ]
+    },
+    "bytes_finish": {
+      "description": "A growing offer has ended; readers at its end are answered.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "bytes_finish"
+        },
+        "offer_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "event",
+        "offer_id"
+      ]
+    },
+    "bytes_withdraw": {
+      "description": "Withdraw an offer: its reference no longer resolves.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "bytes_withdraw"
+        },
+        "offer_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "event",
+        "offer_id"
+      ]
+    },
+    "bytes_revoked": {
+      "description": "A reader released an offer made with revoke_on_release; it is withdrawn.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "bytes_revoked"
+        },
+        "offer_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "event",
+        "offer_id"
+      ]
+    },
+    "bytes_read": {
+      "description": "Read up to max_len bytes at offset of a reference a participant offered, such as the ref of a file a FileInput holds. read_id rises with every read; at most 32 are open at once. A read is answered with at most the session's read limit.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "bytes_read"
+        },
+        "read_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "participant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ref_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_len": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "event",
+        "read_id",
+        "participant_id",
+        "ref_id",
+        "offset",
+        "max_len"
+      ]
+    },
+    "bytes_chunk": {
+      "description": "The answer to one bytes_read: the bytes, or why there are none. Nothing follows a bytes_read_cancel.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "bytes_chunk"
+        },
+        "read_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "data_base64": {
+          "type": "string",
+          "contentEncoding": "base64"
+        },
+        "end": {
+          "type": "boolean",
+          "description": "The source ended at the end of this chunk."
+        },
+        "error": {
+          "$ref": "#/$defs/failure"
+        }
+      },
+      "required": [
+        "event",
+        "read_id"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "data_base64",
+            "end"
+          ]
+        },
+        {
+          "required": [
+            "error"
+          ]
+        }
+      ]
+    },
+    "bytes_read_cancel": {
+      "description": "Withdraw an open read. No bytes_chunk follows.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "bytes_read_cancel"
+        },
+        "read_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "event",
+        "read_id"
+      ]
+    },
+    "bytes_release": {
+      "description": "Tell a participant the script no longer needs a reference it offered.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "const": "bytes_release"
+        },
+        "participant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ref_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "event",
+        "participant_id",
+        "ref_id"
+      ]
+    }
+  }
+}

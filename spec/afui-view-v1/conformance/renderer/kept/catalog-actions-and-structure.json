@@ -1,0 +1,162 @@
+{
+  "id": "catalog-actions-and-structure",
+  "title": "Item, Menu, Section, Form and List are drawn with every property the catalog gives them: visibility, metadata, accessibility labels and the presentation of a menu's trigger.",
+  "wire": "afui-view",
+  "covers": [
+    "R-CATALOG-1",
+    "R-ACCESS-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "form",
+                      "list"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "form",
+                    "component": "Form",
+                    "visible": true,
+                    "@accessibility": {
+                      "label": "Clip form"
+                    },
+                    "@metadata": {},
+                    "primary_action": "go",
+                    "children": [
+                      "sec"
+                    ]
+                  },
+                  {
+                    "id": "sec",
+                    "component": "Section",
+                    "title": "Source",
+                    "visible": true,
+                    "@accessibility": {
+                      "label": "Source group"
+                    },
+                    "@metadata": {},
+                    "children": [
+                      "menu"
+                    ]
+                  },
+                  {
+                    "id": "menu",
+                    "component": "Menu",
+                    "label": "Options",
+                    "icon": "settings",
+                    "icon_only": true,
+                    "variant": "borderless",
+                    "visible": true,
+                    "@accessibility": {
+                      "label": "Source options"
+                    },
+                    "@metadata": {},
+                    "children": [
+                      "one"
+                    ]
+                  },
+                  {
+                    "id": "one",
+                    "component": "Button",
+                    "label": "One",
+                    "action": {
+                      "event": {
+                        "name": "one",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "go",
+                    "component": "Button",
+                    "label": "Go",
+                    "action": {
+                      "event": {
+                        "name": "go",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "list",
+                    "component": "List",
+                    "children": [
+                      "item"
+                    ]
+                  },
+                  {
+                    "id": "item",
+                    "component": "Item",
+                    "title": "Entry",
+                    "visible": true,
+                    "@accessibility": {
+                      "label": "Entry label"
+                    },
+                    "@metadata": {},
+                    "actions": [
+                      "one2"
+                    ]
+                  },
+                  {
+                    "id": "one2",
+                    "component": "Button",
+                    "label": "Two",
+                    "action": {
+                      "event": {
+                        "name": "one2",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "accessible_names": [
+          {
+            "component": "menu",
+            "name": "Source options"
+          }
+        ],
+        "component_visible": [
+          {
+            "component": "form",
+            "visible": true
+          },
+          {
+            "component": "item",
+            "visible": true
+          }
+        ],
+        "text_includes": [
+          "Source",
+          "Entry",
+          "Go"
+        ]
+      }
+    }
+  ]
+}

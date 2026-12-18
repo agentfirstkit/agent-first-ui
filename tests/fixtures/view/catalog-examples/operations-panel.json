@@ -1,0 +1,397 @@
+{
+  "title": "Service console",
+  "default_panel": "console",
+  "panels": {
+    "console": [
+      {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Section",
+              "children": [
+                "title",
+                "service",
+                "maintenance",
+                "run_progress",
+                "tabs"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "title",
+              "component": "Text",
+              "heading": 1,
+              "text": "Service console"
+            },
+            {
+              "id": "service",
+              "component": "FactList",
+              "facts": [
+                {
+                  "label": "State",
+                  "value": {
+                    "@path": "/service/state"
+                  }
+                },
+                {
+                  "label": "Release",
+                  "value": {
+                    "@path": "/service/release"
+                  }
+                },
+                {
+                  "label": "Replicas",
+                  "value": {
+                    "@path": "/service/replica_count"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "maintenance",
+              "component": "Callout",
+              "level": "info",
+              "title": "Maintenance window",
+              "text": "Actions on this service are logged and visible to the whole team."
+            },
+            {
+              "id": "run_progress",
+              "component": "Progress",
+              "label": {
+                "@path": "/operation/label"
+              },
+              "value": {
+                "@path": "/operation/done_count"
+              },
+              "max": {
+                "@path": "/operation/total_count"
+              },
+              "visible": {
+                "@path": "/operation/active"
+              }
+            },
+            {
+              "id": "tabs",
+              "component": "Tabs",
+              "children": [
+                "tabs_tab_0",
+                "tabs_tab_1"
+              ]
+            },
+            {
+              "id": "tabs_tab_0",
+              "component": "Tab",
+              "title": "Actions",
+              "children": [
+                "actions_tab"
+              ]
+            },
+            {
+              "id": "tabs_tab_1",
+              "component": "Tab",
+              "title": "History",
+              "children": [
+                "history_tab"
+              ]
+            },
+            {
+              "id": "actions_tab",
+              "component": "Section",
+              "children": [
+                "restart_row",
+                "drain_row",
+                "rollback_row"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "restart_row",
+              "component": "Section",
+              "children": [
+                "restart_text",
+                "restart"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "restart_text",
+              "component": "Section",
+              "children": [
+                "restart_name",
+                "restart_hint"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "restart_name",
+              "component": "Text",
+              "heading": 3,
+              "text": "Restart workers"
+            },
+            {
+              "id": "restart_hint",
+              "component": "Text",
+              "variant": "caption",
+              "text": "Restarts one replica at a time."
+            },
+            {
+              "id": "drain_row",
+              "component": "Section",
+              "children": [
+                "drain_text",
+                "drain"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "drain_text",
+              "component": "Section",
+              "children": [
+                "drain_name",
+                "drain_hint"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "drain_name",
+              "component": "Text",
+              "heading": 3,
+              "text": "Drain the queue"
+            },
+            {
+              "id": "drain_hint",
+              "component": "Text",
+              "variant": "caption",
+              "text": "Discards every queued job."
+            },
+            {
+              "id": "rollback_row",
+              "component": "Section",
+              "children": [
+                "rollback_text",
+                "rollback"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "rollback_text",
+              "component": "Section",
+              "children": [
+                "rollback_name",
+                "rollback_hint"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "rollback_name",
+              "component": "Text",
+              "heading": 3,
+              "text": "Roll back the release"
+            },
+            {
+              "id": "rollback_hint",
+              "component": "Text",
+              "variant": "caption",
+              "text": "Returns to the previous release."
+            },
+            {
+              "id": "restart",
+              "component": "Button",
+              "label": "Restart",
+              "confirm": {
+                "title": "Restart all workers?",
+                "message": "Jobs in flight are retried and may run twice.",
+                "confirm_label": "Restart workers"
+              },
+              "@checks": [
+                {
+                  "condition": {
+                    "@call": "not",
+                    "args": {
+                      "value": {
+                        "@path": "/operation/active"
+                      }
+                    }
+                  },
+                  "message": "Another operation is running."
+                }
+              ],
+              "action": {
+                "event": {
+                  "name": "restart_workers",
+                  "context": {}
+                }
+              }
+            },
+            {
+              "id": "drain",
+              "component": "Button",
+              "label": "Drain",
+              "variant": "danger",
+              "confirm": {
+                "title": "Drain the queue?",
+                "message": "Queued jobs are discarded and cannot be recovered.",
+                "confirm_label": "Discard queued jobs"
+              },
+              "@checks": [
+                {
+                  "condition": {
+                    "@call": "not",
+                    "args": {
+                      "value": {
+                        "@path": "/operation/active"
+                      }
+                    }
+                  },
+                  "message": "Another operation is running."
+                }
+              ],
+              "action": {
+                "event": {
+                  "name": "drain_queue",
+                  "context": {}
+                }
+              }
+            },
+            {
+              "id": "rollback",
+              "component": "Button",
+              "label": "Roll back",
+              "variant": "danger",
+              "confirm": {
+                "title": "Roll back release 42?",
+                "message": "Traffic moves to release 41 immediately. Schema changes are not undone.",
+                "confirm_label": "Roll back"
+              },
+              "@checks": [
+                {
+                  "condition": {
+                    "@call": "not",
+                    "args": {
+                      "value": {
+                        "@path": "/operation/active"
+                      }
+                    }
+                  },
+                  "message": "Another operation is running."
+                }
+              ],
+              "action": {
+                "event": {
+                  "name": "roll_back",
+                  "context": {
+                    "release": {
+                      "@path": "/service/release"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "history_tab",
+              "component": "Section",
+              "children": [
+                "history",
+                "log"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "history",
+              "component": "Table",
+              "caption": "Recent operations",
+              "row_key": "id",
+              "rows": {
+                "@path": "/history"
+              },
+              "columns": [
+                {
+                  "key": "action",
+                  "label": "Action"
+                },
+                {
+                  "key": "outcome",
+                  "label": "Outcome",
+                  "level": {
+                    "@item": "/level"
+                  }
+                },
+                {
+                  "key": "actor",
+                  "label": "By"
+                },
+                {
+                  "key": "occurred_at_rfc3339",
+                  "label": "When",
+                  "text": {
+                    "@call": "format_date",
+                    "args": {
+                      "value": {
+                        "@item": "/occurred_at_rfc3339"
+                      },
+                      "style": "relative"
+                    }
+                  }
+                }
+              ],
+              "empty_text": "No operations yet."
+            },
+            {
+              "id": "log",
+              "component": "CodeBlock",
+              "label": "Output of the last operation",
+              "language": "text",
+              "code": {
+                "@path": "/log_tail"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "update_view": {
+          "content": [
+            "root"
+          ]
+        }
+      },
+      {
+        "update_data_model": {
+          "value": {
+            "service": {
+              "state": "running",
+              "release": "build-42",
+              "replica_count": 4
+            },
+            "operation": {
+              "active": false,
+              "label": "Restarting workers",
+              "done_count": 4,
+              "total_count": 4
+            },
+            "history": [
+              {
+                "id": "h-3",
+                "action": "Restart workers",
+                "outcome": "succeeded",
+                "level": "success",
+                "actor": "reviewer-a",
+                "occurred_at_rfc3339": "2026-11-28T08:10:00Z"
+              },
+              {
+                "id": "h-2",
+                "action": "Drain the queue",
+                "outcome": "cancelled",
+                "level": "neutral",
+                "actor": "reviewer-b",
+                "occurred_at_rfc3339": "2026-11-27T16:42:00Z"
+              }
+            ],
+            "log_tail": "restart: replica 1 of 4 stopped\nrestart: replica 1 of 4 healthy\nrestart: replica 2 of 4 stopped\nrestart: replica 2 of 4 healthy"
+          }
+        }
+      }
+    ]
+  }
+}

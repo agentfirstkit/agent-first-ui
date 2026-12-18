@@ -1,16 +1,16 @@
-//! `UiDeliveryPlan::resolve` priority: an explicit mode beats `AFUI_DELIVERY`.
+//! `UiDeliveryPlan::resolve` priority: an explicit mode beats `AFUI_LAUNCH_FILE`.
 //!
-//! In its own test binary because it sets `AFUI_DELIVERY` and
-//! `AFUI_BROWSER_BINARY`, which are process global — sharing a binary with
+//! In its own test binary because it sets `AFUI_LAUNCH_FILE` and
+//! the browser config, selected by the process-wide launch file — sharing a binary with
 //! other tests would let them race over it.
 
-#![cfg(feature = "session")]
+#![cfg(feature = "web")]
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use agent_first_ui::{
-    BROWSER_BINARY_ENV, DELIVERY_ENV, Outcome, UiDeliveryMode, UiDeliveryPlan, UiSession,
+    LAUNCH_FILE_ENV, Outcome, UiDeliveryMode, UiDeliveryPlan, UiLaunchFile, UiSession,
 };
 use axum::Router;
 
@@ -40,14 +40,22 @@ async fn an_explicit_mode_wins_over_a_conflicting_environment_default() {
     let workdir = tempfile::tempdir().unwrap();
     let browser = stub_browser(workdir.path()).unwrap();
 
-    // SAFETY: this binary contains exactly one test, so nothing races here.
-    unsafe {
-        std::env::set_var(DELIVERY_ENV, "session");
-        std::env::set_var(BROWSER_BINARY_ENV, &browser);
+    std::fs::write(
+        workdir.path().join("config.json"),
+        serde_json::json!({"browser_binary_path": browser}).to_string(),
+    )
+    .unwrap();
+    let launch = UiLaunchFile {
+        sessions_directory_path: Some(workdir.path().join("sessions")),
+        config_directory_path: Some(workdir.path().to_owned()),
+        ..Default::default()
     }
-
+    .write_temporary()
+    .unwrap();
+    // SAFETY: this binary contains exactly one test.
+    unsafe { std::env::set_var(LAUNCH_FILE_ENV, launch.path()) };
     let session = UiSession::<()>::new("console", "terminal").unwrap();
-    // `AFUI_DELIVERY=session` alone would only register the session and wait
+    // Implicit delivery would register the session and wait
     // — nothing would ever launch the stub browser, and this call would hang
     // until the test times out. Only the explicit `Window` mode reaches
     // `UiSession::window`, which is what proves the priority actually held.

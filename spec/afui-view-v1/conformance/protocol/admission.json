@@ -1,0 +1,123 @@
+{
+  "cases": [
+    {
+      "viewer": "viewer-newer-major",
+      "implements": {
+        "version": "2.0"
+      },
+      "code": "ui_contract_unsupported",
+      "details": {
+        "requires": {
+          "version": "1.0"
+        },
+        "offered": {
+          "version": "2.0"
+        },
+        "missing": [
+          {
+            "kind": "version",
+            "requires": "1.0",
+            "offered": "2.0"
+          }
+        ]
+      }
+    },
+    {
+      "viewer": "viewer-zero-major",
+      "implements": {
+        "version": "0.9"
+      },
+      "code": "ui_contract_unsupported",
+      "details": {
+        "requires": {
+          "version": "1.0"
+        },
+        "offered": {
+          "version": "0.9"
+        },
+        "missing": [
+          {
+            "kind": "version",
+            "requires": "1.0",
+            "offered": "0.9"
+          }
+        ]
+      }
+    },
+    {
+      "viewer": "viewer-ghost",
+      "panel": "ghost",
+      "implements": {
+        "version": "1.0"
+      },
+      "code": "ui_panel_undeclared",
+      "details": {
+        "panel": "ghost",
+        "declared": [
+          "inventory",
+          "reviewer"
+        ]
+      }
+    },
+    {
+      "viewer": "viewer-panel-only",
+      "panel": "reviewer",
+      "content": {
+        "caller": "program",
+        "visibility": "hidden",
+        "implements": {
+          "version": "1.0"
+        }
+      },
+      "code": "ui_implements_required",
+      "details": {
+        "requires": {
+          "version": "1.0"
+        }
+      }
+    },
+    {
+      "viewer": "viewer-garbled",
+      "panel": "reviewer",
+      "content": {
+        "implements": {
+          "view": "one"
+        }
+      },
+      "code": "ui_implements_required",
+      "details": {
+        "requires": {
+          "version": "1.0"
+        }
+      }
+    },
+    {
+      "viewer": "viewer-no-version",
+      "panel": "reviewer",
+      "content": {
+        "implements": {
+          "extensions": {}
+        }
+      },
+      "code": "ui_implements_required",
+      "details": {
+        "requires": {
+          "version": "1.0"
+        }
+      }
+    },
+    {
+      "viewer": "viewer-default-without-implementation",
+      "code": "ui_implements_required",
+      "details": {
+        "requires": {
+          "version": "1.0"
+        }
+      }
+    }
+  ],
+  "host_only": {
+    "participant_id": "host-focus",
+    "view_message_count": 0
+  }
+}

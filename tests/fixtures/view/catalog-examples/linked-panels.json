@@ -1,0 +1,337 @@
+{
+  "title": "Case triage",
+  "default_panel": "queue",
+  "panels": {
+    "queue": [
+      {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Section",
+              "children": [
+                "title",
+                "cases"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "title",
+              "component": "Text",
+              "heading": 1,
+              "text": "Open cases"
+            },
+            {
+              "id": "cases",
+              "component": "Table",
+              "caption": "Open cases",
+              "row_key": "id",
+              "rows": {
+                "@path": "/cases"
+              },
+              "selection": {
+                "@path": "/selected_id"
+              },
+              "columns": [
+                {
+                  "key": "title",
+                  "label": "Case"
+                },
+                {
+                  "key": "severity",
+                  "label": "Severity",
+                  "level": {
+                    "@item": "/level"
+                  }
+                },
+                {
+                  "key": "opened_at_rfc3339",
+                  "label": "Opened",
+                  "text": {
+                    "@call": "format_date",
+                    "args": {
+                      "value": {
+                        "@item": "/opened_at_rfc3339"
+                      },
+                      "style": "relative"
+                    }
+                  }
+                }
+              ],
+              "empty_text": "No open cases."
+            }
+          ]
+        }
+      },
+      {
+        "update_view": {
+          "content": [
+            "root"
+          ]
+        }
+      },
+      {
+        "update_data_model": {
+          "value": {
+            "selected_id": "c-102",
+            "cases": [
+              {
+                "id": "c-101",
+                "title": "Duplicate receipts",
+                "severity": "low",
+                "level": "neutral",
+                "opened_at_rfc3339": "2026-11-27T14:10:00Z"
+              },
+              {
+                "id": "c-102",
+                "title": "Export stalls at 90 percent",
+                "severity": "high",
+                "level": "danger",
+                "opened_at_rfc3339": "2026-11-28T07:45:00Z"
+              },
+              {
+                "id": "c-103",
+                "title": "Wrong locale in digest",
+                "severity": "medium",
+                "level": "warning",
+                "opened_at_rfc3339": "2026-11-26T09:00:00Z"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "detail": [
+      {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Section",
+              "children": [
+                "none",
+                "body"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "none",
+              "component": "Text",
+              "variant": "caption",
+              "text": "Select a case to see its details.",
+              "visible": {
+                "@call": "eq",
+                "args": {
+                  "left": {
+                    "@path": "/item/id"
+                  },
+                  "right": ""
+                }
+              }
+            },
+            {
+              "id": "body",
+              "component": "Section",
+              "visible": {
+                "@call": "not",
+                "args": {
+                  "value": {
+                    "@call": "eq",
+                    "args": {
+                      "left": {
+                        "@path": "/item/id"
+                      },
+                      "right": ""
+                    }
+                  }
+                }
+              },
+              "children": [
+                "title",
+                "facts",
+                "blocked",
+                "summary",
+                "raw",
+                "ticket",
+                "actions"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "title",
+              "component": "Text",
+              "heading": 2,
+              "text": {
+                "@path": "/item/title"
+              }
+            },
+            {
+              "id": "facts",
+              "component": "FactList",
+              "facts": [
+                {
+                  "label": "Owner",
+                  "value": {
+                    "@path": "/item/owner"
+                  }
+                },
+                {
+                  "label": "Status",
+                  "value": {
+                    "@path": "/item/status"
+                  }
+                },
+                {
+                  "label": "Opened",
+                  "value": {
+                    "@call": "format_date",
+                    "args": {
+                      "value": {
+                        "@path": "/item/opened_at_rfc3339"
+                      },
+                      "date_style": "medium",
+                      "time_style": "short"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "blocked",
+              "component": "Callout",
+              "level": "warning",
+              "text": {
+                "@path": "/item/blocked_reason"
+              },
+              "visible": {
+                "@call": "not",
+                "args": {
+                  "value": {
+                    "@call": "eq",
+                    "args": {
+                      "left": {
+                        "@path": "/item/blocked_reason"
+                      },
+                      "right": ""
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "summary",
+              "component": "Text",
+              "text": {
+                "@path": "/item/summary"
+              }
+            },
+            {
+              "id": "raw",
+              "component": "Disclosure",
+              "title": "Raw report",
+              "children": [
+                "raw_code"
+              ]
+            },
+            {
+              "id": "raw_code",
+              "component": "CodeBlock",
+              "language": "json",
+              "code": {
+                "@path": "/item/raw"
+              }
+            },
+            {
+              "id": "ticket",
+              "component": "Link",
+              "text": "Open in the tracker",
+              "url": {
+                "@path": "/item/ticket_url"
+              }
+            },
+            {
+              "id": "actions",
+              "component": "Section",
+              "children": [
+                "assign",
+                "close"
+              ],
+              "title": "Content"
+            },
+            {
+              "id": "assign",
+              "component": "Button",
+              "label": "Assign to me",
+              "action": {
+                "event": {
+                  "name": "assign_to_me",
+                  "context": {
+                    "case_id": {
+                      "@path": "/item/id"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "close",
+              "component": "Button",
+              "variant": "primary",
+              "label": "Close case",
+              "action": {
+                "event": {
+                  "name": "close_case",
+                  "context": {
+                    "case_id": {
+                      "@path": "/item/id"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "update_view": {
+          "content": [
+            "root"
+          ]
+        }
+      },
+      {
+        "update_data_model": {
+          "value": {
+            "item": {
+              "id": "",
+              "title": "",
+              "owner": "",
+              "status": "",
+              "opened_at_rfc3339": null,
+              "blocked_reason": "",
+              "summary": "",
+              "raw": "",
+              "ticket_url": ""
+            }
+          }
+        }
+      },
+      {
+        "update_data_model": {
+          "path": "/item",
+          "value": {
+            "id": "c-102",
+            "title": "Export stalls at 90 percent",
+            "owner": "reviewer-b",
+            "status": "investigating",
+            "opened_at_rfc3339": "2026-11-28T07:45:00Z",
+            "blocked_reason": "Waiting for the storage team",
+            "summary": "Large exports stop progressing near the end and never finish.",
+            "raw": "{\n  \"job\": \"x-5521\",\n  \"progress\": 0.9,\n  \"retries\": 4\n}",
+            "ticket_url": "https://example.com/tracker/c-102"
+          }
+        }
+      }
+    ]
+  }
+}

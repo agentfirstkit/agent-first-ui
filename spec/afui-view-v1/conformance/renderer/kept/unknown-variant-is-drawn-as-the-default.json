@@ -1,0 +1,97 @@
+{
+  "id": "unknown-variant-is-drawn-as-the-default",
+  "title": "A variant the renderer does not know is drawn as the default, with no fault, and the button still acts.",
+  "wire": "afui-view",
+  "covers": [
+    "R-VARIANT-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "page",
+                    "component": "Section",
+                    "title": "Content",
+                    "children": [
+                      "note",
+                      "picture",
+                      "go"
+                    ]
+                  },
+                  {
+                    "id": "note",
+                    "component": "Text",
+                    "text": "Plain words",
+                    "variant": "shout"
+                  },
+                  {
+                    "id": "picture",
+                    "component": "Image",
+                    "url": "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+                    "description": "A dot",
+                    "variant": "poster"
+                  },
+                  {
+                    "id": "go",
+                    "component": "Button",
+                    "label": "Go",
+                    "variant": "glowing",
+                    "action": {
+                      "event": {
+                        "name": "go",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "page"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": false,
+        "reports": [],
+        "displayed": true,
+        "text": [
+          {
+            "component": "note",
+            "text": "Plain words"
+          }
+        ],
+        "image_variants": [
+          {
+            "component": "picture",
+            "variant": "figure",
+            "name": "A dot"
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "go",
+      "expect": {
+        "last_action": {
+          "name": "go",
+          "source_component": "go"
+        }
+      }
+    }
+  ]
+}

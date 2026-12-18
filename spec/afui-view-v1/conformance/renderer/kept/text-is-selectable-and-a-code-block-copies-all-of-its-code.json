@@ -1,0 +1,136 @@
+{
+  "id": "text-is-selectable-and-a-code-block-copies-all-of-its-code",
+  "title": "The text of Text, Markdown, a FactList value, a table cell and a CodeBlock can be selected; a CodeBlock has a control that copies all of its code.",
+  "wire": "afui-view",
+  "covers": [
+    "R-AFFORD-4",
+    "R-AFFORD-7"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {}
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "t",
+                      "md",
+                      "fl",
+                      "tb",
+                      "cb"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "t",
+                    "component": "Text",
+                    "text": "Plain"
+                  },
+                  {
+                    "id": "md",
+                    "component": "Markdown",
+                    "text": "Some **text**"
+                  },
+                  {
+                    "id": "fl",
+                    "component": "FactList",
+                    "facts": [
+                      {
+                        "label": "Name",
+                        "value": "Ada"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "tb",
+                    "component": "Table",
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Name"
+                      }
+                    ],
+                    "rows": [
+                      {
+                        "name": "Ada"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "cb",
+                    "component": "CodeBlock",
+                    "code": "echo hi\nls"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text_selectable": [
+          {
+            "component": "t",
+            "selectable": true
+          },
+          {
+            "component": "md",
+            "selectable": true
+          },
+          {
+            "component": "fl",
+            "part": "value",
+            "selectable": true
+          },
+          {
+            "component": "tb",
+            "part": "cell",
+            "selectable": true
+          },
+          {
+            "component": "cb",
+            "part": "code",
+            "selectable": true
+          }
+        ],
+        "parts": [
+          {
+            "component": "cb",
+            "part": "copy",
+            "present": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "cb",
+      "part": "copy",
+      "expect": {
+        "copied": [
+          "echo hi\nls"
+        ]
+      }
+    }
+  ]
+}

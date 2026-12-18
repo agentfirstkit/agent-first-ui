@@ -1,0 +1,3344 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentfirstkit.com/spec/agent-first-ui/afui-view-v1/catalog.json",
+  "version": "1.0",
+  "title": "AFUI catalog",
+  "description": "Every message of an AFUI view, and the components and functions a view may use. The messages are in three tables, by who produces them: `authored` is what a Provider writes, one message of which is `#/$defs/AuthoredMessage`; `session` is what a renderer receives, the Provider's messages with what the session adds to them and the messages the session sends of its own, one of which is `#/$defs/SessionMessage`; `renderer` is what a renderer sends back, an ordered message being `#/$defs/RendererMessage` and the body of an action's request `#/renderer/action`. The catalog is semantic, not a widget kit: layout density, colour, typography and gestures belong to the renderer. A surface that needs free layout, custom drawing or embedded web content is outside it and goes through a page-rendered Surface.",
+  "$comment": "Written in a subset of JSON Schema draft 2020-12. `authored`, `session`, `renderer`, `components` and `functions` are tables of schemas that `$ref` points into. Two formats are the catalog's own: `opaque-key` is a non-empty string of at most 256 UTF-8 bytes with the forbidden code points defined by the AFUI session specification; `literal-key` is a key that does not start with `@`, unless it starts with `@@`, which writes a literal `@`. Two keywords are annotations that constrain nothing: `discriminator` names the property that tells the branches of a union apart, and `return_type` is the type of the value a function returns. A standard validator that knows the two formats reaches the same verdict on a message as AFUI does.",
+  "authored": {
+    "update_components": {
+      "type": "object",
+      "description": "Changes the view's components. The components given are added, or replace the ones with the same id; the ids in `remove` are taken away; every other component is left as it is. Removals come first, so a message can take a component away and give it anew. An id the view does not hold is passed over. A component may refer to components that arrive in later messages, but the view a message leaves must not refer to one it took away.",
+      "properties": {
+        "update_components": {
+          "type": "object",
+          "properties": {
+            "components": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/Component"
+              }
+            },
+            "remove": {
+              "type": "array",
+              "minItems": 1,
+              "description": "The ids of the components to take away.",
+              "items": {
+                "$ref": "#/$defs/ComponentId"
+              }
+            }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "components"
+              ]
+            },
+            {
+              "required": [
+                "remove"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "update_components"
+      ]
+    },
+    "update_data_model": {
+      "type": "object",
+      "description": "Changes the data model. `value` is written at `path`, replacing what was there, a null as a null; the places in `remove` are taken away; every other place is left as it is. Removals come first, then the write. Every pointer in `remove` names a place in the model as it was before the message, whatever else the message removes. Removing an array element moves the elements after it down one index, and nothing else moves a path. Removing a place that holds nothing is not a fault.",
+      "properties": {
+        "update_data_model": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "format": "json-pointer",
+              "description": "A JSON Pointer into the data model, where `value` is written. An omitted or empty path addresses the whole model, which is always an object. A slash alone addresses its member named by the empty string."
+            },
+            "value": {
+              "description": "The value to write at `path`. Any JSON value, null included, is stored as it is."
+            },
+            "remove": {
+              "type": "array",
+              "minItems": 1,
+              "description": "JSON Pointers of the places to take away. The empty pointer cannot be removed.",
+              "items": {
+                "type": "string",
+                "format": "json-pointer"
+              }
+            }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "value"
+              ]
+            },
+            {
+              "required": [
+                "remove"
+              ],
+              "not": {
+                "required": [
+                  "path"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "update_data_model"
+      ]
+    },
+    "update_view": {
+      "type": "object",
+      "description": "Changes the view's own slots. A slot given is set; a slot named in `remove` is emptied; every other slot is left as it is. Removals come first.",
+      "properties": {
+        "update_view": {
+          "type": "object",
+          "properties": {
+            "content": {
+              "$ref": "#/$defs/ChildList",
+              "description": "The view's content: the components mounted at the top of the view, in order. A view whose content slot is empty shows nothing, whatever components it holds."
+            },
+            "primary_action": {
+              "$ref": "#/$defs/ComponentId",
+              "description": "The Button that is the view's main action, shown in its toolbar outside the content."
+            },
+            "actions": {
+              "$ref": "#/$defs/ActionItems",
+              "description": "The view's other actions, Buttons or Menus, shown in its toolbar outside the content."
+            },
+            "remove": {
+              "type": "array",
+              "minItems": 1,
+              "description": "The slots to empty.",
+              "items": {
+                "enum": [
+                  "content",
+                  "primary_action",
+                  "actions"
+                ]
+              }
+            }
+          },
+          "minProperties": 1
+        }
+      },
+      "required": [
+        "update_view"
+      ]
+    },
+    "replace": {
+      "type": "object",
+      "description": "Replaces the whole view: it becomes exactly what the operations build from an empty view, and a replacement with no operations empties it.",
+      "properties": {
+        "replace": {
+          "type": "object",
+          "properties": {
+            "messages": {
+              "type": "array",
+              "description": "The operations, applied in order.",
+              "items": {
+                "$ref": "#/$defs/Operation"
+              }
+            }
+          },
+          "required": [
+            "messages"
+          ]
+        }
+      },
+      "required": [
+        "replace"
+      ]
+    }
+  },
+  "session": {
+    "update_components": {
+      "$ref": "#/authored/update_components",
+      "description": "The Provider's `update_components`, sent on as it was written."
+    },
+    "update_data_model": {
+      "type": "object",
+      "description": "The Provider's `update_data_model`, sent on with the number the session gave the write. The session counts the writes the Provider makes to a view, a replacement being one, and a renderer says with each edit which of them it had applied.",
+      "allOf": [
+        {
+          "$ref": "#/authored/update_data_model"
+        }
+      ],
+      "properties": {
+        "update_data_model": {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The number of this write among the Provider's writes to the view, counted from one."
+            }
+          },
+          "required": [
+            "revision"
+          ]
+        }
+      },
+      "required": [
+        "update_data_model"
+      ]
+    },
+    "update_view": {
+      "$ref": "#/authored/update_view",
+      "description": "The Provider's `update_view`, sent on as it was written."
+    },
+    "replace": {
+      "type": "object",
+      "description": "A replacement, which is either the Provider's or a handover. A handover is the session's own: it hands a viewer that starts, or has to start over, the view as it stands with that viewer's own edits laid over it, and it is the first message of the connection after the runtime starts the viewer. Every other replacement is the Provider's, sent on with what the session adds, and is a write at the root that takes every edit the renderer holds.",
+      "allOf": [
+        {
+          "$ref": "#/authored/replace"
+        }
+      ],
+      "properties": {
+        "replace": {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The number of the Provider's writes the view is as of; zero before the first."
+            },
+            "edits": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The `number` of the last edit of this viewer that the view already holds; zero when it holds none. A renderer lays over a handover the edits it holds with a higher number."
+            }
+          },
+          "required": [
+            "revision",
+            "edits"
+          ]
+        }
+      },
+      "required": [
+        "replace"
+      ]
+    },
+    "edits_refused": {
+      "type": "object",
+      "description": "Which edits of this viewer the session holds as refused, sent by the session alone to that viewer whenever that changes and again after each handover while any is refused. Each message says all of them, and an empty list lifts them all. While an edit is refused the session turns the viewer's actions away with `view_edits_unsynced`, and a refusal is lifted when the person makes an edit at its path, or above it, that is kept, or when a write of the Provider reaches its path; the removal of an earlier array element moves it as it moves an edit.",
+      "properties": {
+        "edits_refused": {
+          "type": "object",
+          "properties": {
+            "refused": {
+              "type": "array",
+              "description": "The refused edits, one for each path, in the order of their paths. Past 1024 paths they are held as one, at `/`.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "The JSON Pointer of the edit, where its place now is."
+                  },
+                  "code": {
+                    "enum": [
+                      "view_edit_invalid",
+                      "view_edit_stale",
+                      "view_overlay_full"
+                    ],
+                    "description": "Why it was refused: `view_edit_invalid` for an edit that does not follow the protocol, says it was made on a view the session has not written, or does not fit the data model; `view_edit_stale` for one made before writes the session no longer keeps; `view_overlay_full` when the viewer already has as many edits waiting as the session keeps."
+                  },
+                  "message": {
+                    "type": "string",
+                    "description": "What the session says of it, in English, for a log. A renderer shows the person its own text."
+                  }
+                },
+                "required": [
+                  "path",
+                  "code",
+                  "message"
+                ]
+              }
+            }
+          },
+          "required": [
+            "refused"
+          ]
+        }
+      },
+      "required": [
+        "edits_refused"
+      ]
+    }
+  },
+  "renderer": {
+    "edit": {
+      "type": "object",
+      "description": "One place a person changed, sent on the ordered road ahead of whatever the person does next. A later edit at the same path, or above it, takes the place of one not yet sent.",
+      "properties": {
+        "edit": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "The JSON Pointer of the place in the data model."
+            },
+            "value": {
+              "description": "The value the person put there. Any JSON value, null included."
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The `revision` of the last write of the Provider's the renderer had applied when the person made the edit, from `#/session/update_data_model` or `#/session/replace`; zero before the first."
+            },
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "This edit's place among the edits the renderer has sent on this page, counted from one."
+            }
+          },
+          "required": [
+            "path",
+            "value",
+            "revision",
+            "number"
+          ]
+        }
+      },
+      "required": [
+        "edit"
+      ]
+    },
+    "fault": {
+      "type": "object",
+      "description": "A condition the renderer met while reading or drawing the view, sent on the ordered road after every edit the person made before it. Nothing answers it. A report that does not have this shape reaches the Provider as `view_fault_invalid`, at the path of what was wrong, and as fatal only when its `fatal` says so.",
+      "properties": {
+        "fault": {
+          "type": "object",
+          "properties": {
+            "fatal": {
+              "type": "boolean",
+              "description": "Whether the renderer can no longer show the view. After a fatal fault it shows only a notice, ignores every later message, and reports nothing more."
+            },
+            "code": {
+              "$ref": "#/$defs/FaultCode",
+              "description": "What kind of condition it is, from the closed list of `FaultCode`."
+            },
+            "path": {
+              "type": "string",
+              "description": "A JSON Pointer to the place in the message or the replacement the renderer was reading, counted from its first message; empty when the fault concerns no place."
+            },
+            "message": {
+              "type": "string",
+              "description": "What went wrong. It holds no value from the content."
+            }
+          },
+          "required": [
+            "fatal",
+            "code",
+            "path",
+            "message"
+          ]
+        }
+      },
+      "required": [
+        "fault"
+      ]
+    },
+    "action": {
+      "type": "object",
+      "description": "The body of the request a renderer opens when a person triggers an event action: the action itself, with nothing around it. It is not an ordered message and names no kind; the Provider answers the request. What the person entered reaches the Provider as edits ahead of it, never in it.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The `name` of the action's event."
+        },
+        "source_component_id": {
+          "$ref": "#/$defs/ComponentId",
+          "description": "The component the person triggered."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the person triggered it."
+        },
+        "user_message": {
+          "type": "string",
+          "description": "The event's `user_message`, evaluated when it was triggered; present only when the event defines one."
+        },
+        "context": {
+          "type": "object",
+          "description": "The event's `context`, each value evaluated when it was triggered, under the keys the event gives."
+        }
+      },
+      "required": [
+        "name",
+        "source_component_id",
+        "timestamp",
+        "context"
+      ]
+    }
+  },
+  "labels": {
+    "description": "The words a renderer shows of its own, around what the Provider wrote: the closed set of their keys. A renderer has a default for every key, in its own locale. A Provider may give its own words for any of them; they reach every renderer of the session in the session's View metadata (`ViewMetadata.labels` of the session protocol), and a renderer shows them in place of its defaults. A key not listed here is refused. `placeholders` names what a renderer fills into the words, written `{name}`.",
+    "keys": {
+      "renderer_failure": {"description": "In place of the view when it cannot be drawn."},
+      "view_refused": {"description": "In place of the view when the session refused this renderer for a reason none of the other `view_*` labels names."},
+      "view_renderer_outdated": {"description": "The session is written for a later View version than this renderer draws.", "placeholders": ["requires", "offered"]},
+      "view_session_outdated": {"description": "The session is written for a View version this renderer no longer draws.", "placeholders": ["requires", "offered"]},
+      "view_extension_missing": {"description": "The session uses an extension this renderer does not have.", "placeholders": ["name"]},
+      "view_panel_missing": {"description": "The panel this renderer mounts is not one the session offers.", "placeholders": ["name"]},
+      "action_error": {"description": "An action failed and the failure carries no words of its own."},
+      "action_rejected": {"description": "An action was refused because of what the person entered."},
+      "edit_refused": {"description": "A change the person made could not be kept."},
+      "action_already_settled": {"description": "An action arrived after the session reached its outcome."},
+      "action_cancelled": {"description": "An action was cancelled before it completed."},
+      "level_neutral": {"description": "The name of the `neutral` level, for assistive technology."},
+      "level_info": {"description": "The name of the `info` level, for assistive technology."},
+      "level_success": {"description": "The name of the `success` level, for assistive technology."},
+      "level_warning": {"description": "The name of the `warning` level, for assistive technology."},
+      "level_danger": {"description": "The name of the `danger` level, for assistive technology."},
+      "table_null": {"description": "A table cell whose value is null."},
+      "table_missing": {"description": "A table cell whose value is absent."},
+      "table_sort": {"description": "The control that sorts a table."},
+      "table_sort_original": {"description": "A table in the order the Provider gave."},
+      "table_sort_ascending": {"description": "A table column sorted ascending."},
+      "table_sort_descending": {"description": "A table column sorted descending."},
+      "table_empty": {"description": "A table with no rows."},
+      "focus_refused": {"description": "A focus request no host could open."},
+      "focus_open_new": {"description": "Opening a focus request in a place of its own."},
+      "focus_open_background": {"description": "Opening a focus request in the background."},
+      "menu_more": {"description": "The menu that holds the actions with no room of their own."},
+      "menu_copy": {"description": "Copying a value."},
+      "link_copy": {"description": "Copying a link's address."},
+      "media_copy": {"description": "Copying the address of an image or a media file."},
+      "media_save": {"description": "Saving an image or a media file."},
+      "search_clear": {"description": "Clearing a search field."},
+      "file_choose": {"description": "Choosing one file."},
+      "file_choose_many": {"description": "Choosing several files."},
+      "file_replace": {"description": "Replacing the chosen file."},
+      "file_drop": {"description": "Dropping files onto a file input, after the choose control."},
+      "file_remove": {"description": "Removing a chosen file.", "placeholders": ["name"]},
+      "file_not_accepted": {"description": "A file of a type the input does not accept."},
+      "toolbar": {"description": "The panel's toolbar, for assistive technology."},
+      "confirm_title": {"description": "The dialog that asks to confirm an action."},
+      "confirm_accept": {"description": "Confirming an action whose confirmation names no words of its own."},
+      "confirm_cancel": {"description": "Declining to confirm an action."},
+      "filter_aria_label": {"description": "The field that filters a choice's options, for assistive technology."},
+      "filter_placeholder": {"description": "The placeholder of the field that filters a choice's options; empty for none."},
+      "date_aria_label": {"description": "The date part of a date and time input, for assistive technology."},
+      "time_aria_label": {"description": "The time part of a date and time input, for assistive technology."},
+      "video_unsupported": {"description": "In place of a video the renderer cannot play."},
+      "audio_unsupported": {"description": "In place of audio the renderer cannot play."}
+    }
+  },
+  "components": {
+    "AudioPlayer": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "AudioPlayer"
+        },
+        "description": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "A description of the audio, such as a title or summary."
+        },
+        "url": {
+          "$ref": "#/$defs/DynamicUrl",
+          "description": "The URL of the audio to be played."
+        }
+      },
+      "required": [
+        "component",
+        "url"
+      ]
+    },
+    "Button": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/Checkable"
+        },
+        {
+          "$ref": "#/$defs/ActionPresentation"
+        }
+      ],
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/Action"
+        },
+        "busy": {
+          "$ref": "#/$defs/DynamicBoolean",
+          "description": "Work associated with this action is in progress. The button stays visible and cannot be activated while busy. Its label and icon can describe the work."
+        },
+        "component": {
+          "const": "Button"
+        },
+        "confirm": {
+          "type": "object",
+          "description": "Ask for confirmation before running this action. This is independent of the button variant.",
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "$ref": "#/$defs/DynamicString"
+            },
+            "message": {
+              "$ref": "#/$defs/DynamicString"
+            },
+            "confirm_label": {
+              "$ref": "#/$defs/DynamicString"
+            }
+          },
+          "required": [
+            "message"
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "action"
+      ]
+    },
+    "BooleanInput": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/Checkable"
+        }
+      ],
+      "properties": {
+        "component": {
+          "const": "BooleanInput"
+        },
+        "label": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "The text to display next to the checkbox."
+        },
+        "value": {
+          "$ref": "#/$defs/DynamicBoolean",
+          "description": "The current state of the checkbox (true for checked, false for unchecked)."
+        },
+        "description": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "Helper text shown with the control and linked to it for assistive technology."
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value"
+      ]
+    },
+    "ChoiceInput": {
+      "type": "object",
+      "description": "A component that allows selecting one or more options from a list.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/Checkable"
+        },
+        {
+          "if": {
+            "not": {
+              "required": [
+                "multiple"
+              ],
+              "properties": {
+                "multiple": {
+                  "const": true
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/DynamicString"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "multiple"
+            ],
+            "properties": {
+              "multiple": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/DynamicStringList"
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "component": {
+          "const": "ChoiceInput"
+        },
+        "multiple": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether more than one option may be chosen."
+        },
+        "filterable": {
+          "default": false,
+          "description": "If true, displays a search input to filter the options.",
+          "type": "boolean"
+        },
+        "custom": {
+          "$ref": "#/$defs/Child",
+          "description": "The ID of a TextInput, offered as one more entry after the options whose answer is the text the person writes. The entry is named by the TextInput's label and drawn as that TextInput below the options while it is chosen. The options are read and written at `value` and the text at the TextInput's own `value`, two paths of which a single choice holds at most one at a time. For a single or a multiple choice."
+        },
+        "label": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "The label for the group of options."
+        },
+        "options": {
+          "description": "The list of available options to choose from.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "$ref": "#/$defs/DynamicString",
+                "description": "The text to display for this option."
+              },
+              "description": {
+                "$ref": "#/$defs/DynamicString",
+                "description": "Optional secondary text below this option's label, linked to the option as its accessible description."
+              },
+              "icon": {
+                "$ref": "#/$defs/IconName",
+                "description": "An optional decorative icon alongside the option label."
+              },
+              "value": {
+                "description": "The stable value associated with this option.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "value"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DynamicStringList"
+            },
+            {
+              "$ref": "#/$defs/DynamicString"
+            }
+          ],
+          "description": "A string, or an array of strings when `multiple` is true. Nothing chosen is a path that holds nothing, or a null, for both; the data model needs no value written for it beforehand."
+        },
+        "description": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "Helper text shown with the control and linked to it for assistive technology."
+        }
+      },
+      "required": [
+        "component",
+        "options",
+        "value"
+      ]
+    },
+    "CodeBlock": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/DynamicString"
+        },
+        "component": {
+          "const": "CodeBlock"
+        },
+        "label": {
+          "$ref": "#/$defs/DynamicString"
+        },
+        "language": {
+          "$ref": "#/$defs/DynamicString"
+        },
+        "wrap": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "component",
+        "code"
+      ]
+    },
+    "DateTimeInput": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/Checkable"
+        }
+      ],
+      "properties": {
+        "component": {
+          "const": "DateTimeInput"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "date",
+            "time",
+            "date_time"
+          ],
+          "description": "What is chosen: a calendar date, a time of day, or both. It decides the form of `value`, `min` and `max`: an ISO 8601 date, time, or date-time."
+        },
+        "label": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "The text label for the input field."
+        },
+        "max": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/DynamicString"
+            },
+            {
+              "if": {
+                "type": "string"
+              },
+              "then": {
+                "oneOf": [
+                  {
+                    "format": "date"
+                  },
+                  {
+                    "format": "time"
+                  },
+                  {
+                    "format": "date-time"
+                  }
+                ]
+              }
+            }
+          ],
+          "description": "The maximum allowed date/time in ISO 8601 format."
+        },
+        "min": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/DynamicString"
+            },
+            {
+              "if": {
+                "type": "string"
+              },
+              "then": {
+                "oneOf": [
+                  {
+                    "format": "date"
+                  },
+                  {
+                    "format": "time"
+                  },
+                  {
+                    "format": "date-time"
+                  }
+                ]
+              }
+            }
+          ],
+          "description": "The minimum allowed date/time in ISO 8601 format."
+        },
+        "value": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "The chosen date, time or date-time in ISO 8601 format, as `kind` says. Nothing chosen is a path that holds nothing, or a null; the data model needs no value written for it beforehand."
+        },
+        "description": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "Helper text shown with the control and linked to it for assistive technology."
+        }
+      },
+      "required": [
+        "component",
+        "kind",
+        "value"
+      ]
+    },
+    "Disclosure": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Disclosure"
+        },
+        "title": {
+          "$ref": "#/$defs/DynamicString"
+        },
+        "description": {
+          "$ref": "#/$defs/DynamicString"
+        },
+        "children": {
+          "$ref": "#/$defs/ChildList"
+        }
+      },
+      "required": [
+        "component",
+        "title",
+        "children"
+      ]
+    },
+    "FactList": {
+      "type": "object",
+      "description": "Shows the labels and values of one record.",
+      "properties": {
+        "component": {
+          "const": "FactList"
+        },
+        "facts": {
+          "description": "The facts in order, given inline or read from a data-model path.",
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "$ref": "#/$defs/DynamicValue"
+                  }
+                },
+                "required": [
+                  "label",
+                  "value"
+                ]
+              }
+            },
+            {
+              "$ref": "#/$defs/DataBinding"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "facts"
+      ]
+    },
+    "Icon": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Icon"
+        },
+        "name": {
+          "$ref": "#/$defs/IconName",
+          "description": "The name of the icon to display."
+        }
+      },
+      "required": [
+        "component",
+        "name"
+      ]
+    },
+    "Image": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Image"
+        },
+        "description": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "Accessibility text for the image."
+        },
+        "url": {
+          "$ref": "#/$defs/DynamicUrl",
+          "description": "The URL of the image to display."
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "figure",
+            "avatar",
+            "banner"
+          ],
+          "default": "figure",
+          "description": "A hint for what the image is for: figure is content and is always shown whole, avatar identifies a person or thing, banner is decoration that may be cropped. A renderer that does not know the value draws a figure."
+        }
+      },
+      "required": [
+        "component",
+        "url"
+      ]
+    },
+    "List": {
+      "type": "object",
+      "properties": {
+        "children": {
+          "$ref": "#/$defs/ChildList",
+          "description": "The members: Item or Section components. Use an array of IDs for a fixed set, or a template object to generate them from a data list. A Section in a List holds only Items."
+        },
+        "component": {
+          "const": "List"
+        },
+        "empty_text": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "Shown in place of the items when the list has none, including when the path of its template is missing."
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ]
+    },
+    "Progress": {
+      "type": "object",
+      "description": "A read-only bar showing how far a task has come. Without a numeric value it shows work whose extent is unknown.",
+      "properties": {
+        "component": {
+          "const": "Progress"
+        },
+        "label": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "What is progressing, shown beside the bar and given to assistive technology."
+        },
+        "max": {
+          "$ref": "#/$defs/DynamicNumber",
+          "description": "The value that means done. Defaults to 1; a value that is not a positive number also means 1."
+        },
+        "value": {
+          "$ref": "#/$defs/DynamicNumber",
+          "description": "How much is done, from 0 to max. Absent, null or not a finite number: indeterminate."
+        }
+      },
+      "required": [
+        "component"
+      ]
+    },
+    "NumberInput": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/Checkable"
+        }
+      ],
+      "properties": {
+        "component": {
+          "const": "NumberInput"
+        },
+        "label": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "The label for the numeric input."
+        },
+        "max": {
+          "type": "number",
+          "description": "The optional upper bound."
+        },
+        "min": {
+          "type": "number",
+          "description": "The optional lower bound."
+        },
+        "value": {
+          "$ref": "#/$defs/DynamicNumber",
+          "description": "The value of the numeric input."
+        },
+        "description": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "Helper text shown with the control and linked to it for assistive technology."
+        },
+        "unit": {
+          "$ref": "#/$defs/QuantityUnit"
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The optional increment between valid values."
+        },
+        "placeholder": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "The placeholder text for the input field."
+        }
+      },
+      "required": [
+        "component",
+        "value"
+      ]
+    },
+    "Table": {
+      "type": "object",
+      "properties": {
+        "caption": {
+          "$ref": "#/$defs/DynamicString"
+        },
+        "columns": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "align": {
+                "default": "start",
+                "enum": [
+                  "start",
+                  "center",
+                  "end"
+                ],
+                "type": "string"
+              },
+              "key": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "label": {
+                "$ref": "#/$defs/DynamicString"
+              },
+              "level": {
+                "$ref": "#/$defs/SemanticLevel",
+                "description": "A level evaluated in each row. The cell uses the Badge presentation and sorts by its displayed value."
+              },
+              "monospace": {
+                "default": false,
+                "type": "boolean"
+              },
+              "sortable": {
+                "default": true,
+                "type": "boolean"
+              },
+              "text": {
+                "$ref": "#/$defs/DynamicString"
+              }
+            },
+            "required": [
+              "key",
+              "label"
+            ],
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "component": {
+          "const": "Table"
+        },
+        "empty_text": {
+          "$ref": "#/$defs/DynamicString"
+        },
+        "row_key": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "rows": {
+          "oneOf": [
+            {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "$ref": "#/$defs/DataBinding"
+            }
+          ]
+        },
+        "selection": {
+          "$ref": "#/$defs/DataBinding",
+          "description": "Data binding path holding the selected row's row_key value (string, number, or null when nothing is selected)."
+        },
+        "sort": {
+          "$ref": "#/$defs/DataBinding",
+          "description": "Holds null or an object with a sortable column key and an ascending or descending direction."
+        },
+        "row_primary_action": {
+          "$ref": "#/$defs/Child",
+          "description": "The ID of a Button run when a row is activated. Evaluated in the scope of the row's data."
+        },
+        "row_actions": {
+          "$ref": "#/$defs/ActionList",
+          "description": "The other actions of each row: Button or Menu components, in order. Evaluated in the scope of the row's data."
+        }
+      },
+      "required": [
+        "component",
+        "columns",
+        "rows"
+      ]
+    },
+    "Tabs": {
+      "type": "object",
+      "description": "Content in tabs, one shown at a time. Which tab is selected is the viewer's own state, kept with the tab's id.",
+      "properties": {
+        "component": {
+          "const": "Tabs"
+        },
+        "children": {
+          "$ref": "#/$defs/ChildList",
+          "description": "The tabs in order: Tab components."
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ]
+    },
+    "Tab": {
+      "type": "object",
+      "description": "One tab of a Tabs: its title and its content. A Tab stands only in a Tabs. A hidden tab is not offered; when the selected tab is hidden, the first visible one is shown.",
+      "properties": {
+        "component": {
+          "const": "Tab"
+        },
+        "title": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "The tab's title and its accessible name."
+        },
+        "children": {
+          "$ref": "#/$defs/ChildList",
+          "description": "The tab's content."
+        }
+      },
+      "required": [
+        "component",
+        "title",
+        "children"
+      ]
+    },
+    "Text": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Text"
+        },
+        "text": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "The text to display, shown literally."
+        },
+        "variant": {
+          "default": "body",
+          "description": "A hint for the base text style. A renderer that does not know the value draws body text.",
+          "enum": [
+            "caption",
+            "body"
+          ],
+          "type": "string"
+        },
+        "heading": {
+          "type": "integer",
+          "enum": [
+            1,
+            2,
+            3
+          ],
+          "description": "Makes the text a heading at this outline level. A level of the document outline, not a size."
+        }
+      },
+      "required": [
+        "component",
+        "text"
+      ]
+    },
+    "Link": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Link"
+        },
+        "text": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "The text of the link, shown literally."
+        },
+        "url": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "Where the link leads. Only an http, https or mailto address is followed; any other is shown as plain text and reported to the Provider as a non-fatal fault with the code view_link_url_refused."
+        }
+      },
+      "required": [
+        "component",
+        "text",
+        "url"
+      ]
+    },
+    "TextInput": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/Checkable"
+        }
+      ],
+      "properties": {
+        "component": {
+          "const": "TextInput"
+        },
+        "label": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "The text label for the input field."
+        },
+        "placeholder": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "The placeholder text for the input field."
+        },
+        "value": {
+          "$ref": "#/$defs/DynamicString"
+        },
+        "multiline": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the text may hold line breaks."
+        },
+        "obscured": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the text is secret, such as a password: it is not shown as typed. A secret is one line, so it does not combine with `multiline`."
+        },
+        "description": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "Helper text shown with the control and linked to it for assistive technology."
+        },
+        "content_type": {
+          "type": "string",
+          "enum": [
+            "search",
+            "email",
+            "url",
+            "tel",
+            "address"
+          ],
+          "description": "What the text is, for the keyboard, autofill and field style. It validates nothing."
+        }
+      },
+      "not": {
+        "required": [
+          "multiline",
+          "obscured"
+        ],
+        "properties": {
+          "multiline": {
+            "const": true
+          },
+          "obscured": {
+            "const": true
+          }
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value"
+      ]
+    },
+    "Video": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Video"
+        },
+        "poster": {
+          "$ref": "#/$defs/DynamicUrl",
+          "description": "The URL of the poster image to display before the video plays."
+        },
+        "url": {
+          "$ref": "#/$defs/DynamicUrl",
+          "description": "The URL of the video to display."
+        }
+      },
+      "required": [
+        "component",
+        "url"
+      ]
+    },
+    "Badge": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Badge"
+        },
+        "text": {
+          "$ref": "#/$defs/DynamicString"
+        },
+        "level": {
+          "$ref": "#/$defs/SemanticLevel",
+          "default": "neutral"
+        }
+      },
+      "required": [
+        "component",
+        "text"
+      ]
+    },
+    "Callout": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Callout"
+        },
+        "text": {
+          "$ref": "#/$defs/DynamicString"
+        },
+        "level": {
+          "$ref": "#/$defs/SemanticLevel",
+          "default": "neutral"
+        },
+        "title": {
+          "$ref": "#/$defs/DynamicString"
+        }
+      },
+      "required": [
+        "component",
+        "text"
+      ]
+    },
+    "Item": {
+      "type": "object",
+      "description": "One entry of a List, with named content slots. It draws no border or background of its own; the List decides how entries look.",
+      "properties": {
+        "component": {
+          "const": "Item"
+        },
+        "title": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "The entry's name and its accessible name."
+        },
+        "description": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "A line of secondary text."
+        },
+        "media": {
+          "$ref": "#/$defs/Child",
+          "description": "The ID of an Image or Icon shown as the entry's leading media."
+        },
+        "trailing": {
+          "$ref": "#/$defs/Child",
+          "description": "The ID of a Badge or Text shown at the entry's end."
+        },
+        "children": {
+          "$ref": "#/$defs/ChildList",
+          "description": "Further content that is none of the above, such as progress."
+        },
+        "primary_action": {
+          "$ref": "#/$defs/Child",
+          "description": "The ID of a Button. With it the whole entry is activatable. An entry that has one holds no other activatable entry."
+        },
+        "actions": {
+          "$ref": "#/$defs/ActionList",
+          "description": "Secondary actions: Button or Menu components, in order."
+        }
+      },
+      "required": [
+        "component"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "title"
+          ]
+        },
+        {
+          "required": [
+            "children"
+          ]
+        }
+      ]
+    },
+    "Menu": {
+      "type": "object",
+      "description": "A menu of actions opened from one trigger.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ActionPresentation"
+        }
+      ],
+      "properties": {
+        "component": {
+          "const": "Menu"
+        },
+        "children": {
+          "$ref": "#/$defs/ActionList",
+          "description": "The menu's items: Button or Menu (a submenu) components, in order."
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "children"
+      ]
+    },
+    "Form": {
+      "type": "object",
+      "description": "The fields that are submitted together. Its primary action submits them, and runs only when the checks of the fields it holds pass; Form does not nest.",
+      "properties": {
+        "component": {
+          "const": "Form"
+        },
+        "primary_action": {
+          "$ref": "#/$defs/Child",
+          "description": "The ID of the Button that submits the form."
+        },
+        "actions": {
+          "$ref": "#/$defs/ActionList",
+          "description": "The other actions of the form, such as reset or cancel: Button or Menu components, in order."
+        },
+        "children": {
+          "$ref": "#/$defs/ChildList",
+          "description": "The form's fields and Sections."
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ]
+    },
+    "Section": {
+      "type": "object",
+      "description": "A titled group. In a Form it is a group of fields, in a List a section of Items, elsewhere a titled area. It is not collapsible: use Disclosure for that.",
+      "properties": {
+        "component": {
+          "const": "Section"
+        },
+        "title": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "The group's heading."
+        },
+        "description": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "A line of text about the group."
+        },
+        "primary_action": {
+          "$ref": "#/$defs/Child",
+          "description": "The ID of a Button shown with the title."
+        },
+        "actions": {
+          "$ref": "#/$defs/ActionList",
+          "description": "Further actions of the group: Button or Menu components, in order."
+        },
+        "children": {
+          "$ref": "#/$defs/ChildList",
+          "description": "The group's content."
+        }
+      },
+      "required": [
+        "component",
+        "title",
+        "children"
+      ]
+    },
+    "Markdown": {
+      "type": "object",
+      "description": "Formatted text in a subset of CommonMark: paragraphs, emphasis, inline code, links, lists, quotes, code blocks and headings. Raw HTML, images and extensions of CommonMark are shown literally.",
+      "properties": {
+        "component": {
+          "const": "Markdown"
+        },
+        "text": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "The Markdown source."
+        }
+      },
+      "required": [
+        "component",
+        "text"
+      ]
+    },
+    "FileInput": {
+      "type": "object",
+      "description": "Chooses files. What the person chooses is written as a list of `{name, ref}`, whether `multiple` is set or not. No file chosen is a path that holds nothing, a null, or an empty list; the data model needs no value written for it beforehand.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/Checkable"
+        }
+      ],
+      "properties": {
+        "component": {
+          "const": "FileInput"
+        },
+        "label": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "The text label for the control."
+        },
+        "description": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "Helper text shown with the control and linked to it for assistive technology."
+        },
+        "accept": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The media types accepted, such as `image/*`. Omitted means any."
+        },
+        "multiple": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether more than one file may be chosen."
+        },
+        "value": {
+          "$ref": "#/$defs/DataBinding",
+          "description": "Where the chosen files are kept."
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value"
+      ]
+    }
+  },
+  "functions": {
+    "and": {
+      "description": "True when every value is true. Each value is read as a boolean (see DynamicBoolean).",
+      "properties": {
+        "@call": {
+          "const": "and"
+        },
+        "args": {
+          "properties": {
+            "values": {
+              "description": "The list of boolean values to evaluate.",
+              "items": {
+                "$ref": "#/$defs/DynamicBoolean"
+              },
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "values"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "boolean",
+      "type": "object"
+    },
+    "contains": {
+      "description": "Whether an array has an element deeply equal to item. False when items is not an array.",
+      "properties": {
+        "@call": {
+          "const": "contains"
+        },
+        "args": {
+          "properties": {
+            "item": {
+              "$ref": "#/$defs/DynamicValue"
+            },
+            "items": {
+              "$ref": "#/$defs/DynamicValue"
+            }
+          },
+          "required": [
+            "items",
+            "item"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "boolean",
+      "type": "object"
+    },
+    "email": {
+      "description": "Checks that the value is a valid email address.",
+      "properties": {
+        "@call": {
+          "const": "email"
+        },
+        "args": {
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/DynamicString"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "boolean",
+      "type": "object"
+    },
+    "eq": {
+      "description": "Whether two JSON values are deeply equal. A path that holds nothing reads as null, so `eq` with the literal `null` tests whether a value is unset, and `not` of it whether it is set.",
+      "properties": {
+        "@call": {
+          "const": "eq"
+        },
+        "args": {
+          "properties": {
+            "left": {
+              "$ref": "#/$defs/DynamicValue"
+            },
+            "right": {
+              "$ref": "#/$defs/DynamicValue"
+            }
+          },
+          "required": [
+            "left",
+            "right"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "boolean",
+      "type": "object"
+    },
+    "format_currency": {
+      "description": "Formats a number as an amount of a currency in the viewer's locale, with the fraction digits of the currency's minor unit unless minimum_fraction_digits or maximum_fraction_digits say otherwise. Null or absent values return null.",
+      "properties": {
+        "@call": {
+          "const": "format_currency"
+        },
+        "args": {
+          "properties": {
+            "currency": {
+              "$ref": "#/$defs/DynamicString",
+              "description": "The ISO 4217 currency code (e.g., 'USD', 'EUR')."
+            },
+            "maximum_fraction_digits": {
+              "description": "Optional. The most fraction digits shown; the amount is rounded half away from zero to this many. Defaults to the digits of the currency's minor unit (2 for USD, 0 for JPY), raised to minimum_fraction_digits when that is larger.",
+              "maximum": 20,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "minimum_fraction_digits": {
+              "description": "Optional. The fewest fraction digits shown, padded with zeros. Defaults to the digits of the currency's minor unit, lowered to maximum_fraction_digits when that is smaller. Larger than a given maximum_fraction_digits is an evaluation error.",
+              "maximum": 20,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "grouping": {
+              "$ref": "#/$defs/DynamicBoolean",
+              "description": "Optional. If true, uses locale-specific grouping separators (e.g. '1,000'). If false, returns raw digits (e.g. '1000'). Defaults to true."
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DynamicNumber"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "currency"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "string",
+      "type": "object"
+    },
+    "format_date": {
+      "description": "Formats a timestamp into a string in the viewer's locale: with a TR35 pattern, with `date_style` and `time_style`, or with `style` set to relative. A pattern or styles show the moment itself. `style: relative` says how far the moment is from now, in the past or the future (3 minutes ago, in 2 days), and is recomputed against the renderer's clock. For how long something has been going on since a start use format_elapsed; for a length of time that does not change with the clock use format_quantity with a duration unit.",
+      "properties": {
+        "@call": {
+          "const": "format_date"
+        },
+        "args": {
+          "allOf": [
+            {
+              "if": {
+                "required": [
+                  "format"
+                ]
+              },
+              "then": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "date_style"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "time_style"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "style"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "style"
+                ]
+              },
+              "then": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "date_style"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "time_style"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "properties": {
+            "date_style": {
+              "enum": [
+                "short",
+                "medium",
+                "long",
+                "full"
+              ]
+            },
+            "format": {
+              "$ref": "#/$defs/DynamicString",
+              "description": "A Unicode TR35 date pattern string.\n\nToken Reference:\n- Year: 'yy' (26), 'yyyy' (2026)\n- Month: 'M' (1), 'MM' (01), 'MMM' (Jan), 'MMMM' (January)\n- Day: 'd' (1), 'dd' (01), 'E' (Tue), 'EEEE' (Tuesday)\n- Hour (12h): 'h' (1-12), 'hh' (01-12) - requires 'a' for AM/PM\n- Hour (24h): 'H' (0-23), 'HH' (00-23) - Military Time\n- Minute: 'mm' (00-59)\n- Second: 'ss' (00-59)\n- Period: 'a' (AM/PM)\n\nExamples:\n- 'MMM dd, yyyy' -> 'Jan 16, 2026'\n- 'HH:mm' -> '14:30' (Military)\n- 'h:mm a' -> '2:30 PM'\n- 'EEEE, d MMMM' -> 'Friday, 16 January'"
+            },
+            "style": {
+              "const": "relative"
+            },
+            "time_style": {
+              "enum": [
+                "short",
+                "medium",
+                "long",
+                "full"
+              ]
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DynamicValue"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "string",
+      "type": "object"
+    },
+    "format_elapsed": {
+      "description": "Formats how long it has been from a start to an end in the viewer's locale, in whole seconds and in the two largest units (for example 2 hr, 5 min). With no `until` the end is the current time and the text keeps up with it; with one the result does not change. A start after the end gives zero. Null or absent `since` returns null. Use it for how long since something started (running for, waiting for): without `until` it is recomputed against the renderer's clock. For how far a moment is from now, past or future, use format_date with `style: relative`; for a length of time that is a value of its own and does not change with the clock, use format_quantity with `unit: second`.",
+      "properties": {
+        "@call": {
+          "const": "format_elapsed"
+        },
+        "args": {
+          "properties": {
+            "since": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DynamicValue"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The start: a timestamp string or a number of milliseconds since the Unix epoch."
+            },
+            "until": {
+              "$ref": "#/$defs/DynamicValue",
+              "description": "Optional. The end, written like `since`. Without it the elapsed time runs up to the current time."
+            }
+          },
+          "required": [
+            "since"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "string",
+      "type": "object"
+    },
+    "format_number": {
+      "description": "Formats a number in the viewer's locale with the given grouping and notation, and 0 to 3 fraction digits unless minimum_fraction_digits or maximum_fraction_digits say otherwise. Null or absent values return null.",
+      "properties": {
+        "@call": {
+          "const": "format_number"
+        },
+        "args": {
+          "properties": {
+            "grouping": {
+              "$ref": "#/$defs/DynamicBoolean",
+              "description": "Optional. If true, uses locale-specific grouping separators (e.g. '1,000'). If false, returns raw digits (e.g. '1000'). Defaults to true."
+            },
+            "maximum_fraction_digits": {
+              "description": "Optional. The most fraction digits shown; the number is rounded half away from zero to this many. Defaults to 3, raised to minimum_fraction_digits when that is larger.",
+              "maximum": 20,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "minimum_fraction_digits": {
+              "description": "Optional. The fewest fraction digits shown, padded with zeros. Defaults to 0. Larger than a given maximum_fraction_digits is an evaluation error.",
+              "maximum": 20,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "notation": {
+              "enum": [
+                "standard",
+                "compact"
+              ]
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DynamicNumber"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "string",
+      "type": "object"
+    },
+    "format_quantity": {
+      "description": "Formats a quantity in the viewer's locale, with 0 to 2 fraction digits unless minimum_fraction_digits or maximum_fraction_digits say otherwise. Percent values are already percentages: 38 means 38%. A duration unit such as `second` formats a length of time that is a value of its own and does not change with the clock (a measured run time, a timeout), in the two largest units; from a second up the units are whole, so fraction digits apply only below a second. For time since a moment use format_elapsed, for a moment relative to now format_date with `style: relative`. Null or absent values return null.",
+      "properties": {
+        "@call": {
+          "const": "format_quantity"
+        },
+        "args": {
+          "properties": {
+            "maximum_fraction_digits": {
+              "description": "Optional. The most fraction digits shown; the number is rounded half away from zero to this many. Defaults to 2, raised to minimum_fraction_digits when that is larger.",
+              "maximum": 20,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "minimum_fraction_digits": {
+              "description": "Optional. The fewest fraction digits shown, padded with zeros. Defaults to 0. Larger than a given maximum_fraction_digits is an evaluation error.",
+              "maximum": 20,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "style": {
+              "default": "short",
+              "enum": [
+                "short",
+                "long",
+                "narrow"
+              ]
+            },
+            "unit": {
+              "$ref": "#/$defs/QuantityUnit"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DynamicNumber"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "unit"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "string",
+      "type": "object"
+    },
+    "format_string": {
+      "description": "Replaces each {name} in value with the expression of that name in with. Other text, including unknown placeholders and dollar-prefixed placeholders, stays literal. A null or missing value shows as empty text, arrays and objects show as JSON, and other values show as strings.",
+      "properties": {
+        "@call": {
+          "const": "format_string"
+        },
+        "args": {
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/DynamicString"
+            },
+            "with": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/DynamicValue"
+              },
+              "description": "Expressions keyed by placeholder name."
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "string",
+      "type": "object"
+    },
+    "gt": {
+      "description": "Whether left is greater than right. Only two finite numbers are compared: when either side is anything else (null, absent, a string, a boolean, an array or an object) the result is false.",
+      "properties": {
+        "@call": {
+          "const": "gt"
+        },
+        "args": {
+          "properties": {
+            "left": {
+              "$ref": "#/$defs/DynamicValue"
+            },
+            "right": {
+              "$ref": "#/$defs/DynamicValue"
+            }
+          },
+          "required": [
+            "left",
+            "right"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "boolean",
+      "type": "object"
+    },
+    "gte": {
+      "description": "Whether left is greater than or equal to right. Only two finite numbers are compared: when either side is anything else (null, absent, a string, a boolean, an array or an object) the result is false.",
+      "properties": {
+        "@call": {
+          "const": "gte"
+        },
+        "args": {
+          "properties": {
+            "left": {
+              "$ref": "#/$defs/DynamicValue"
+            },
+            "right": {
+              "$ref": "#/$defs/DynamicValue"
+            }
+          },
+          "required": [
+            "left",
+            "right"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "boolean",
+      "type": "object"
+    },
+    "if": {
+      "description": "The value of then when condition is true, otherwise the value of else. Only the chosen branch is evaluated.",
+      "properties": {
+        "@call": {
+          "const": "if"
+        },
+        "args": {
+          "properties": {
+            "condition": {
+              "$ref": "#/$defs/DynamicBoolean"
+            },
+            "else": {
+              "$ref": "#/$defs/DynamicValue"
+            },
+            "then": {
+              "$ref": "#/$defs/DynamicValue"
+            }
+          },
+          "required": [
+            "condition",
+            "then",
+            "else"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "any",
+      "type": "object"
+    },
+    "index": {
+      "description": "The place, from zero, of the element of the innermost template this expression is evaluated in. It is only valid inside a repeated scope, where an @item binding reads the element.",
+      "properties": {
+        "@call": {
+          "const": "index"
+        },
+        "args": {
+          "properties": {},
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call"
+      ],
+      "return_type": "number",
+      "type": "object"
+    },
+    "length": {
+      "description": "Checks string length constraints.",
+      "properties": {
+        "@call": {
+          "const": "length"
+        },
+        "args": {
+          "anyOf": [
+            {
+              "required": [
+                "min"
+              ]
+            },
+            {
+              "required": [
+                "max"
+              ]
+            }
+          ],
+          "properties": {
+            "max": {
+              "description": "The maximum allowed length.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "min": {
+              "description": "The minimum allowed length.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "value": {
+              "$ref": "#/$defs/DynamicString"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "boolean",
+      "type": "object"
+    },
+    "lt": {
+      "description": "Whether left is less than right. Only two finite numbers are compared: when either side is anything else (null, absent, a string, a boolean, an array or an object) the result is false.",
+      "properties": {
+        "@call": {
+          "const": "lt"
+        },
+        "args": {
+          "properties": {
+            "left": {
+              "$ref": "#/$defs/DynamicValue"
+            },
+            "right": {
+              "$ref": "#/$defs/DynamicValue"
+            }
+          },
+          "required": [
+            "left",
+            "right"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "boolean",
+      "type": "object"
+    },
+    "lte": {
+      "description": "Whether left is less than or equal to right. Only two finite numbers are compared: when either side is anything else (null, absent, a string, a boolean, an array or an object) the result is false.",
+      "properties": {
+        "@call": {
+          "const": "lte"
+        },
+        "args": {
+          "properties": {
+            "left": {
+              "$ref": "#/$defs/DynamicValue"
+            },
+            "right": {
+              "$ref": "#/$defs/DynamicValue"
+            }
+          },
+          "required": [
+            "left",
+            "right"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "boolean",
+      "type": "object"
+    },
+    "not": {
+      "description": "True when the value, read as a boolean (see DynamicBoolean), is not true.",
+      "properties": {
+        "@call": {
+          "const": "not"
+        },
+        "args": {
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/DynamicBoolean",
+              "description": "The boolean value to negate."
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "boolean",
+      "type": "object"
+    },
+    "numeric": {
+      "description": "Checks numeric range constraints.",
+      "properties": {
+        "@call": {
+          "const": "numeric"
+        },
+        "args": {
+          "anyOf": [
+            {
+              "required": [
+                "min"
+              ]
+            },
+            {
+              "required": [
+                "max"
+              ]
+            }
+          ],
+          "properties": {
+            "max": {
+              "description": "The maximum allowed value.",
+              "type": "number"
+            },
+            "min": {
+              "description": "The minimum allowed value.",
+              "type": "number"
+            },
+            "value": {
+              "$ref": "#/$defs/DynamicNumber"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "boolean",
+      "type": "object"
+    },
+    "or": {
+      "description": "True when any value is true. Each value is read as a boolean (see DynamicBoolean).",
+      "properties": {
+        "@call": {
+          "const": "or"
+        },
+        "args": {
+          "properties": {
+            "values": {
+              "description": "The list of boolean values to evaluate.",
+              "items": {
+                "$ref": "#/$defs/DynamicBoolean"
+              },
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "values"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "boolean",
+      "type": "object"
+    },
+    "pluralize": {
+      "description": "Returns the string for the Common Locale Data Repository (CLDR) plural category of the count (zero, one, two, few, many, other) in the viewer's locale, the `locale` its hello reports. Requires an 'other' fallback; a category the count falls in but the call does not give uses 'other'. For English, just use 'one' and 'other'.",
+      "properties": {
+        "@call": {
+          "const": "pluralize"
+        },
+        "args": {
+          "properties": {
+            "few": {
+              "$ref": "#/$defs/DynamicString",
+              "description": "String for the 'few' category (e.g., small groups in Slavic languages)."
+            },
+            "many": {
+              "$ref": "#/$defs/DynamicString",
+              "description": "String for the 'many' category (e.g., large groups in various languages)."
+            },
+            "one": {
+              "$ref": "#/$defs/DynamicString",
+              "description": "String for the 'one' category (e.g., 1 item)."
+            },
+            "other": {
+              "$ref": "#/$defs/DynamicString",
+              "description": "The default/fallback string (used for general plural cases)."
+            },
+            "two": {
+              "$ref": "#/$defs/DynamicString",
+              "description": "String for the 'two' category (used in Arabic, Welsh, etc.)."
+            },
+            "value": {
+              "$ref": "#/$defs/DynamicNumber",
+              "description": "The numeric value used to determine the plural category."
+            },
+            "zero": {
+              "$ref": "#/$defs/DynamicString",
+              "description": "String for the 'zero' category (e.g., 0 items)."
+            }
+          },
+          "required": [
+            "value",
+            "other"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "string",
+      "type": "object"
+    },
+    "regex": {
+      "description": "Checks that the value matches a regular expression string.",
+      "properties": {
+        "@call": {
+          "const": "regex"
+        },
+        "args": {
+          "properties": {
+            "pattern": {
+              "description": "The regular expression to search for in the value. Uses the View regex dialect: a portable subset of ECMAScript pattern syntax in Unicode mode with no flags. Matching is case-sensitive, '.' excludes line terminators, and '^' and '$' match only at the ends of the value. Backreferences, lookbehind, named groups and '\\p{...}' are not allowed. Patterns longer than 256 code points or that could backtrack catastrophically are rejected.",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/DynamicString"
+            }
+          },
+          "required": [
+            "value",
+            "pattern"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "boolean",
+      "type": "object"
+    },
+    "required": {
+      "description": "Checks that the value is not null, undefined, or empty.",
+      "properties": {
+        "@call": {
+          "const": "required"
+        },
+        "args": {
+          "properties": {
+            "value": {
+              "description": "The value to check."
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "type": "object",
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "@call",
+        "args"
+      ],
+      "return_type": "boolean",
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "AuthoredMessage": {
+      "description": "One message a Provider writes: an object that names exactly one of the kinds in `#/authored`. A field a reader does not know is ignored. A view starts empty and its messages are applied in order. Some rules span messages and are not stated here: component ids are unique within a view; a component is mounted once, reached from one place in the content or from one action slot, never from two.",
+      "oneOf": [
+        {
+          "$ref": "#/authored/update_components"
+        },
+        {
+          "$ref": "#/authored/update_data_model"
+        },
+        {
+          "$ref": "#/authored/update_view"
+        },
+        {
+          "$ref": "#/authored/replace"
+        }
+      ],
+      "allOf": [
+        {
+          "$ref": "#/$defs/OneAuthoredKind"
+        }
+      ]
+    },
+    "OneAuthoredKind": {
+      "description": "No more than one kind is named, whether or not the others are well formed.",
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "update_components",
+              "update_data_model"
+            ]
+          },
+          {
+            "required": [
+              "update_components",
+              "update_view"
+            ]
+          },
+          {
+            "required": [
+              "update_components",
+              "replace"
+            ]
+          },
+          {
+            "required": [
+              "update_data_model",
+              "update_view"
+            ]
+          },
+          {
+            "required": [
+              "update_data_model",
+              "replace"
+            ]
+          },
+          {
+            "required": [
+              "update_view",
+              "replace"
+            ]
+          }
+        ]
+      }
+    },
+    "Operation": {
+      "description": "A message that changes the view in place: what a replacement carries.",
+      "oneOf": [
+        {
+          "$ref": "#/authored/update_components"
+        },
+        {
+          "$ref": "#/authored/update_data_model"
+        },
+        {
+          "$ref": "#/authored/update_view"
+        }
+      ],
+      "allOf": [
+        {
+          "$ref": "#/$defs/OneAuthoredKind"
+        }
+      ]
+    },
+    "SessionMessage": {
+      "description": "One message a renderer receives from the session: an object that names exactly one of the kinds in `#/session`. A field a reader does not know is ignored. The Provider's messages arrive as `#/session` gives them, in the order the Provider sent them, and `edits_refused` comes between them as the session sends it.",
+      "oneOf": [
+        {
+          "$ref": "#/session/update_components"
+        },
+        {
+          "$ref": "#/session/update_data_model"
+        },
+        {
+          "$ref": "#/session/update_view"
+        },
+        {
+          "$ref": "#/session/replace"
+        },
+        {
+          "$ref": "#/session/edits_refused"
+        }
+      ],
+      "not": {
+        "description": "No more than one kind is named, whether or not the others are well formed.",
+        "anyOf": [
+              {
+                "required": [
+                  "update_components",
+                  "update_data_model"
+                ]
+              },
+              {
+                "required": [
+                  "update_components",
+                  "update_view"
+                ]
+              },
+              {
+                "required": [
+                  "update_components",
+                  "replace"
+                ]
+              },
+              {
+                "required": [
+                  "update_components",
+                  "edits_refused"
+                ]
+              },
+              {
+                "required": [
+                  "update_data_model",
+                  "update_view"
+                ]
+              },
+              {
+                "required": [
+                  "update_data_model",
+                  "replace"
+                ]
+              },
+              {
+                "required": [
+                  "update_data_model",
+                  "edits_refused"
+                ]
+              },
+              {
+                "required": [
+                  "update_view",
+                  "replace"
+                ]
+              },
+              {
+                "required": [
+                  "update_view",
+                  "edits_refused"
+                ]
+              },
+              {
+                "required": [
+                  "replace",
+                  "edits_refused"
+                ]
+              }
+        ]
+      }
+    },
+    "RendererMessage": {
+      "description": "One ordered message a renderer sends the session: an object that names exactly one of `edit` and `fault`. A field a reader does not know is ignored. An action is not one of them: it is the body of a request, `#/renderer/action`.",
+      "oneOf": [
+        {
+          "$ref": "#/renderer/edit"
+        },
+        {
+          "$ref": "#/renderer/fault"
+        }
+      ],
+      "not": {
+        "description": "No more than one kind is named, whether or not the other is well formed.",
+        "required": [
+          "edit",
+          "fault"
+        ]
+      }
+    },
+    "FaultCode": {
+      "description": "What kind of condition a renderer reports, stable enough to act on. Fatal: `view_validation_failed` for content that is not valid or not recognised, including a component, property, value or function the renderer does not have, and `view_renderer_failure` for a failure of the renderer's own. Not fatal, each reported once for each component and expression: `view_expression_error` for an expression that failed, `view_link_url_refused` for a link whose address the renderer does not follow, `view_focus_value_missing` for a focus action whose value is missing or null, `view_markdown_heading_clamped` for a heading deeper than the outline goes, `view_file_value_invalid` for a `FileInput` value that is not a list of entries with names, and `view_asset_undeclared` for an `asset:` reference to a name the session's assets do not have.",
+      "enum": [
+        "view_validation_failed",
+        "view_renderer_failure",
+        "view_expression_error",
+        "view_link_url_refused",
+        "view_focus_value_missing",
+        "view_markdown_heading_clamped",
+        "view_file_value_invalid",
+        "view_asset_undeclared"
+      ]
+    },
+    "Component": {
+      "description": "One component: the properties every component has and the ones of its own type, nothing else.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ComponentCommon"
+        },
+        {
+          "$ref": "#/$defs/anyComponent"
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "AccessibilityAttributes": {
+      "additionalProperties": false,
+      "description": "Attributes to enhance accessibility when using assistive technologies like screen readers or model understanding.",
+      "properties": {
+        "description": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "Additional information provided by assistive technologies about an element such as instructions, format requirements, or result of an action. For example, a mute button might have a label of 'Mute' and a description of 'Silences notifications about this conversation'."
+        },
+        "hidden": {
+          "$ref": "#/$defs/DynamicBoolean",
+          "description": "Hides the element and its children from assistive technologies when true. Default is false."
+        },
+        "label": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "A short string, typically 1 to 3 words, used by assistive technologies to convey the purpose or intent of an element. For example, an input field might have an accessible label of 'User ID' or a button might be labeled 'Submit'."
+        },
+        "live": {
+          "default": "off",
+          "description": "Controls screen reader announcements for dynamic updates (WAI-ARIA aria-live). 'polite' waits for user pause; 'assertive' interrupts immediately for alerts.",
+          "enum": [
+            "off",
+            "polite",
+            "assertive"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Action": {
+      "description": "What happens when the person activates the component: exactly one of an event for the Provider or a request to take a focus value somewhere else in the session.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "additionalProperties": false,
+          "description": "The event sent to the Provider.",
+          "properties": {
+            "context": {
+              "additionalProperties": {
+                "$ref": "#/$defs/DynamicValue"
+              },
+              "description": "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs.",
+              "type": "object"
+            },
+            "name": {
+              "description": "The name of the action, which the Provider receives as the `name` of `#/renderer/action`.",
+              "type": "string"
+            },
+            "user_message": {
+              "$ref": "#/$defs/DynamicString",
+              "description": "An optional human-readable message describing the action performed by the user, resolved by the renderer and sent as the `user_message` of `#/renderer/action`."
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "focus": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Asks the session to move the focus: the renderer sends a focus request for the panel this view is mounted in. The Provider receives no message. Each key must be one the panel declares in `requests_focus`.",
+          "properties": {
+            "values": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "$ref": "#/$defs/DynamicValue"
+              },
+              "description": "Focus values by `provider:key`, evaluated when the action is triggered. A value that is missing or null makes the action unavailable."
+            }
+          },
+          "required": [
+            "values"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "event"
+          ]
+        },
+        {
+          "required": [
+            "focus"
+          ]
+        }
+      ]
+    },
+    "CheckRule": {
+      "additionalProperties": false,
+      "description": "A boolean condition and an optional message for a failed check. Every check on a component must pass.",
+      "properties": {
+        "condition": {
+          "$ref": "#/$defs/DynamicBoolean",
+          "description": "Whether the check passes."
+        },
+        "message": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "Text to display while the check fails."
+        }
+      },
+      "required": [
+        "condition"
+      ],
+      "type": "object"
+    },
+    "Checkable": {
+      "description": "Components pass their checks when every condition is true.",
+      "properties": {
+        "@checks": {
+          "description": "Validation rules for this component. Each failed check with a message describes this control on its own line. Failed button checks disable the action.",
+          "items": {
+            "$ref": "#/$defs/CheckRule"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Child": {
+      "$ref": "#/$defs/ComponentId",
+      "description": "A reference to a single child component ID."
+    },
+    "ChildList": {
+      "description": "A list of child component IDs or a template that repeats one component for each element of an array in the data model.",
+      "type": [
+        "array",
+        "object"
+      ],
+      "items": {
+        "$ref": "#/$defs/ComponentId"
+      },
+      "if": {
+        "type": "object"
+      },
+      "then": {
+        "$ref": "#/$defs/Template"
+      }
+    },
+    "Template": {
+      "description": "Repeats `component` once for each element of the array `each` reads. Inside each instance, an `@item` binding reads from that element, and `index` gives its place.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "each": {
+          "$ref": "#/$defs/DataBinding",
+          "description": "The array the instances are made from."
+        },
+        "component": {
+          "$ref": "#/$defs/ComponentId",
+          "description": "The component each instance repeats."
+        }
+      },
+      "required": [
+        "each",
+        "component"
+      ]
+    },
+    "ComponentCommon": {
+      "properties": {
+        "visible": {
+          "$ref": "#/$defs/DynamicBoolean",
+          "description": "Whether the component and its subtree are shown. Defaults to true. Hiding changes presentation only: values in the data model are kept."
+        },
+        "@accessibility": {
+          "$ref": "#/$defs/AccessibilityAttributes"
+        },
+        "@metadata": {
+          "additionalProperties": false,
+          "description": "Optional component-level metadata for vendor extensions.",
+          "properties": {
+            "extensions": {
+              "$ref": "#/$defs/Extensions"
+            }
+          },
+          "type": "object"
+        },
+        "id": {
+          "$ref": "#/$defs/ComponentId"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "ComponentId": {
+      "description": "The unique identifier of a component, used for both its definition and the references to it within one view. It is an opaque key: non-empty, at most 256 UTF-8 bytes, and excludes the code points listed in the AFUI session specification.",
+      "format": "opaque-key",
+      "type": "string"
+    },
+    "DataBinding": {
+      "description": "A JSON Pointer into the model or the innermost repeated item. An empty pointer reads the entire object or item. A missing value reads as null.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"@path": {"type": "string", "format": "json-pointer"}},
+          "required": ["@path"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"@item": {"type": "string", "format": "json-pointer"}},
+          "required": ["@item"]
+        }
+      ]
+    },
+    "DynamicBoolean": {
+      "description": "A boolean literal, binding, or call. True reads as true. False, null, and absent values read as false. An expression that gives any other value fails.",
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/DataBinding"
+        },
+        {
+          "$ref": "#/$defs/FunctionCall"
+        }
+      ]
+    },
+    "DynamicNumber": {
+      "description": "Represents a value that can be either a literal number, a path to a number in the data model, or a function call returning a number.",
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "$ref": "#/$defs/DataBinding"
+        },
+        {
+          "$ref": "#/$defs/FunctionCall"
+        }
+      ]
+    },
+    "DynamicString": {
+      "description": "Represents a string",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/DataBinding"
+        },
+        {
+          "$ref": "#/$defs/FunctionCall"
+        }
+      ]
+    },
+    "DynamicUrl": {
+      "description": "The address of bytes an element loads: a URL as written, or `asset:<name>`, which names one of the session's assets — a byte offer the session declared, listed in its View metadata. A renderer resolves an `asset:` reference where it resolves the value, so a literal and a value bound from the data model are the same reference; one that names no asset loads nothing and is reported as `view_asset_undeclared`.",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/DataBinding"
+        },
+        {
+          "$ref": "#/$defs/FunctionCall"
+        }
+      ]
+    },
+    "DynamicStringList": {
+      "description": "Represents a value that can be either a literal array of strings, a path to a string array in the data model, or a function call returning a string array.",
+      "oneOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "$ref": "#/$defs/DataBinding"
+        },
+        {
+          "$ref": "#/$defs/FunctionCall"
+        }
+      ]
+    },
+    "DynamicValue": {
+      "description": "A value that can be a literal, null included, a path, or a function call returning any type. A path that holds nothing reads as null.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array"
+        },
+        {
+          "description": "A literal object. A key starting with a single `@` is reserved for bindings and calls; `@@` writes a literal `@`.",
+          "propertyNames": {
+            "format": "literal-key"
+          },
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/DataBinding"
+        },
+        {
+          "$ref": "#/$defs/FunctionCall"
+        }
+      ]
+    },
+    "Extensions": {
+      "description": "Optional extension metadata. Property names are opaque keys with the same rules as component ids.",
+      "propertyNames": {
+        "format": "opaque-key"
+      },
+      "type": "object"
+    },
+    "FunctionCall": {
+      "description": "Invokes a named function. `@call` names it, and `args` carry what the function defines.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/anyFunction"
+        }
+      ],
+      "properties": {
+        "@call": {
+          "description": "The name of the function to call.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "@call"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "QuantityUnit": {
+      "enum": [
+        "bit",
+        "byte",
+        "nanosecond",
+        "microsecond",
+        "millisecond",
+        "second",
+        "minute",
+        "hour",
+        "day",
+        "week",
+        "celsius",
+        "fahrenheit",
+        "percent",
+        "meter",
+        "kilometer",
+        "centimeter",
+        "millimeter",
+        "inch",
+        "foot",
+        "yard",
+        "mile",
+        "gram",
+        "kilogram",
+        "ounce",
+        "pound",
+        "liter",
+        "milliliter",
+        "gallon",
+        "fluid_ounce",
+        "bit_per_second",
+        "byte_per_second",
+        "kilometer_per_hour",
+        "mile_per_hour",
+        "meter_per_second"
+      ]
+    },
+    "anyComponent": {
+      "discriminator": {
+        "propertyName": "component"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/components/Text"
+        },
+        {
+          "$ref": "#/components/Link"
+        },
+        {
+          "$ref": "#/components/Image"
+        },
+        {
+          "$ref": "#/components/Icon"
+        },
+        {
+          "$ref": "#/components/Video"
+        },
+        {
+          "$ref": "#/components/AudioPlayer"
+        },
+        {
+          "$ref": "#/components/List"
+        },
+        {
+          "$ref": "#/components/FactList"
+        },
+        {
+          "$ref": "#/components/Tabs"
+        },
+        {
+          "$ref": "#/components/Tab"
+        },
+        {
+          "$ref": "#/components/Button"
+        },
+        {
+          "$ref": "#/components/TextInput"
+        },
+        {
+          "$ref": "#/components/BooleanInput"
+        },
+        {
+          "$ref": "#/components/ChoiceInput"
+        },
+        {
+          "$ref": "#/components/NumberInput"
+        },
+        {
+          "$ref": "#/components/DateTimeInput"
+        },
+        {
+          "$ref": "#/components/CodeBlock"
+        },
+        {
+          "$ref": "#/components/Disclosure"
+        },
+        {
+          "$ref": "#/components/Progress"
+        },
+        {
+          "$ref": "#/components/Table"
+        },
+        {
+          "$ref": "#/components/Badge"
+        },
+        {
+          "$ref": "#/components/Callout"
+        },
+        {
+          "$ref": "#/components/Item"
+        },
+        {
+          "$ref": "#/components/Menu"
+        },
+        {
+          "$ref": "#/components/Form"
+        },
+        {
+          "$ref": "#/components/Section"
+        },
+        {
+          "$ref": "#/components/Markdown"
+        },
+        {
+          "$ref": "#/components/FileInput"
+        }
+      ]
+    },
+    "anyFunction": {
+      "oneOf": [
+        {
+          "$ref": "#/functions/required"
+        },
+        {
+          "$ref": "#/functions/regex"
+        },
+        {
+          "$ref": "#/functions/length"
+        },
+        {
+          "$ref": "#/functions/numeric"
+        },
+        {
+          "$ref": "#/functions/email"
+        },
+        {
+          "$ref": "#/functions/format_string"
+        },
+        {
+          "$ref": "#/functions/format_number"
+        },
+        {
+          "$ref": "#/functions/format_currency"
+        },
+        {
+          "$ref": "#/functions/format_date"
+        },
+        {
+          "$ref": "#/functions/format_elapsed"
+        },
+        {
+          "$ref": "#/functions/pluralize"
+        },
+        {
+          "$ref": "#/functions/index"
+        },
+        {
+          "$ref": "#/functions/and"
+        },
+        {
+          "$ref": "#/functions/or"
+        },
+        {
+          "$ref": "#/functions/not"
+        },
+        {
+          "$ref": "#/functions/contains"
+        },
+        {
+          "$ref": "#/functions/eq"
+        },
+        {
+          "$ref": "#/functions/lt"
+        },
+        {
+          "$ref": "#/functions/lte"
+        },
+        {
+          "$ref": "#/functions/gt"
+        },
+        {
+          "$ref": "#/functions/gte"
+        },
+        {
+          "$ref": "#/functions/format_quantity"
+        },
+        {
+          "$ref": "#/functions/if"
+        }
+      ]
+    },
+    "SemanticLevel": {
+      "description": "A status level or an expression resolving to one.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "neutral",
+            "info",
+            "success",
+            "warning",
+            "danger"
+          ]
+        },
+        {
+          "$ref": "#/$defs/DataBinding"
+        },
+        {
+          "$ref": "#/$defs/FunctionCall"
+        }
+      ]
+    },
+    "IconName": {
+      "description": "An icon: a catalog name, or a binding to one. Names describe what the icon means, not how it is drawn. The loading icon may animate according to the renderer and reduced-motion preferences.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "account_circle",
+            "add",
+            "arrow_back",
+            "arrow_forward",
+            "attach_file",
+            "calendar_today",
+            "call",
+            "camera",
+            "check",
+            "close",
+            "delete",
+            "download",
+            "edit",
+            "event",
+            "error",
+            "fast_forward",
+            "favorite",
+            "favorite_off",
+            "folder",
+            "help",
+            "home",
+            "info",
+            "location_on",
+            "loading",
+            "lock",
+            "lock_open",
+            "mail",
+            "menu",
+            "more_vert",
+            "more_horiz",
+            "notifications_off",
+            "notifications",
+            "pause",
+            "payment",
+            "person",
+            "phone",
+            "photo",
+            "play",
+            "print",
+            "refresh",
+            "rewind",
+            "search",
+            "send",
+            "settings",
+            "share",
+            "shopping_cart",
+            "skip_next",
+            "skip_previous",
+            "star",
+            "star_half",
+            "star_off",
+            "stop",
+            "upload",
+            "visibility",
+            "visibility_off",
+            "volume_down",
+            "volume_mute",
+            "volume_off",
+            "volume_up",
+            "warning",
+            "copy",
+            "duplicate",
+            "open_elsewhere",
+            "archive",
+            "link",
+            "save",
+            "filter",
+            "sort",
+            "terminal",
+            "web",
+            "dashboard",
+            "workflow",
+            "ordered_list",
+            "branch",
+            "package",
+            "window",
+            "chip",
+            "sparkles",
+            "columns",
+            "bolt",
+            "key"
+          ]
+        },
+        {
+          "$ref": "#/$defs/DataBinding"
+        }
+      ]
+    },
+    "ActionPresentation": {
+      "description": "How a component that carries an action presents it: shared by Button and the trigger of a Menu. Where the action is mounted decides which of these apply; a renderer may drop the icon or the label to the platform's convention, never the accessible name.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/DynamicString",
+          "description": "The accessible name. Also its visible text, or its hover tooltip when icon_only is true."
+        },
+        "icon": {
+          "$ref": "#/$defs/IconName",
+          "description": "The icon shown with the label."
+        },
+        "icon_only": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show only the icon. Requires icon when true."
+        },
+        "variant": {
+          "type": "string",
+          "default": "default",
+          "enum": [
+            "default",
+            "primary",
+            "borderless",
+            "danger"
+          ],
+          "description": "A hint for the style; a renderer that does not know the value draws the default style. 'primary' indicates the main call-to-action. 'borderless' uses link-like styling. 'danger' indicates an operation with potentially destructive effects; what makes the action safe is `confirm`, never the style."
+        }
+      },
+      "if": {
+        "type": "object",
+        "required": [
+          "icon_only"
+        ],
+        "properties": {
+          "icon_only": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "required": [
+          "icon"
+        ]
+      }
+    },
+    "ActionItems": {
+      "type": "array",
+      "description": "Ordered action references and semantic groups. A group is omitted when none of its actions are visible.",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/Child"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Child"
+                }
+              }
+            },
+            "required": [
+              "actions"
+            ]
+          }
+        ]
+      }
+    },
+    "ActionList": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ActionItems"
+        },
+        {
+          "$ref": "#/$defs/Template"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "id": "form-reveals-a-failing-field-in-an-inactive-tab",
+  "title": "A failed submit opens the tab and disclosure and focuses the field without an edit or action.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FORM-3"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "b": ""
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Form",
+                    "primary_action": "save",
+                    "children": [
+                      "tabs"
+                    ]
+                  },
+                  {
+                    "id": "tabs",
+                    "component": "Tabs",
+                    "children": [
+                      "tabs_tab_0",
+                      "tabs_tab_1"
+                    ]
+                  },
+                  {
+                    "id": "tabs_tab_0",
+                    "component": "Tab",
+                    "title": "Overview",
+                    "children": [
+                      "summary"
+                    ]
+                  },
+                  {
+                    "id": "tabs_tab_1",
+                    "component": "Tab",
+                    "title": "Output",
+                    "children": [
+                      "details"
+                    ]
+                  },
+                  {
+                    "id": "summary",
+                    "component": "Text",
+                    "text": "Configure output"
+                  },
+                  {
+                    "id": "details",
+                    "component": "Disclosure",
+                    "title": "Details",
+                    "children": [
+                      "b"
+                    ]
+                  },
+                  {
+                    "id": "b",
+                    "component": "TextInput",
+                    "label": "Output",
+                    "value": {
+                      "@path": "/b"
+                    },
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "required",
+                          "args": {
+                            "value": {
+                              "@path": "/b"
+                            }
+                          }
+                        },
+                        "message": "Output is required"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "actions_sent": 0,
+        "edits_sent": [],
+        "ui_state": [
+          {
+            "component": "tabs",
+            "state": "selected-tab",
+            "value": 1
+          },
+          {
+            "component": "details",
+            "state": "open",
+            "value": true
+          },
+          {
+            "component": "b",
+            "state": "focus",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/b",
+      "value": "report"
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "actions_sent": 1,
+        "sent_in_order": [
+          {
+            "edit": "/b"
+          },
+          {
+            "action": "save"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -2,8 +2,8 @@
 //! exercised end to end for the two modes that do not need a browser.
 //!
 //! `link` uses the same AFUI-owned shell, proxy isolation, and attention clock
-//! as `afui session serve`, but it fixes that shell to the one session this
-//! delivery created. `session` delivery is the other half of the same call: it
+//! as `afui host serve`, but it fixes that shell to the one session this
+//! delivery created. `hosted` delivery is the other half of the same call: it
 //! registers and binds loopback exactly as `window` does, and simply never
 //! opens a browser or advertises an address.
 //!
@@ -12,15 +12,16 @@
 //! process-global environment variables this file must not share a process
 //! with.
 
-#![cfg(feature = "session")]
+#![cfg(feature = "web")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+#[path = "support/launch.rs"]
+mod launch;
 
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use agent_first_ui::{
-    CONFIG_DIR_ENV, NO_REGISTRY_ENV, Outcome, UiDeliveryMode, UiDeliveryPlan, UiSession,
-};
+use agent_first_ui::{Outcome, UiDeliveryMode, UiDeliveryPlan, UiSession};
 use axum::Router;
 
 fn config_root() -> &'static tempfile::TempDir {
@@ -35,8 +36,10 @@ fn config_root() -> &'static tempfile::TempDir {
         // SAFETY: initialized once before any test in this binary creates an
         // AFUI delivery; every test enters through this helper.
         unsafe {
-            std::env::set_var(CONFIG_DIR_ENV, root.path());
-            std::env::set_var(NO_REGISTRY_ENV, "1");
+            std::env::set_var(
+                agent_first_ui::LAUNCH_FILE_ENV,
+                launch::configuration(root.path()),
+            );
         }
         root
     })
@@ -77,7 +80,7 @@ fn link_delivery_is_refused_at_resolve_with_the_modes_that_are_on_offer() {
         "the refusal must say which delivery was asked for: {message}"
     );
     assert!(
-        message.contains("`window`") && message.contains("`session`"),
+        message.contains("`window`") && message.contains("`hosted`"),
         "the refusal must list what this Provider does offer: {message}"
     );
 }
@@ -120,7 +123,7 @@ async fn session_delivery_registers_and_waits_without_opening_a_window_or_a_link
     let session = UiSession::<u8>::new("console", "terminal").unwrap();
     let completion = session.completion();
 
-    let plan = UiDeliveryPlan::resolve(Some(UiDeliveryMode::Session)).unwrap();
+    let plan = UiDeliveryPlan::resolve(Some(UiDeliveryMode::Hosted)).unwrap();
     let delivering = tokio::spawn(plan.deliver(session, Router::new()));
     tokio::time::sleep(Duration::from_millis(20)).await;
     assert!(completion.complete(3).await);

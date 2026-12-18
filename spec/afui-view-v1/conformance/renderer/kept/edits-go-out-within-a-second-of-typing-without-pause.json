@@ -1,0 +1,140 @@
+{
+  "id": "edits-go-out-within-a-second-of-typing-without-pause",
+  "title": "While the person keeps typing, the latest value is sent a second after the first change, not held until they stop.",
+  "wire": "afui-view",
+  "covers": [
+    "R-EDIT-8"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "form": {
+                    "name": "",
+                    "note": ""
+                  },
+                  "other": ""
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "name",
+                      "note",
+                      "save"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/form/name"
+                    }
+                  },
+                  {
+                    "id": "note",
+                    "component": "TextInput",
+                    "label": "Note",
+                    "value": {
+                      "@path": "/form/note"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/form/name",
+      "value": "a"
+    },
+    {
+      "op": "wait",
+      "ms": 180
+    },
+    {
+      "op": "edit",
+      "path": "/form/name",
+      "value": "ab"
+    },
+    {
+      "op": "wait",
+      "ms": 180
+    },
+    {
+      "op": "edit",
+      "path": "/form/name",
+      "value": "abc"
+    },
+    {
+      "op": "wait",
+      "ms": 180
+    },
+    {
+      "op": "edit",
+      "path": "/form/name",
+      "value": "abcd"
+    },
+    {
+      "op": "wait",
+      "ms": 180
+    },
+    {
+      "op": "edit",
+      "path": "/form/name",
+      "value": "abcde"
+    },
+    {
+      "op": "wait",
+      "ms": 180
+    },
+    {
+      "op": "edit",
+      "path": "/form/name",
+      "value": "abcdef",
+      "expect": {
+        "edits_sent": [
+          {
+            "path": "/form/name",
+            "value": "abcde"
+          }
+        ]
+      }
+    }
+  ]
+}

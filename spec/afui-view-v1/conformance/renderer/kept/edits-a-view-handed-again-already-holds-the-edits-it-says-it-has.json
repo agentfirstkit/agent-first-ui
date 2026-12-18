@@ -1,0 +1,184 @@
+{
+  "id": "edits-a-view-handed-again-already-holds-the-edits-it-says-it-has",
+  "title": "An edit the session says the new view already holds is not laid over it again, so that what the provider has written since stays.",
+  "wire": "afui-view",
+  "covers": [
+    "R-EDIT-11"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "form": {
+                    "name": "",
+                    "note": ""
+                  },
+                  "other": ""
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "name",
+                      "note",
+                      "save"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/form/name"
+                    }
+                  },
+                  {
+                    "id": "note",
+                    "component": "TextInput",
+                    "label": "Note",
+                    "value": {
+                      "@path": "/form/note"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/form/name",
+      "value": "Ada"
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "edits_sent": [
+          {
+            "path": "/form/name",
+            "value": "Ada",
+            "revision": 0
+          }
+        ],
+        "actions_sent": 1
+      }
+    },
+    {
+      "op": "restart"
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 2,
+          "edits": 1,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "form": {
+                    "name": "Provider after",
+                    "note": ""
+                  },
+                  "other": ""
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "name",
+                      "note",
+                      "save"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/form/name"
+                    }
+                  },
+                  {
+                    "id": "note",
+                    "component": "TextInput",
+                    "label": "Note",
+                    "value": {
+                      "@path": "/form/note"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/form/name",
+            "value": "Provider after"
+          }
+        ]
+      }
+    }
+  ]
+}

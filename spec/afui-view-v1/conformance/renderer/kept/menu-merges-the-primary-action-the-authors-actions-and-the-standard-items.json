@@ -1,0 +1,424 @@
+{
+  "id": "menu-merges-the-primary-action-the-authors-actions-and-the-standard-items",
+  "title": "The menu of an entry is the primary action, its other ways of opening, the author's actions, a divider and the standard items, in that order, from the more button, the context menu and the keyboard.",
+  "wire": "afui-view",
+  "covers": [
+    "R-MENU-1"
+  ],
+  "host": {
+    "panel": "main",
+    "reads_focus": [
+      "inspector:item"
+    ],
+    "requests_focus": [
+      "inspector:item"
+    ],
+    "dispositions": {
+      "inspector:item": [
+        "new",
+        "background"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "items": [
+                    {
+                      "id": "a",
+                      "name": "Alpha",
+                      "note": "First"
+                    },
+                    {
+                      "id": "b",
+                      "name": "Beta"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/items"
+                      },
+                      "component": "row"
+                    }
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/name"
+                    },
+                    "description": {
+                      "@item": "/note"
+                    },
+                    "primary_action": "open",
+                    "actions": [
+                      {
+                        "actions": [
+                          "rename"
+                        ]
+                      },
+                      {
+                        "actions": [
+                          "remove"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "open",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": {
+                            "@item": "/id"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "rename",
+                    "component": "Button",
+                    "label": "Rename",
+                    "action": {
+                      "event": {
+                        "name": "rename",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "remove",
+                    "component": "Button",
+                    "label": "Remove",
+                    "action": {
+                      "event": {
+                        "name": "remove",
+                        "context": {}
+                      }
+                    },
+                    "variant": "danger"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "instance": "/items/0",
+      "via": "button",
+      "expect": {
+        "menu_items": [
+          "Open",
+          "Open separately",
+          "Open in the background",
+          "-",
+          "Rename",
+          "-",
+          "Remove",
+          "-",
+          "Copy"
+        ]
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "instance": "/items/0",
+      "via": "contextmenu",
+      "expect": {
+        "menu_items": [
+          "Open",
+          "Open separately",
+          "Open in the background",
+          "-",
+          "Rename",
+          "-",
+          "Remove",
+          "-",
+          "Copy"
+        ]
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "instance": "/items/0",
+      "via": "keyboard",
+      "expect": {
+        "menu_items": [
+          "Open",
+          "Open separately",
+          "Open in the background",
+          "-",
+          "Rename",
+          "-",
+          "Remove",
+          "-",
+          "Copy"
+        ]
+      }
+    },
+    {
+      "op": "host",
+      "dispositions": {
+        "inspector:item": [
+          "new"
+        ]
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "instance": "/items/0",
+      "via": "button",
+      "expect": {
+        "menu_items": [
+          "Open",
+          "Open separately",
+          "-",
+          "Rename",
+          "-",
+          "Remove",
+          "-",
+          "Copy"
+        ]
+      }
+    },
+    {
+      "op": "host",
+      "dispositions": {}
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "instance": "/items/0",
+      "via": "button",
+      "expect": {
+        "menu_items": [
+          "Open",
+          "-",
+          "Rename",
+          "-",
+          "Remove",
+          "-",
+          "Copy"
+        ]
+      }
+    },
+    {
+      "op": "menu-choose",
+      "item": "Open",
+      "expect": {
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          }
+        ],
+        "actions_sent": 0
+      }
+    },
+    {
+      "op": "answer-focus",
+      "accepted": true
+    },
+    {
+      "op": "host",
+      "dispositions": {
+        "inspector:item": [
+          "new",
+          "background"
+        ]
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "instance": "/items/1",
+      "via": "button"
+    },
+    {
+      "op": "menu-choose",
+      "item": "Open in the background",
+      "expect": {
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          },
+          {
+            "values": {
+              "inspector:item": "b"
+            },
+            "panel": "main",
+            "disposition": "background"
+          }
+        ]
+      }
+    },
+    {
+      "op": "answer-focus",
+      "accepted": true
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 1,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "items": [
+                    {
+                      "id": "a",
+                      "name": "Alpha",
+                      "note": "First"
+                    },
+                    {
+                      "id": "b",
+                      "name": "Beta"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/items"
+                      },
+                      "component": "row"
+                    }
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/name"
+                    },
+                    "description": {
+                      "@item": "/note"
+                    },
+                    "primary_action": "open",
+                    "actions": [
+                      {
+                        "actions": [
+                          "rename"
+                        ]
+                      },
+                      {
+                        "actions": [
+                          "remove"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "open",
+                    "component": "Button",
+                    "label": "Run",
+                    "action": {
+                      "event": {
+                        "name": "run",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "rename",
+                    "component": "Button",
+                    "label": "Rename",
+                    "action": {
+                      "event": {
+                        "name": "rename",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "remove",
+                    "component": "Button",
+                    "label": "Remove",
+                    "action": {
+                      "event": {
+                        "name": "remove",
+                        "context": {}
+                      }
+                    },
+                    "variant": "danger"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "menu",
+      "component": "row",
+      "instance": "/items/0",
+      "via": "button",
+      "expect": {
+        "menu_items": [
+          "Run",
+          "-",
+          "Rename",
+          "-",
+          "Remove",
+          "-",
+          "Copy"
+        ]
+      }
+    }
+  ]
+}

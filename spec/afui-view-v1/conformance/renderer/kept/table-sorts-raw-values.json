@@ -1,0 +1,309 @@
+{
+  "id": "table-sorts-raw-values",
+  "title": "A table sorts by the raw values, numbers by magnitude, timestamps by instant, strings in natural order, nulls last in both directions, ties in original order.",
+  "wire": "afui-view",
+  "covers": [
+    "R-TABLE-1",
+    "R-TABLE-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "t1",
+                      "t2",
+                      "t3"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "t1",
+                    "component": "Table",
+                    "columns": [
+                      {
+                        "key": "id",
+                        "label": "ID"
+                      },
+                      {
+                        "key": "n",
+                        "label": "N"
+                      }
+                    ],
+                    "rows": [
+                      {
+                        "id": "a",
+                        "n": 10
+                      },
+                      {
+                        "id": "b",
+                        "n": 9
+                      },
+                      {
+                        "id": "c",
+                        "n": 100
+                      },
+                      {
+                        "id": "d",
+                        "n": null
+                      },
+                      {
+                        "id": "e"
+                      },
+                      {
+                        "id": "f",
+                        "n": 9
+                      }
+                    ],
+                    "row_key": "id"
+                  },
+                  {
+                    "id": "t2",
+                    "component": "Table",
+                    "columns": [
+                      {
+                        "key": "s",
+                        "label": "S"
+                      }
+                    ],
+                    "rows": [
+                      {
+                        "id": "p",
+                        "s": "item 10"
+                      },
+                      {
+                        "id": "q",
+                        "s": "9"
+                      },
+                      {
+                        "id": "r",
+                        "s": "item 2"
+                      },
+                      {
+                        "id": "u",
+                        "s": "10"
+                      },
+                      {
+                        "id": "v"
+                      }
+                    ],
+                    "row_key": "id"
+                  },
+                  {
+                    "id": "t3",
+                    "component": "Table",
+                    "columns": [
+                      {
+                        "key": "at",
+                        "label": "At"
+                      }
+                    ],
+                    "rows": [
+                      {
+                        "id": "w",
+                        "at": "2026-01-01T12:00:00+02:00"
+                      },
+                      {
+                        "id": "x",
+                        "at": "2026-01-01T11:00:00Z"
+                      },
+                      {
+                        "id": "y",
+                        "at": "2026-01-01T10:30:00Z"
+                      }
+                    ],
+                    "row_key": "id"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "table_rows": [
+          {
+            "component": "t1",
+            "row_keys": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e",
+              "f"
+            ]
+          },
+          {
+            "component": "t2",
+            "row_keys": [
+              "p",
+              "q",
+              "r",
+              "u",
+              "v"
+            ]
+          },
+          {
+            "component": "t3",
+            "row_keys": [
+              "w",
+              "x",
+              "y"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "t1",
+      "state": "sort",
+      "value": {
+        "key": "n",
+        "direction": "ascending"
+      },
+      "expect": {
+        "table_rows": [
+          {
+            "component": "t1",
+            "row_keys": [
+              "b",
+              "f",
+              "a",
+              "c",
+              "d",
+              "e"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "t1",
+      "state": "sort",
+      "value": {
+        "key": "n",
+        "direction": "descending"
+      },
+      "expect": {
+        "table_rows": [
+          {
+            "component": "t1",
+            "row_keys": [
+              "c",
+              "a",
+              "b",
+              "f",
+              "d",
+              "e"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "t1",
+      "state": "sort",
+      "value": null,
+      "expect": {
+        "table_rows": [
+          {
+            "component": "t1",
+            "row_keys": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e",
+              "f"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "t2",
+      "state": "sort",
+      "value": {
+        "key": "s",
+        "direction": "ascending"
+      },
+      "expect": {
+        "table_rows": [
+          {
+            "component": "t2",
+            "row_keys": [
+              "q",
+              "u",
+              "r",
+              "p",
+              "v"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "t3",
+      "state": "sort",
+      "value": {
+        "key": "at",
+        "direction": "ascending"
+      },
+      "expect": {
+        "table_rows": [
+          {
+            "component": "t3",
+            "row_keys": [
+              "w",
+              "y",
+              "x"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "t3",
+      "state": "sort",
+      "value": {
+        "key": "at",
+        "direction": "descending"
+      },
+      "expect": {
+        "table_rows": [
+          {
+            "component": "t3",
+            "row_keys": [
+              "x",
+              "y",
+              "w"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

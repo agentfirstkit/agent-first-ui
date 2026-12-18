@@ -1,0 +1,221 @@
+{
+  "id": "null-and-absence-read-alike",
+  "title": "A path that holds nothing reads as a null: a condition shows a component only while an optional value is set, the same for a value that was never written, one written as null and one removed, and a null placed into text shows nothing.",
+  "wire": "afui-view",
+  "covers": [
+    "R-DATA-3"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "label": "Finished"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "finished",
+                      "pending",
+                      "summary"
+                    ],
+                    "title": "Run"
+                  },
+                  {
+                    "id": "finished",
+                    "component": "Text",
+                    "text": "Finished",
+                    "visible": {
+                      "@call": "not",
+                      "args": {
+                        "value": {
+                          "@call": "eq",
+                          "args": {
+                            "left": {
+                              "@path": "/finished_at"
+                            },
+                            "right": null
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "pending",
+                    "component": "Text",
+                    "text": "Pending",
+                    "visible": {
+                      "@call": "eq",
+                      "args": {
+                        "left": {
+                          "@path": "/finished_at"
+                        },
+                        "right": null
+                      }
+                    }
+                  },
+                  {
+                    "id": "summary",
+                    "component": "Text",
+                    "text": {
+                      "@call": "format_string",
+                      "args": {
+                        "value": "[{finished_at}|{equal}]",
+                        "with": {
+                          "finished_at": {
+                            "@path": "/finished_at"
+                          },
+                          "equal": {
+                            "@call": "eq",
+                            "args": {
+                              "left": null,
+                              "right": ""
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "finished",
+            "visible": false
+          },
+          {
+            "component": "pending",
+            "visible": true
+          }
+        ],
+        "text": [
+          {
+            "component": "summary",
+            "text": "[|false]"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/finished_at",
+          "value": "2026-01-01T00:00:00Z",
+          "revision": 1
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "finished",
+            "visible": true
+          },
+          {
+            "component": "pending",
+            "visible": false
+          }
+        ],
+        "text": [
+          {
+            "component": "summary",
+            "text": "[2026-01-01T00:00:00Z|false]"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/finished_at",
+          "value": null,
+          "revision": 2
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "finished",
+            "visible": false
+          },
+          {
+            "component": "pending",
+            "visible": true
+          }
+        ],
+        "text": [
+          {
+            "component": "summary",
+            "text": "[|false]"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/finished_at",
+          "value": "2026-01-02T00:00:00Z",
+          "revision": 3
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "finished",
+            "visible": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "remove": [
+            "/finished_at"
+          ],
+          "revision": 4
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "finished",
+            "visible": false
+          },
+          {
+            "component": "pending",
+            "visible": true
+          }
+        ]
+      }
+    }
+  ]
+}

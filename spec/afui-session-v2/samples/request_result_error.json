@@ -1,0 +1,21 @@
+[
+  {
+    "kind": "request_result",
+    "request_result": {
+      "error": {
+        "class": "conflict",
+        "code": "inspector_item_busy",
+        "details": {
+          "data": "7b22686f6c646572223a22636f6e736f6c65227d",
+          "encoding": "json"
+        },
+        "hint": "again",
+        "message": "the item is being edited",
+        "retry_after_ms": 1500,
+        "retryable": true
+      },
+      "kind": "error",
+      "request_id": "r-1"
+    }
+  }
+]

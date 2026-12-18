@@ -1,0 +1,178 @@
+{
+  "id": "edits-an-edit-not-yet-sent-stays-with-its-row-when-an-earlier-row-is-removed",
+  "title": "When the provider removes a row before the one a person is editing, and the edit has not gone out yet, the draft stays with its row, the row after it is empty, and what reads the second row reads the row that is second now.",
+  "wire": "afui-view",
+  "covers": [
+    "R-EDIT-9",
+    "R-DATA-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 1,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "rows": [
+                    {
+                      "id": "A"
+                    },
+                    {
+                      "id": "B"
+                    },
+                    {
+                      "id": "C"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "title": "Rows",
+                    "children": [
+                      "list",
+                      "second",
+                      "note",
+                      "save"
+                    ]
+                  },
+                  {
+                    "id": "list",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/rows"
+                      },
+                      "component": "row"
+                    }
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/id"
+                    }
+                  },
+                  {
+                    "id": "second",
+                    "component": "Text",
+                    "text": {
+                      "@path": "/rows/1/id"
+                    }
+                  },
+                  {
+                    "id": "note",
+                    "component": "TextInput",
+                    "label": "Note of the second row",
+                    "value": {
+                      "@path": "/rows/1/note"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/rows/1/note",
+      "value": "draft"
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "remove": [
+            "/rows/0"
+          ],
+          "revision": 2
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/rows/0",
+            "value": {
+              "id": "B",
+              "note": "draft"
+            }
+          },
+          {
+            "path": "/rows/1",
+            "value": {
+              "id": "C"
+            }
+          },
+          {
+            "path": "/rows/2",
+            "absent": true
+          }
+        ],
+        "text": [
+          {
+            "component": "second",
+            "text": "C"
+          },
+          {
+            "component": "note",
+            "text": ""
+          },
+          {
+            "component": "row",
+            "instance": "/rows/0",
+            "text": "B"
+          }
+        ],
+        "instances": [
+          {
+            "component": "row",
+            "count": 2
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "edits_sent": [
+          {
+            "path": "/rows/0/note",
+            "value": "draft",
+            "revision": 2
+          }
+        ],
+        "actions_sent": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,309 @@
+{
+  "id": "ui-state-kept-across-replacement",
+  "title": "Local UI state survives a replacement for every component that is still there.",
+  "wire": "afui-view",
+  "covers": [
+    "R-UISTATE-3"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "d",
+                      "tabs",
+                      "tbl"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "d",
+                    "component": "Disclosure",
+                    "title": "Details",
+                    "children": [
+                      "dtext"
+                    ]
+                  },
+                  {
+                    "id": "dtext",
+                    "component": "Text",
+                    "text": "Hidden body"
+                  },
+                  {
+                    "id": "tabs",
+                    "component": "Tabs",
+                    "children": [
+                      "tabs_tab_0",
+                      "tabs_tab_1"
+                    ]
+                  },
+                  {
+                    "id": "tabs_tab_0",
+                    "component": "Tab",
+                    "title": "One",
+                    "children": [
+                      "p1"
+                    ]
+                  },
+                  {
+                    "id": "tabs_tab_1",
+                    "component": "Tab",
+                    "title": "Two",
+                    "children": [
+                      "p2"
+                    ]
+                  },
+                  {
+                    "id": "p1",
+                    "component": "Text",
+                    "text": "First"
+                  },
+                  {
+                    "id": "p2",
+                    "component": "Text",
+                    "text": "Second"
+                  },
+                  {
+                    "id": "tbl",
+                    "component": "Table",
+                    "columns": [
+                      {
+                        "key": "n",
+                        "label": "N"
+                      }
+                    ],
+                    "rows": [
+                      {
+                        "id": "a",
+                        "n": 3
+                      },
+                      {
+                        "id": "b",
+                        "n": 1
+                      },
+                      {
+                        "id": "c",
+                        "n": 2
+                      }
+                    ],
+                    "row_key": "id"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "d",
+      "state": "open",
+      "value": true,
+      "expect": {
+        "ui_state": [
+          {
+            "component": "d",
+            "state": "open",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "tabs",
+      "state": "selected-tab",
+      "value": 1,
+      "expect": {
+        "ui_state": [
+          {
+            "component": "tabs",
+            "state": "selected-tab",
+            "value": 1
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "tbl",
+      "state": "sort",
+      "value": {
+        "key": "n",
+        "direction": "descending"
+      },
+      "expect": {
+        "table_rows": [
+          {
+            "component": "tbl",
+            "row_keys": [
+              "a",
+              "c",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "restart"
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "d",
+                      "tabs",
+                      "tbl"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "d",
+                    "component": "Disclosure",
+                    "title": "Details",
+                    "children": [
+                      "dtext"
+                    ]
+                  },
+                  {
+                    "id": "dtext",
+                    "component": "Text",
+                    "text": "Hidden body"
+                  },
+                  {
+                    "id": "tabs",
+                    "component": "Tabs",
+                    "children": [
+                      "tabs_tab_0",
+                      "tabs_tab_1"
+                    ]
+                  },
+                  {
+                    "id": "tabs_tab_0",
+                    "component": "Tab",
+                    "title": "One",
+                    "children": [
+                      "p1"
+                    ]
+                  },
+                  {
+                    "id": "tabs_tab_1",
+                    "component": "Tab",
+                    "title": "Two",
+                    "children": [
+                      "p2"
+                    ]
+                  },
+                  {
+                    "id": "p1",
+                    "component": "Text",
+                    "text": "First"
+                  },
+                  {
+                    "id": "p2",
+                    "component": "Text",
+                    "text": "Second"
+                  },
+                  {
+                    "id": "tbl",
+                    "component": "Table",
+                    "columns": [
+                      {
+                        "key": "n",
+                        "label": "N"
+                      }
+                    ],
+                    "rows": [
+                      {
+                        "id": "a",
+                        "n": 3
+                      },
+                      {
+                        "id": "b",
+                        "n": 1
+                      },
+                      {
+                        "id": "c",
+                        "n": 2
+                      }
+                    ],
+                    "row_key": "id"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "ui_state": [
+          {
+            "component": "d",
+            "state": "open",
+            "value": true
+          },
+          {
+            "component": "tabs",
+            "state": "selected-tab",
+            "value": 1
+          },
+          {
+            "component": "tbl",
+            "state": "sort",
+            "value": {
+              "key": "n",
+              "direction": "descending"
+            }
+          }
+        ],
+        "table_rows": [
+          {
+            "component": "tbl",
+            "row_keys": [
+              "a",
+              "c",
+              "b"
+            ]
+          }
+        ],
+        "displayed": true
+      }
+    }
+  ]
+}

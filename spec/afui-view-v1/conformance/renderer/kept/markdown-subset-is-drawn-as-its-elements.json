@@ -1,0 +1,137 @@
+{
+  "id": "markdown-subset-is-drawn-as-its-elements",
+  "title": "A Markdown shows paragraphs, emphasis, inline code, links, lists, quotes, code blocks and headings, follows a change of its text, and shows no text for a missing one.",
+  "wire": "afui-view",
+  "covers": [
+    "R-MARKDOWN-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "notes": "# Title\n\nSome *emphasis*, **strong**, `code` and a [link](https://example.net/ \"tip\").\n\nfirst  \nsecond"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Form",
+                    "children": [
+                      "md"
+                    ]
+                  },
+                  {
+                    "id": "md",
+                    "component": "Markdown",
+                    "text": {
+                      "@path": "/notes"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "markdown": [
+          {
+            "component": "md",
+            "structure": "<h2>Title</h2><p>Some <em>emphasis</em>, <strong>strong</strong>, <code>code</code> and a <a href=\"https://example.net/\">link</a>.</p><p>first<br>second</p>"
+          }
+        ],
+        "reports": []
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/notes",
+          "value": "- one\n- two\n  - nested\n\n3. three\n4. four",
+          "revision": 1
+        }
+      },
+      "expect": {
+        "markdown": [
+          {
+            "component": "md",
+            "structure": "<ul><li>one</li><li>two<ul><li>nested</li></ul></li></ul><ol start=\"3\"><li>three</li><li>four</li></ol>"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/notes",
+          "value": "> quoted *text*\n\n```js\nx < y\n```\n\n    indented",
+          "revision": 2
+        }
+      },
+      "expect": {
+        "markdown": [
+          {
+            "component": "md",
+            "structure": "<blockquote><p>quoted <em>text</em></p></blockquote><pre><code language=\"js\">x &lt; y</code></pre><pre><code>indented</code></pre>"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/notes",
+          "value": "snake_case_word and _under_ and __strong__ and *a **b** c*",
+          "revision": 3
+        }
+      },
+      "expect": {
+        "markdown": [
+          {
+            "component": "md",
+            "structure": "<p>snake_case_word and <em>under</em> and <strong>strong</strong> and <em>a <strong>b</strong> c</em></p>"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/notes",
+          "value": null,
+          "revision": 4
+        }
+      },
+      "expect": {
+        "markdown": [
+          {
+            "component": "md",
+            "structure": ""
+          }
+        ],
+        "reports": []
+      }
+    }
+  ]
+}

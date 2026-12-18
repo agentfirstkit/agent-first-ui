@@ -1,115 +1,56 @@
 [package]
 name = "agent-first-ui"
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
-rust-version = "1.98"
-description = "Let your AI agent hand you a real interface when a step needs a person — a window opens, values can stay live in both directions, and the session ends with one typed outcome."
+rust-version = "1.100"
+description = "When an agent needs a person, AFUI gives it a place to put them: an interface the agent describes by meaning — questions, choices, forms, tables, actions — never by markup or styling, drawn by a renderer that owns the look, in an isolated session where both sides act and see each other's changes live, for as long as the work lasts."
 license = "MIT"
 repository = "https://github.com/agentfirstkit/agent-first-ui"
 readme = "README.md"
 include = [
     "src/bin/**",
     "src/**",
+    "examples/inspector.rs",
+    "examples/app-icon.svg",
     "skills/**",
     "scripts/**",
+    "tests/support/provider.rs",
+    # The contracts with their conformance material: what a renderer, a host or
+    # a script Provider written in another language implements and checks itself
+    # against.
+    "spec/**",
     "build.rs",
     "Cargo.toml",
-    "README.md",
-    "LICENSE",
+    "/README.md",
+    "/docs/*.md",
+    "/docs/components/README.md",
+    "/docs/json/README.md",
+    "/LICENSE",
     "clippy.toml",
 ]
 
-# Tiers, because a Provider that hosts no UI session still has a frontend to
-# keep honest.
-#
-# The featureless build is the markup guard plus frontend discovery, the trust
-# gate and the per-file overlay: reading files off disk and refusing some of
-# them. It costs serde, blake3, walkdir and dirs, and no server at all. That tier
-# exists for the build that has a frontend but no port: a Provider whose human
-# UI is itself an optional feature still has to refuse a smuggled `<script>` in
-# the build where that UI is compiled out. Without this tier the only way to
-# share the guard was to drag axum and tokio into a build that has neither.
-#
-# `page` is the same idea one step further: turning a frontend's files into a
-# rendered page still costs no port and no credential, only a template engine.
-# It is orthogonal to `session` rather than layered under it, so the build
-# that only has to prove its templates render and check out — no server, no
-# window — pays for minijinja and nothing session brings with it.
+# View, Theme and the Provider contract are always available.
 [features]
-default = ["session"]
-# Everything that hands a UI to a person: the session, its host, its credential,
-# its security policy, the cross-process registry, the browser window, the
-# `assets/` route a frontend's static files are served from, and the remote-view
-# shell and proxy. This is what a Provider needs, and what the `afui` binary is
-# built from — the same set a default `cargo install` and a release package
-# get, so `afui session serve` is never missing from one of them.
-session = [
-    "cli",
-    "dep:agent-first-data",
-    "dep:axum",
-    "dep:cap-fs-ext",
-    "dep:cap-std",
-    "dep:getrandom",
-    "dep:hex",
-    "dep:hyper",
-    "dep:hyper-util",
-    "dep:libc",
-    "dep:minijinja",
-    "dep:subtle",
-    "dep:tempfile",
-    "dep:tokio",
-    "dep:tower",
-    "tokio/io-util",
-    "tokio/macros",
-    "tokio/net",
-    "tokio/process",
-    "tokio/rt-multi-thread",
-    "tokio/signal",
-    "tokio/sync",
-    "tokio/time",
+default = ["template", "web", "cli"]
+template = [
+    "dep:minijinja", "agent-first-data/schemars", "agent-first-data/yaml", "agent-first-data/toml",
 ]
-# Declaring the delivery flag on a command line and reading it back.
-#
-# Its own tier below `session` because a Provider's CLI surface does not
-# change when its UI is compiled out: the same binary that can be built
-# without a window still has to declare the same flags, so an agent reading
-# `--help` sees one contract rather than one per build. Costs afdata's CLI
-# types and nothing else — no server, no browser, no registry.
-cli = ["dep:agent-first-data"]
+web = [
+    "dep:axum", "dep:base64", "dep:futures-util",
+    "dep:hex", "dep:hyper", "dep:hyper-util", "dep:prost", "dep:subtle", "dep:tempfile",
+    "dep:tokio", "dep:tokio-util", "dep:tower", "dep:yawc", "yawc/axum",
+    "tokio/fs", "tokio/io-util", "tokio/macros", "tokio/net", "tokio/process",
+    "tokio/rt-multi-thread", "tokio/signal", "tokio/sync", "tokio/time", "tokio-util/io",
+]
+cli = [
+    "agent-first-data/cli", "agent-first-data/skill-admin", "agent-first-data/yaml",
+    "agent-first-data/toml", "dep:tempfile",
+]
 
-# The template environment policy, render, rendered-markup guard, and
-# element/runtime-marker contract check every Provider page goes through —
-# see `src/page.rs`. Independent of `session`: assembling a page this way
-# never binds a port or mints a credential.
-page = ["dep:minijinja"]
-# What a Provider's own tests need in order to test *through* AFUI: a frontend
-# on disk and trusted, a browser that does not open, an attention policy, a
-# registry to wait on, and a client for AFUI's real session runtime. Not in the
-# default set and never in a release binary — a consumer adds it under
-# `[dev-dependencies]`.
-#
-# It exists because a test that reimplements AFUI's trust fingerprint or its
-# WebSocket envelope holds a copy of AFUI internals. Such a copy agrees with AFUI right up
-# until AFUI changes, then fail a domain test for a reason that test is not
-# about.
-test-support = [
-    "session",
-    "dep:futures-util",
-    "dep:tokio-tungstenite",
-]
-# Cargo discovers src/bin/afui.rs without being told. The release pipeline does
-# not: it reads this table to learn what a release ships, deriving the archive
-# name, the Homebrew formula, and the Scoop manifest from bin.0.name, and it
-# skips the packaging step entirely when the table is absent. Naming the target
-# here is what makes the CLI installable rather than merely buildable.
-#
-# `required-features` is what lets `--no-default-features` mean the guard tier
-# rather than a compile error: the CLI lists sessions and opens windows, so a
-# build without them has no binary to produce.
 [[bin]]
 name = "afui"
 path = "src/bin/afui.rs"
-required-features = ["session"]
+required-features = ["template", "web", "cli"]
 
 [dependencies]
 # The CLI's argument parsing, event stream and skill installer. Only the binary
@@ -117,16 +58,14 @@ required-features = ["session"]
 # `file+FORMAT:` value source is part of the CLI contract: a build that refused
 # `file+toml:` for want of a parser would make the source a lottery. The YAML
 # parser already arrives with `skill-admin`.
-agent-first-data = { version = "0.36.1", default-features = false, features = ["cli", "skill-admin", "yaml", "toml"], optional = true }
-# A `provider_id` and a `ui_kind` are path segments in a frontend directory
-# before they are anything else, so the grammar is checked in the guard tier.
-agent-first-slug = { version = "0.9.0", default-features = false }
-axum = { version = "0.8", features = ["ws"], optional = true }
-cap-fs-ext = { version = "4.0.3", optional = true }
-cap-std = { version = "4.0.3", optional = true }
+agent-first-data = { version = "0.43.0", default-features = false }
+axum = { version = "0.8", optional = true }
+base64 = { version = "0.23", optional = true }
 blake3 = "1"
+bytes = { version = "1", features = ["serde"] }
+event-listener = "5"
 dirs = "7"
-getrandom = { version = "0.4", optional = true }
+getrandom = "0.4"
 hex = { version = "0.4", optional = true }
 futures-util = { version = "0.3", default-features = false, optional = true }
 # The reverse proxy speaks HTTP itself rather than through a pooling client:
@@ -138,9 +77,15 @@ hyper-util = { version = "0.1", features = ["tokio"], optional = true }
 # The shell page is a template, not a Rust string, because a person has to be
 # able to replace it — the same engine a Provider page is rendered with, so a
 # frontend override for this crate's own page is written the same way.
-minijinja = { version = "3", features = ["serde"], optional = true }
+minijinja = { version = "3", features = ["serde", "json"], optional = true }
+schemars = { version = "1.2", default-features = false, features = ["derive", "std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Names the field a theme document got wrong.
+serde_path_to_error = "0.1"
+# Derives a whole palette from the few colours a theme pins.
+perceive-color = "0.1.1"
+prost = { version = "0.14", optional = true }
 # Browser-grade parsing keeps the script guard and UiPage's structural
 # contracts aligned with what a browser actually sees.  No selector API is
 # needed here, and disabling the default CLI/error features keeps this in the
@@ -152,22 +97,38 @@ tempfile = { version = "3", optional = true }
 # routes, which `Router::layer` (post-routing) cannot do.
 tower = { version = "0.5", optional = true }
 tokio = { version = "1", optional = true }
-# A Provider's integration test should drive AFUI's real runtime without
-# carrying its own WebSocket framing or a private copy of the AFUI envelope.
-# Kept behind `test-support`, so this client stack never reaches a release
-# binary.
-tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"], optional = true }
-walkdir = "2"
+tokio-util = { version = "0.7", features = ["codec"], optional = true }
+# Every WebSocket call lives in `src/socket.rs`; swapping the library means
+# changing that one file. Compression is permessage-deflate with context
+# takeover.
+yawc = { version = "0.5", default-features = false, optional = true }
+# Directory handles: a pack is walked, and every pack or page file opened,
+# through a directory that is already open and never through a symlink.
+walkdir = "3"
+percent-encoding = "2"
+url = "2"
 
-# One question std cannot ask: does the process that announced this session
-# still exist? A session AFUI serves answers it with its own socket, but a
-# session that only names an upstream is announced by one process and served by
-# another, so `kill(pid, 0)` is what stops a crashed announcer leaving a listing
-# behind. The registry is a `session` affordance, so this arrives with it.
+# What std cannot say on its own. Every build opens pack files with
+# `O_NOFOLLOW | O_NONBLOCK`. A session also asks whether the process that
+# announced it still exists: a session that only names an upstream is announced
+# by one process and served by another, so `kill(pid, 0)` is what stops a
+# crashed announcer leaving a listing behind.
 [target.'cfg(unix)'.dependencies]
-libc = { version = "0.2", optional = true }
+libc = "0.2"
+
+# The Windows counterpart of `O_NOFOLLOW`: `FILE_FLAG_OPEN_REPARSE_POINT` opens
+# a link as itself, so it can be refused instead of followed.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", features = ["Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
+syn = { version = "3", features = ["full"] }
+jsonschema = { version = "0.66", default-features = false }
+# Wire-schema generation check: the checked-in generated code must match the
+# `.proto`, with no `protoc` involved.
+prost-build = "0.14"
+protox = "0.10"
+prost-reflect = "0.16"
 # `SinkExt`/`StreamExt` on a WebSocket stream. Nothing in the library polls one.
 futures-util = { version = "0.3", default-features = false }
 # The lifetime tests drive a real request against a served session; the library
@@ -177,15 +138,47 @@ tokio = { version = "1", features = ["io-util", "test-util"] }
 # Proving the proxy streams needs a body that is deliberately not finished yet,
 # which is a channel behind an Axum response.
 tokio-stream = "0.1"
+# The renderer conformance manifest names every case by the hash of its bytes.
+sha2 = "0.11"
 # A real WebSocket on both sides of the proxy. The proxy relays an upgraded
 # connection without understanding it, so what has to be proven is that a real
 # implementation still works through it — masking, framing and close included.
 # Asserting a `101` would have tested none of that.
-tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+yawc = { version = "0.5", default-features = false, features = ["axum"] }
+# Every identifier is a filesystem and URL path segment by construction; the
+# identifier tests hold the grammar to the slug library's own judgement.
+# A request's image files are read off disk, so its tests need some.
+tempfile = "3"
+# Tests fetch pages and JSON from served sessions; the library never does.
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
+# The tests drive HTTP/1.1 servers, including WebSocket upgrades.
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["service"] }
 
 [lints.clippy]
+uninlined_format_args = "warn"
 unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
+
+[[example]]
+name = "inspector"
+required-features = ["web", "cli"]
+
+[[example]]
+name = "theme_generate"
+
+[[example]]
+name = "schema_generate"
+required-features = ["template", "web", "cli"]
+
+# Shipped binaries: whole-program LTO and a single codegen unit let the linker
+# drop unused code across crates, and stripping removes the symbol table.
+# Panics still report their message and file:line; unwinding stays on so Drop
+# guards (temporary files, atomic-write rollback) run during a panic.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true

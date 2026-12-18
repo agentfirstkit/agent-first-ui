@@ -1,0 +1,209 @@
+{
+  "id": "catalog-structured",
+  "title": "Table, CodeBlock, Progress and Disclosure are drawn with every property the catalog gives them.",
+  "wire": "afui-view",
+  "covers": [
+    "R-CATALOG-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "rows": [
+                    {
+                      "id": "a",
+                      "n": 2
+                    },
+                    {
+                      "id": "b",
+                      "n": 1
+                    }
+                  ],
+                  "selected": null,
+                  "sort": null,
+                  "open": false
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "tbl",
+                      "code",
+                      "bar",
+                      "more"
+                    ],
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "root",
+                      "description": "root described"
+                    },
+                    "title": "Content"
+                  },
+                  {
+                    "id": "tbl",
+                    "component": "Table",
+                    "caption": "Inventory",
+                    "empty_text": "Nothing here",
+                    "row_key": "id",
+                    "rows": {
+                      "@path": "/rows"
+                    },
+                    "selection": {
+                      "@path": "/selected"
+                    },
+                    "sort": {
+                      "@path": "/sort"
+                    },
+                    "columns": [
+                      {
+                        "key": "id",
+                        "label": "ID",
+                        "align": "center",
+                        "monospace": true,
+                        "sortable": false
+                      },
+                      {
+                        "key": "n",
+                        "label": "Count",
+                        "align": "end",
+                        "text": {
+                          "@item": "/n"
+                        }
+                      }
+                    ],
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "tbl",
+                      "description": "tbl described"
+                    }
+                  },
+                  {
+                    "id": "code",
+                    "component": "CodeBlock",
+                    "code": "x = 1",
+                    "language": "python",
+                    "label": "Snippet",
+                    "wrap": true,
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "code",
+                      "description": "code described"
+                    }
+                  },
+                  {
+                    "id": "bar",
+                    "component": "Progress",
+                    "value": 3,
+                    "max": 4,
+                    "label": "Steps",
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "bar",
+                      "description": "bar described"
+                    }
+                  },
+                  {
+                    "id": "more",
+                    "component": "Disclosure",
+                    "title": "More",
+                    "description": "The rest",
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "more",
+                      "description": "more described"
+                    },
+                    "children": [
+                      "body"
+                    ]
+                  },
+                  {
+                    "id": "body",
+                    "component": "Text",
+                    "text": "The rest of it",
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "body",
+                      "description": "body described"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": false,
+        "reports": [],
+        "table_rows": [
+          {
+            "component": "tbl",
+            "row_keys": [
+              "a",
+              "b"
+            ]
+          }
+        ],
+        "text": [
+          {
+            "component": "code",
+            "text": "x = 1"
+          }
+        ],
+        "progress": [
+          {
+            "component": "bar",
+            "ratio": 0.75,
+            "label": "Steps",
+            "accessible_name": "bar"
+          }
+        ],
+        "ui_state": [
+          {
+            "component": "more",
+            "state": "open",
+            "value": false
+          }
+        ],
+        "displayed": true
+      }
+    }
+  ]
+}

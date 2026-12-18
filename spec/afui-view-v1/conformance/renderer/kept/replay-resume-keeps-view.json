@@ -1,0 +1,124 @@
+{
+  "id": "replay-resume-keeps-view",
+  "title": "A connection that resumes without a restart rebuilds nothing and keeps what the person typed.",
+  "wire": "afui-view",
+  "covers": [
+    "R-REPLAY-4"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "name": "",
+                  "status": "Ready"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "name",
+                      "status"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/name"
+                    }
+                  },
+                  {
+                    "id": "status",
+                    "component": "Text",
+                    "text": {
+                      "@path": "/status"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": true
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/name",
+      "value": "Ada",
+      "expect": {
+        "model": [
+          {
+            "path": "/name",
+            "value": "Ada"
+          }
+        ]
+      }
+    },
+    {
+      "op": "resume",
+      "expect": {
+        "model": [
+          {
+            "path": "/name",
+            "value": "Ada"
+          }
+        ],
+        "text": [
+          {
+            "component": "name",
+            "text": "Ada"
+          }
+        ],
+        "displayed": true,
+        "rebuilt": false
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/status",
+          "value": "Busy",
+          "revision": 1
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "status",
+            "text": "Busy"
+          },
+          {
+            "component": "name",
+            "text": "Ada"
+          }
+        ],
+        "rebuilt": false
+      }
+    }
+  ]
+}

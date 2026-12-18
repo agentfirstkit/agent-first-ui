@@ -1,0 +1,304 @@
+{
+  "id": "focus-current-entry-matches-a-subset-of-the-focus",
+  "title": "An entry whose focus action names keys the panel reads is current when every one of its values equals the current focus, whatever else the focus holds.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FOCUS-5"
+  ],
+  "host": {
+    "panel": "main",
+    "reads_focus": [
+      "inspector:item",
+      "inspector:tab"
+    ],
+    "requests_focus": [
+      "inspector:item",
+      "inspector:tab"
+    ],
+    "focus": {
+      "inspector:item": "a",
+      "inspector:tab": "x",
+      "inspector:other": 1
+    }
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "items": [
+                    {
+                      "id": "a",
+                      "name": "Alpha"
+                    },
+                    {
+                      "id": "b",
+                      "name": "Beta"
+                    },
+                    {
+                      "id": 1,
+                      "name": "One"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/items"
+                      },
+                      "component": "row"
+                    }
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/name"
+                    },
+                    "primary_action": "open"
+                  },
+                  {
+                    "id": "open",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": {
+                            "@item": "/id"
+                          },
+                          "inspector:tab": "x"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "current": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "current": true
+          },
+          {
+            "component": "row",
+            "instance": "/items/1",
+            "current": false
+          },
+          {
+            "component": "row",
+            "instance": "/items/2",
+            "current": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "host",
+      "focus": {
+        "inspector:item": "b",
+        "inspector:tab": "x"
+      },
+      "expect": {
+        "current": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "current": false
+          },
+          {
+            "component": "row",
+            "instance": "/items/1",
+            "current": true
+          },
+          {
+            "component": "row",
+            "instance": "/items/2",
+            "current": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "host",
+      "focus": {
+        "inspector:item": "b",
+        "inspector:tab": "y"
+      },
+      "expect": {
+        "current": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "current": false
+          },
+          {
+            "component": "row",
+            "instance": "/items/1",
+            "current": false
+          },
+          {
+            "component": "row",
+            "instance": "/items/2",
+            "current": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "host",
+      "focus": {
+        "inspector:item": "1",
+        "inspector:tab": "x"
+      },
+      "expect": {
+        "current": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "current": false
+          },
+          {
+            "component": "row",
+            "instance": "/items/1",
+            "current": false
+          },
+          {
+            "component": "row",
+            "instance": "/items/2",
+            "current": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "host",
+      "focus": {
+        "inspector:item": 1,
+        "inspector:tab": "x",
+        "inspector:other": true
+      },
+      "expect": {
+        "current": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "current": false
+          },
+          {
+            "component": "row",
+            "instance": "/items/1",
+            "current": false
+          },
+          {
+            "component": "row",
+            "instance": "/items/2",
+            "current": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "host",
+      "focus": {
+        "inspector:item": null,
+        "inspector:tab": "x"
+      },
+      "expect": {
+        "current": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "current": false
+          },
+          {
+            "component": "row",
+            "instance": "/items/1",
+            "current": false
+          },
+          {
+            "component": "row",
+            "instance": "/items/2",
+            "current": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "host",
+      "focus": {
+        "inspector:tab": "x"
+      },
+      "expect": {
+        "current": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "current": false
+          },
+          {
+            "component": "row",
+            "instance": "/items/1",
+            "current": false
+          },
+          {
+            "component": "row",
+            "instance": "/items/2",
+            "current": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "host",
+      "focus": {
+        "inspector:item": "a",
+        "inspector:tab": "x"
+      },
+      "expect": {
+        "current": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "current": true
+          },
+          {
+            "component": "row",
+            "instance": "/items/1",
+            "current": false
+          },
+          {
+            "component": "row",
+            "instance": "/items/2",
+            "current": false
+          }
+        ]
+      }
+    }
+  ]
+}

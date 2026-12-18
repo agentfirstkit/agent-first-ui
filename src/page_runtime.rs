@@ -12,8 +12,9 @@
 //! Provider spliced it into its own trusted runtime.
 //!
 //! Deliberately not a framework. There is no template here, no DOM diff and no
-//! state store; every text write is `textContent` and every element comes from
-//! the caller. A primitive that needed a third-party library would not be
+//! store for page state; every text write is `textContent` and every element
+//! comes from the caller. The one cache is `rows`: a bounded local copy of a
+//! remote sequence, not application state. A primitive that needed a third-party library would not be
 //! collected — it would be declined.
 
 /// The kernel's JavaScript source, to concatenate ahead of a Provider's own
@@ -39,7 +40,10 @@
 /// worth splitting an API over.
 #[must_use]
 pub fn page_kernel_source() -> &'static str {
-    include_str!("page_runtime/kernel.js")
+    concat!(
+        include_str!("page_runtime/widgets.js"),
+        include_str!("page_runtime/kernel.js")
+    )
 }
 
 #[cfg(test)]
@@ -66,25 +70,77 @@ mod tests {
         );
     }
 
+    /// In any namespace shared with a Provider page, `afui` names are AFUI's.
+    /// Everything the kernel writes into storage, the address or an element's
+    /// attributes must carry that prefix, so a Provider's own names never
+    /// collide with it.
+    #[test]
+    fn every_name_the_kernel_owns_in_a_shared_namespace_starts_with_afui() {
+        let source = page_kernel_source();
+        let owned = |name: &str| name.starts_with("afui");
+        // Storage keys: the variable holding the name is built from a literal.
+        for line in source.lines().filter(|line| line.contains("storageName =")) {
+            let literal = line.split('\'').nth(1).expect("a storage name literal");
+            assert!(
+                owned(literal),
+                "storage key {literal:?} must start with afui"
+            );
+        }
+        // Storage writes go through those names only.
+        for line in source
+            .lines()
+            .filter(|line| line.contains("Storage.setItem(") || line.contains("Storage.getItem("))
+        {
+            assert!(
+                line.contains("(storageName"),
+                "storage access must use an afui storageName: {line}"
+            );
+        }
+        // The fragment is the page's own apart from the one-shot window key,
+        // and the kernel never reads or writes a query parameter.
+        assert!(!source.contains("searchParams.set"), "no query writes");
+        for line in source
+            .lines()
+            .filter(|line| line.contains("const pattern = /"))
+        {
+            assert!(
+                line.contains("afui-window="),
+                "a fragment pattern must name an afui key: {line}"
+            );
+        }
+        // Attributes: `data-*` and dataset writes.
+        // `status()` writes `data-state` on purpose: that word is documented as
+        // the Provider's own, written for it onto the Provider's element.
+        for line in source.lines().filter(|line| line.contains("dataset.")) {
+            let name = line.split("dataset.").nth(1).unwrap_or_default();
+            assert!(
+                name.starts_with("afui") || name.starts_with("state"),
+                "dataset write must be afui-owned (or the Provider's data-state): {line}"
+            );
+        }
+        for line in source.lines().filter(|line| line.contains("data-")) {
+            for part in line.split("data-").skip(1) {
+                assert!(
+                    part.starts_with("afui") || part.starts_with("state"),
+                    "data attribute must be afui-owned (or the Provider's data-state): {line}"
+                );
+            }
+        }
+    }
+
     /// Every URL the kernel builds is relative to the session root, which is
     /// what keeps a request under this session's own credential — and the
     /// reserved routes it names are the ones this crate actually answers.
     ///
-    /// The blob prefix belongs on this list as much as the other two: the
-    /// kernel refuses a blob reference that does not match it, so renaming the
-    /// route on the Rust side without this would not break a build — it would
-    /// make every managed byte body unreachable from every page at once.
-    ///
-    /// The blob prefix arrives inside a regular-expression literal, where a
-    /// `/` is written `\/`. Undoing that escaping is what lets one list cover
-    /// all three routes instead of two plus a hand-written variant of the
-    /// third — which is how the missing one stayed missing.
+    /// The bytes connection's route belongs on this list as much as the
+    /// others: renaming it on the Rust side without the kernel would not break
+    /// a build, it would make every byte read unreachable from every page.
     #[test]
     fn the_kernel_names_the_reserved_routes_this_crate_answers() {
         let source = page_kernel_source().replace("\\/", "/");
         for path in [
             crate::reserved::SESSION_RUNTIME_PATH,
-            crate::reserved::SESSION_BLOB_PATH_PREFIX,
+            crate::reserved::SESSION_BYTES_SOCKET_PATH,
             crate::SESSION_END_PATH,
         ] {
             assert!(source.contains(path), "the kernel does not name `{path}`");

@@ -1,0 +1,11 @@
+[
+  {
+    "kind": "watch",
+    "watch": {
+      "keys": [
+        "inspector",
+        "console"
+      ]
+    }
+  }
+]

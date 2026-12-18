@@ -1,0 +1,14 @@
+{
+  "kind": "session",
+  "session": {
+    "live": {},
+    "mount": {
+      "mount_port": 4100,
+      "mount_secret": "sample-mount"
+    },
+    "provider_slug": "inspector",
+    "session_id": "0123456789abcdef0123456789abcdef",
+    "state": "live",
+    "ui_kind_slug": "inventory"
+  }
+}

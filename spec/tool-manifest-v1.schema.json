@@ -1,0 +1,352 @@
+{
+  "$defs": {
+    "FlagCase": {
+      "description": "The first case whose parameter selections match supplies the argument list.",
+      "properties": {
+        "args": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "when": {
+          "additionalProperties": {
+            "items": true,
+            "type": "array"
+          },
+          "description": "Every named parameter must match one of its listed effective values.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "when",
+        "args"
+      ],
+      "type": "object"
+    },
+    "FlagFormat": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "properties": {
+            "cases": {
+              "items": {
+                "$ref": "#/$defs/FlagCase"
+              },
+              "type": "array"
+            },
+            "fallback": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "cases"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "HostedTransports": {
+      "description": "Transports supported by every managed surface this tool declares.",
+      "properties": {
+        "unix": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "LaunchParameter": {
+      "properties": {
+        "allow_custom": {
+          "default": null,
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "choices": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ParameterChoice"
+          },
+          "type": "array"
+        },
+        "default": {
+          "default": null
+        },
+        "flag": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FlagFormat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "label": {
+          "type": "string"
+        },
+        "placeholder": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "type": "object"
+    },
+    "ParameterChoice": {
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "default": null
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "type": "object"
+    },
+    "SurfaceShape": {
+      "description": "Whether opening the surface only displays it or hands back a decision.",
+      "type": "string"
+    },
+    "ToolSurfaceEntry": {
+      "description": "One surface a tool offers: the business UI it is, how to launch it, and\nthe declaration the session it starts will carry.",
+      "properties": {
+        "arguments": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "declaration": {
+          "$ref": "#/$defs/UiSurfaceDeclaration",
+          "description": "The declaration the session carries: its render contract, panels and\nfocus keys."
+        },
+        "icon": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parameters": {
+          "additionalProperties": {
+            "$ref": "#/$defs/LaunchParameter"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "shape": {
+          "$ref": "#/$defs/SurfaceShape",
+          "default": "watch"
+        },
+        "title": {
+          "type": "string"
+        },
+        "ui_kind_slug": {
+          "description": "The surface's `ui_kind_slug`: with the manifest's `provider_slug`, the same\npair the session it starts registers under and its frontend overrides\nare found by.",
+          "format": "slug",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ui_kind_slug",
+        "title",
+        "declaration"
+      ],
+      "type": "object"
+    },
+    "UiContract": {
+      "description": "A contract: its version and the extensions used with it, each named once\nby an opaque key and versioned on its own. Use `namespace:name` to avoid collisions.\n\nThe same shape says what one side needs and what the other implements.",
+      "properties": {
+        "extensions": {
+          "additionalProperties": {
+            "$ref": "#/$defs/UiVersion"
+          },
+          "description": "Each extension's opaque key to its version. Empty for the contract\nalone.",
+          "type": "object"
+        },
+        "version": {
+          "$ref": "#/$defs/UiVersion"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "type": "object"
+    },
+    "UiPanelDeclaration": {
+      "description": "One independently mountable view of the session.",
+      "properties": {
+        "id": {
+          "format": "opaque-key",
+          "type": "string"
+        },
+        "reads_focus": {
+          "description": "Opaque focus keys this panel reads. Use `namespace:name` to avoid collisions.",
+          "items": {
+            "format": "opaque-key",
+            "type": "string"
+          },
+          "maxItems": 128,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "requests_focus": {
+          "description": "Opaque focus keys this panel may request.",
+          "items": {
+            "format": "opaque-key",
+            "type": "string"
+          },
+          "maxItems": 128,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "type": "object"
+    },
+    "UiSurfaceCardinality": {
+      "description": "A surface type's instance cardinality within one host context.",
+      "oneOf": [
+        {
+          "const": "singleton",
+          "description": "One live session per type, addressed by type and panel.",
+          "type": "string"
+        },
+        {
+          "const": "multiple",
+          "description": "Each session is addressed by its own surface ID.",
+          "type": "string"
+        }
+      ]
+    },
+    "UiSurfaceDeclaration": {
+      "description": "What a host needs to draw a session and route its focus: the render\ncontract, the panels, and the focus keys each reads and requests.",
+      "properties": {
+        "cardinality": {
+          "$ref": "#/$defs/UiSurfaceCardinality",
+          "default": "multiple"
+        },
+        "contract": {
+          "description": "The render contract's name, such as `afui.view` or `inspector.table`.",
+          "type": "string"
+        },
+        "default_panel": {
+          "format": "opaque-key",
+          "type": "string"
+        },
+        "panels": {
+          "items": {
+            "$ref": "#/$defs/UiPanelDeclaration"
+          },
+          "type": "array"
+        },
+        "requires": {
+          "$ref": "#/$defs/UiContract",
+          "description": "The version and extensions a renderer must implement."
+        },
+        "schemas": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Schema references by name. AFUI carries them and never fetches them.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "contract",
+        "requires",
+        "default_panel",
+        "panels"
+      ],
+      "type": "object"
+    },
+    "UiVersion": {
+      "description": "A contract version, major.minor.",
+      "pattern": "^[0-9]+\\.[0-9]+$",
+      "type": "string"
+    }
+  },
+  "$id": "https://agentfirstkit.com/spec/agent-first-ui/tool-manifest-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a tool's `ui describe` answers: the Provider it is and the surfaces\nit offers.",
+  "properties": {
+    "available": {
+      "default": true,
+      "type": "boolean"
+    },
+    "hosted_transports": {
+      "$ref": "#/$defs/HostedTransports",
+      "default": {
+        "unix": false
+      }
+    },
+    "provider_slug": {
+      "description": "The Provider every surface of the tool belongs to.",
+      "format": "slug",
+      "type": "string"
+    },
+    "schema_version": {
+      "$ref": "#/$defs/UiVersion",
+      "description": "The manifest version the tool wrote, `major.minor`. A reader handles a\nmanifest whose version its own satisfies."
+    },
+    "surfaces": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ToolSurfaceEntry"
+      },
+      "type": "array"
+    },
+    "tool_version": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "unavailable_reason": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "provider_slug"
+  ],
+  "title": "ToolManifest",
+  "type": "object"
+}

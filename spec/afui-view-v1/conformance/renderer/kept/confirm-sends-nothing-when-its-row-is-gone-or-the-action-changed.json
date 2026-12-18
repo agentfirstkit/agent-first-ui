@@ -1,0 +1,388 @@
+{
+  "id": "confirm-sends-nothing-when-its-row-is-gone-or-the-action-changed",
+  "title": "A confirmation is closed and nothing is sent when the row it was asked about is removed, when the value at its place is replaced in a table with no row key, or when what would be sent has changed.",
+  "wire": "afui-view",
+  "covers": [
+    "R-CONFIRM-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "rows": [
+                    {
+                      "id": "a",
+                      "n": 1
+                    },
+                    {
+                      "id": "b",
+                      "n": 2
+                    },
+                    {
+                      "id": "c",
+                      "n": 3
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "tbl"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "tbl",
+                    "component": "Table",
+                    "row_key": "id",
+                    "rows": {
+                      "@path": "/rows"
+                    },
+                    "columns": [
+                      {
+                        "key": "id",
+                        "label": "Id"
+                      },
+                      {
+                        "key": "name",
+                        "label": "Name"
+                      }
+                    ],
+                    "row_actions": [
+                      "remove"
+                    ]
+                  },
+                  {
+                    "id": "remove",
+                    "component": "Button",
+                    "label": "Remove",
+                    "variant": "danger",
+                    "confirm": {
+                      "message": "Remove it?"
+                    },
+                    "action": {
+                      "event": {
+                        "name": "remove",
+                        "context": {
+                          "id": {
+                            "@item": "/id"
+                          },
+                          "n": {
+                            "@item": "/n"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "menu",
+      "component": "tbl",
+      "row": "b",
+      "via": "button"
+    },
+    {
+      "op": "menu-choose",
+      "item": "Remove",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "tbl",
+            "state": "confirmation-open",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/rows",
+          "value": [
+            {
+              "id": "a",
+              "n": 1
+            },
+            {
+              "id": "c",
+              "n": 3
+            }
+          ],
+          "revision": 1
+        }
+      },
+      "expect": {
+        "ui_state": [
+          {
+            "component": "tbl",
+            "state": "confirmation-open",
+            "value": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "menu",
+      "component": "tbl",
+      "row": "c",
+      "via": "button"
+    },
+    {
+      "op": "menu-choose",
+      "item": "Remove",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "tbl",
+            "state": "confirmation-open",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/rows/1/n",
+          "value": 9,
+          "revision": 2
+        }
+      },
+      "expect": {
+        "ui_state": [
+          {
+            "component": "tbl",
+            "state": "confirmation-open",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "tbl",
+      "target": "confirm",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "tbl",
+            "state": "confirmation-open",
+            "value": false
+          }
+        ],
+        "actions_sent": 0
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 3,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "rows": [
+                    {
+                      "id": "a",
+                      "n": 1
+                    },
+                    {
+                      "id": "b",
+                      "n": 2
+                    },
+                    {
+                      "id": "c",
+                      "n": 3
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "tbl"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "tbl",
+                    "component": "Table",
+                    "rows": {
+                      "@path": "/rows"
+                    },
+                    "columns": [
+                      {
+                        "key": "id",
+                        "label": "Id"
+                      },
+                      {
+                        "key": "name",
+                        "label": "Name"
+                      }
+                    ],
+                    "row_actions": [
+                      "remove"
+                    ]
+                  },
+                  {
+                    "id": "remove",
+                    "component": "Button",
+                    "label": "Remove",
+                    "variant": "danger",
+                    "confirm": {
+                      "message": "Remove it?"
+                    },
+                    "action": {
+                      "event": {
+                        "name": "remove",
+                        "context": {
+                          "id": {
+                            "@item": "/id"
+                          },
+                          "n": {
+                            "@item": "/n"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "menu",
+      "component": "tbl",
+      "row": 0,
+      "via": "button"
+    },
+    {
+      "op": "menu-choose",
+      "item": "Remove",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "tbl",
+            "state": "confirmation-open",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/rows/0",
+          "value": {
+            "id": "z",
+            "n": 0
+          },
+          "revision": 4
+        }
+      },
+      "expect": {
+        "ui_state": [
+          {
+            "component": "tbl",
+            "state": "confirmation-open",
+            "value": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "menu",
+      "component": "tbl",
+      "row": 1,
+      "via": "button"
+    },
+    {
+      "op": "menu-choose",
+      "item": "Remove",
+      "expect": {
+        "ui_state": [
+          {
+            "component": "tbl",
+            "state": "confirmation-open",
+            "value": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/rows",
+          "value": [
+            {
+              "id": "b",
+              "n": 2
+            },
+            {
+              "id": "c",
+              "n": 3
+            }
+          ],
+          "revision": 5
+        }
+      },
+      "expect": {
+        "ui_state": [
+          {
+            "component": "tbl",
+            "state": "confirmation-open",
+            "value": false
+          }
+        ],
+        "actions_sent": 0
+      }
+    }
+  ]
+}

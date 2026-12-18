@@ -1,0 +1,207 @@
+{
+  "id": "item-menu-button-has-a-rail-of-its-own",
+  "title": "The button of an Item's menu has a rail: it is there for assistive technology while the entry has a menu item, is absent when no item is shown, and never moves or covers the trailing content or the child.",
+  "wire": "afui-view",
+  "covers": [
+    "R-ITEM-3"
+  ],
+  "viewport": {
+    "width": 800,
+    "height": 600
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": [
+                      "a",
+                      "b",
+                      "c"
+                    ]
+                  },
+                  {
+                    "id": "a",
+                    "component": "Item",
+                    "title": "With a menu",
+                    "trailing": "ta",
+                    "actions": [
+                      "x"
+                    ],
+                    "children": [
+                      "ca"
+                    ]
+                  },
+                  {
+                    "id": "b",
+                    "component": "Item",
+                    "title": "Nothing to show",
+                    "trailing": "tb",
+                    "actions": [
+                      "y"
+                    ],
+                    "children": [
+                      "cb"
+                    ]
+                  },
+                  {
+                    "id": "c",
+                    "component": "Item",
+                    "title": "No actions",
+                    "trailing": "tc",
+                    "children": [
+                      "cc"
+                    ]
+                  },
+                  {
+                    "id": "ta",
+                    "component": "Badge",
+                    "text": "One"
+                  },
+                  {
+                    "id": "tb",
+                    "component": "Badge",
+                    "text": "Two"
+                  },
+                  {
+                    "id": "tc",
+                    "component": "Badge",
+                    "text": "Three"
+                  },
+                  {
+                    "id": "ca",
+                    "component": "Text",
+                    "text": "Child of the first"
+                  },
+                  {
+                    "id": "cb",
+                    "component": "Text",
+                    "text": "Child of the second"
+                  },
+                  {
+                    "id": "cc",
+                    "component": "Text",
+                    "text": "Child of the third"
+                  },
+                  {
+                    "id": "x",
+                    "component": "Button",
+                    "label": "Archive",
+                    "action": {
+                      "event": {
+                        "name": "x",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "y",
+                    "component": "Button",
+                    "label": "Hidden",
+                    "action": {
+                      "event": {
+                        "name": "y",
+                        "context": {}
+                      }
+                    },
+                    "visible": false
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "parts": [
+          {
+            "component": "a",
+            "part": "more",
+            "present": true,
+            "visible": true
+          },
+          {
+            "component": "b",
+            "part": "more",
+            "visible": false
+          },
+          {
+            "component": "c",
+            "part": "more",
+            "visible": false
+          }
+        ],
+        "accessible_names": [],
+        "geometry": [
+          {
+            "relation": "no-overlap",
+            "targets": [
+              {
+                "component": "a",
+                "part": "rail"
+              },
+              {
+                "component": "a",
+                "part": "trailing"
+              },
+              {
+                "component": "a",
+                "part": "children"
+              }
+            ]
+          },
+          {
+            "relation": "same-right",
+            "targets": [
+              {
+                "component": "a",
+                "part": "trailing"
+              },
+              {
+                "component": "b",
+                "part": "trailing"
+              },
+              {
+                "component": "c",
+                "part": "trailing"
+              }
+            ]
+          },
+          {
+            "relation": "same-left",
+            "targets": [
+              {
+                "component": "a",
+                "part": "rail"
+              },
+              {
+                "component": "b",
+                "part": "rail"
+              },
+              {
+                "component": "c",
+                "part": "rail"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

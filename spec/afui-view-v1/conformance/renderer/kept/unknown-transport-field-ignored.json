@@ -1,0 +1,74 @@
+{
+  "id": "unknown-transport-field-ignored",
+  "title": "Fields of the framing that the renderer does not know are ignored without a fault.",
+  "wire": "afui-view",
+  "covers": [
+    "R-UNKNOWN-6"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "Hello"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": false,
+        "reports": [],
+        "text": [
+          {
+            "component": "root",
+            "text": "Hello"
+          }
+        ],
+        "displayed": true
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Text",
+              "text": "Hello again"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": false,
+        "reports": [],
+        "text": [
+          {
+            "component": "root",
+            "text": "Hello again"
+          }
+        ]
+      }
+    }
+  ]
+}

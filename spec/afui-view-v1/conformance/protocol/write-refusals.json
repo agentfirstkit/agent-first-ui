@@ -1,0 +1,1583 @@
+{
+  "cases": [
+    {
+      "name": "button mounted in the content tree and as a primary action",
+      "rule": "A component is mounted once",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Section",
+                "children": [
+                  "open",
+                  "entry"
+                ],
+                "title": "Content"
+              },
+              {
+                "id": "open",
+                "component": "Button",
+                "label": "open",
+                "action": {
+                  "event": {
+                    "name": "open"
+                  }
+                }
+              },
+              {
+                "id": "entry",
+                "component": "Item",
+                "title": "entry",
+                "primary_action": "open"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "component_mounted_twice",
+      "path": "/components/entry/primary_action"
+    },
+    {
+      "name": "the same button twice in the view's actions",
+      "rule": "A component is mounted once",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Section",
+                "children": [
+                  "entry"
+                ],
+                "title": "Content"
+              },
+              {
+                "id": "entry",
+                "component": "Item",
+                "title": "entry",
+                "actions": [
+                  "more"
+                ]
+              },
+              {
+                "id": "more",
+                "component": "Button",
+                "label": "more",
+                "action": {
+                  "event": {
+                    "name": "more"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "actions": [
+              "more",
+              "more"
+            ]
+          }
+        }
+      ],
+      "code": "component_mounted_twice",
+      "path": "/view/actions/1"
+    },
+    {
+      "name": "button in the toolbar and in an item",
+      "rule": "A component is mounted once",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "List",
+                "children": [
+                  "entry"
+                ]
+              },
+              {
+                "id": "entry",
+                "component": "Item",
+                "title": "entry",
+                "actions": [
+                  "more"
+                ]
+              },
+              {
+                "id": "more",
+                "component": "Button",
+                "label": "more",
+                "action": {
+                  "event": {
+                    "name": "more"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "primary_action": "more"
+          }
+        }
+      ],
+      "code": "component_mounted_twice",
+      "path": "/components/entry/actions/0"
+    },
+    {
+      "name": "one component with two parents",
+      "rule": "A component is mounted once",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Section",
+                "children": [
+                  "a",
+                  "b"
+                ],
+                "title": "Content"
+              },
+              {
+                "id": "a",
+                "component": "Section",
+                "title": "a",
+                "children": [
+                  "shared"
+                ]
+              },
+              {
+                "id": "b",
+                "component": "Section",
+                "title": "b",
+                "children": [
+                  "shared"
+                ]
+              },
+              {
+                "id": "shared",
+                "component": "Text",
+                "text": "shared"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "component_mounted_twice",
+      "path": "/components/a/children/0"
+    },
+    {
+      "name": "an activatable item inside an activatable item",
+      "rule": "An activatable target holds no other",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "List",
+                "children": [
+                  "outer"
+                ]
+              },
+              {
+                "id": "outer",
+                "component": "Item",
+                "title": "outer",
+                "primary_action": "open_outer",
+                "children": [
+                  "inner_list"
+                ]
+              },
+              {
+                "id": "open_outer",
+                "component": "Button",
+                "label": "open_outer",
+                "action": {
+                  "event": {
+                    "name": "open_outer"
+                  }
+                }
+              },
+              {
+                "id": "inner_list",
+                "component": "List",
+                "children": [
+                  "inner"
+                ]
+              },
+              {
+                "id": "inner",
+                "component": "Item",
+                "title": "inner",
+                "primary_action": "open_inner"
+              },
+              {
+                "id": "open_inner",
+                "component": "Button",
+                "label": "open_inner",
+                "action": {
+                  "event": {
+                    "name": "open_inner"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "activatable_nested",
+      "path": "/components/inner/primary_action"
+    },
+    {
+      "name": "a table with row actions inside an activatable item",
+      "rule": "An activatable target holds no other",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "List",
+                "children": [
+                  "outer"
+                ]
+              },
+              {
+                "id": "outer",
+                "component": "Item",
+                "title": "outer",
+                "primary_action": "open_outer",
+                "children": [
+                  "rows"
+                ]
+              },
+              {
+                "id": "open_outer",
+                "component": "Button",
+                "label": "open_outer",
+                "action": {
+                  "event": {
+                    "name": "open_outer"
+                  }
+                }
+              },
+              {
+                "id": "rows",
+                "component": "Table",
+                "columns": [
+                  {
+                    "key": "name",
+                    "label": "Name"
+                  }
+                ],
+                "rows": [],
+                "row_primary_action": "open_row"
+              },
+              {
+                "id": "open_row",
+                "component": "Button",
+                "label": "open_row",
+                "action": {
+                  "event": {
+                    "name": "open_row"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "activatable_nested",
+      "path": "/components/rows/row_primary_action"
+    },
+    {
+      "name": "a list member that is neither item nor section",
+      "rule": "List members are Items or Sections",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "List",
+                "children": [
+                  "card"
+                ]
+              },
+              {
+                "id": "card",
+                "component": "Text",
+                "text": "Leaf"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "list_member_invalid",
+      "path": "/components/root/children/0"
+    },
+    {
+      "name": "a section in a list holding something other than items",
+      "rule": "List members are Items or Sections",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "List",
+                "children": [
+                  "group"
+                ]
+              },
+              {
+                "id": "group",
+                "component": "Section",
+                "title": "Group",
+                "children": [
+                  "x"
+                ]
+              },
+              {
+                "id": "x",
+                "component": "Text",
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "list_member_invalid",
+      "path": "/components/group/children/0"
+    },
+    {
+      "name": "a form inside a form",
+      "rule": "A form does not nest",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Form",
+                "children": [
+                  "part"
+                ]
+              },
+              {
+                "id": "part",
+                "component": "Section",
+                "title": "Part",
+                "children": [
+                  "inner"
+                ]
+              },
+              {
+                "id": "inner",
+                "component": "Form",
+                "children": [
+                  "f"
+                ]
+              },
+              {
+                "id": "f",
+                "component": "TextInput",
+                "label": "F",
+                "value": ""
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "form_nested",
+      "path": "/components/part/children/0"
+    },
+    {
+      "name": "a primary action that is not a button",
+      "rule": "primary_action references a Button",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Section",
+                "title": "S",
+                "primary_action": "x",
+                "children": [
+                  "y"
+                ]
+              },
+              {
+                "id": "x",
+                "component": "Text",
+                "text": "x"
+              },
+              {
+                "id": "y",
+                "component": "Text",
+                "text": "y"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "primary_action_not_button",
+      "path": "/components/root/primary_action"
+    },
+    {
+      "name": "a view primary action that is not a button",
+      "rule": "primary_action references a Button",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Text",
+                "text": "t"
+              },
+              {
+                "id": "x",
+                "component": "Text",
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "primary_action": "x"
+          }
+        }
+      ],
+      "code": "primary_action_not_button",
+      "path": "/view/primary_action"
+    },
+    {
+      "name": "a row primary action that is not a button",
+      "rule": "primary_action references a Button",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Table",
+                "columns": [
+                  {
+                    "key": "name",
+                    "label": "Name"
+                  }
+                ],
+                "rows": [],
+                "row_primary_action": "x"
+              },
+              {
+                "id": "x",
+                "component": "Text",
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "primary_action_not_button",
+      "path": "/components/root/row_primary_action"
+    },
+    {
+      "name": "an action that is not a button, divider or menu",
+      "rule": "actions hold Button, Divider or Menu",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Form",
+                "children": [
+                  "f"
+                ],
+                "actions": [
+                  "x"
+                ]
+              },
+              {
+                "id": "f",
+                "component": "TextInput",
+                "label": "F",
+                "value": ""
+              },
+              {
+                "id": "x",
+                "component": "Text",
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "action_member_invalid",
+      "path": "/components/root/actions/0"
+    },
+    {
+      "name": "a row action that is not a button, divider or menu",
+      "rule": "actions hold Button, Divider or Menu",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Table",
+                "columns": [
+                  {
+                    "key": "name",
+                    "label": "Name"
+                  }
+                ],
+                "rows": [],
+                "row_actions": [
+                  "x"
+                ]
+              },
+              {
+                "id": "x",
+                "component": "Text",
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "action_member_invalid",
+      "path": "/components/root/row_actions/0"
+    },
+    {
+      "name": "a menu group holding a section",
+      "rule": "Action groups hold buttons and menus",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Menu",
+                "label": "More",
+                "children": [
+                  {
+                    "actions": [
+                      "x"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "x",
+                "component": "Section",
+                "title": "Details",
+                "children": [
+                  "y"
+                ]
+              },
+              {
+                "id": "y",
+                "component": "Text",
+                "text": "y"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "action_member_invalid",
+      "path": "/components/root/children/0/actions/0"
+    },
+    {
+      "name": "a view action that is not a button, divider or menu",
+      "rule": "actions hold Button, Divider or Menu",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Text",
+                "text": "t"
+              },
+              {
+                "id": "x",
+                "component": "Text",
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "actions": [
+              "x"
+            ]
+          }
+        }
+      ],
+      "code": "action_member_invalid",
+      "path": "/view/actions/0"
+    },
+    {
+      "name": "item media that is not an image or icon",
+      "rule": "Item.media is an Image or Icon",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "List",
+                "children": [
+                  "entry"
+                ]
+              },
+              {
+                "id": "entry",
+                "component": "Item",
+                "title": "entry",
+                "media": "x"
+              },
+              {
+                "id": "x",
+                "component": "Text",
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "item_media_invalid",
+      "path": "/components/entry/media"
+    },
+    {
+      "name": "a choice custom entry that is not a text input",
+      "rule": "ChoiceInput.custom is a TextInput",
+      "messages": [
+        {"update_components": {"components": [
+          {"id": "root", "component": "Section", "title": "Content", "children": ["model"]},
+          {"id": "model", "component": "ChoiceInput", "label": "Model", "options": [{"label": "Opus", "value": "opus"}], "value": {"@path": "/model/choice"}, "custom": "x"},
+          {"id": "x", "component": "NumberInput", "label": "Other…", "value": {"@path": "/model/text"}}
+        ]}},
+        {"update_view": {"content": ["root"]}}
+      ],
+      "code": "choice_custom_not_text_input",
+      "path": "/components/model/custom"
+    },
+    {
+      "name": "a choice custom entry that is also mounted elsewhere",
+      "rule": "A component is mounted once",
+      "messages": [
+        {"update_components": {"components": [
+          {"id": "root", "component": "Section", "title": "Content", "children": ["model", "model_text"]},
+          {"id": "model", "component": "ChoiceInput", "label": "Model", "options": [{"label": "Opus", "value": "opus"}], "value": {"@path": "/model/choice"}, "custom": "model_text"},
+          {"id": "model_text", "component": "TextInput", "label": "Other…", "value": {"@path": "/model/text"}}
+        ]}},
+        {"update_view": {"content": ["root"]}}
+      ],
+      "code": "component_mounted_twice",
+      "path": "/components/model/custom"
+    },
+    {
+      "name": "item trailing that is not a badge or text",
+      "rule": "Item.trailing is a Badge or Text",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "List",
+                "children": [
+                  "entry"
+                ]
+              },
+              {
+                "id": "entry",
+                "component": "Item",
+                "title": "entry",
+                "trailing": "x"
+              },
+              {
+                "id": "x",
+                "component": "Icon",
+                "name": "add"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "item_trailing_invalid",
+      "path": "/components/entry/trailing"
+    },
+    {
+      "name": "a view slot that names nothing",
+      "rule": "References land",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Text",
+                "text": "t"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "primary_action": "nothing"
+          }
+        }
+      ],
+      "code": "dangling_component_reference",
+      "path": "/view/primary_action"
+    },
+    {
+      "name": "an item with neither title nor children",
+      "rule": "An Item has a title or a child",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "List",
+                "children": [
+                  "entry"
+                ]
+              },
+              {
+                "id": "entry",
+                "component": "Item",
+                "description": "d"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "view_property_missing",
+      "path": "/replace/messages/0/update_components/components/1/title"
+    },
+    {
+      "name": "a removed component in a replacement",
+      "rule": "Removed components are rejected atomically",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Modal",
+                "child": "x"
+              },
+              {
+                "id": "x",
+                "component": "Text",
+                "text": "x"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "view_component_unknown",
+      "path": "/replace/messages/0/update_components/components/0/component"
+    },
+    {
+      "name": "a focus action with no values",
+      "rule": "focus names at least one key",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Button",
+                "label": "Go",
+                "action": {
+                  "focus": {
+                    "values": {}
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "view_value_invalid",
+      "path": "/replace/messages/0/update_components/components/0/action/focus/values"
+    },
+    {
+      "name": "an action that is both an event and a focus",
+      "rule": "An action is exactly one kind",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Button",
+                "label": "Go",
+                "action": {
+                  "event": {
+                    "name": "go"
+                  },
+                  "focus": {
+                    "values": {
+                      "inspector:item": "a"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "view_value_invalid",
+      "path": "/replace/messages/0/update_components/components/0/action"
+    },
+    {
+      "name": "an action of a kind that does not exist",
+      "rule": "An action is exactly one kind",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Button",
+                "label": "Go",
+                "action": {
+                  "navigate": {}
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "view_property_unknown",
+      "path": "/replace/messages/0/update_components/components/0/action/navigate"
+    },
+    {
+      "name": "a view update whose primary action is not an id",
+      "rule": "update_view reads its shape",
+      "messages": [
+        {
+          "update_view": {
+            "primary_action": 7
+          }
+        }
+      ],
+      "code": "view_value_invalid",
+      "path": "/replace/messages/0/update_view/primary_action"
+    },
+    {
+      "name": "a view update whose actions are not a list",
+      "rule": "update_view reads its shape",
+      "messages": [
+        {
+          "update_view": {
+            "actions": "x"
+          }
+        }
+      ],
+      "code": "view_value_invalid",
+      "path": "/replace/messages/0/update_view/actions"
+    },
+    {
+      "name": "Disclosure rejects its removed open property",
+      "rule": "Removed properties are rejected atomically",
+      "messages": [
+        {
+          "update_data_model": {
+            "value": {
+              "staged": true
+            }
+          }
+        },
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Disclosure",
+                "title": "Details",
+                "children": [
+                  "body"
+                ],
+                "open": false
+              },
+              {
+                "id": "body",
+                "component": "Text",
+                "text": "Body"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "view_property_unknown",
+      "path": "/replace/messages/1/update_components/components/0/open"
+    },
+    {
+      "name": "Tabs rejects its removed selected property",
+      "rule": "Removed properties are rejected atomically",
+      "messages": [
+        {
+          "update_data_model": {
+            "value": {
+              "staged": true
+            }
+          }
+        },
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Tabs",
+                "selected": "body",
+                "children": [
+                  "root_tab_0"
+                ]
+              },
+              {
+                "id": "root_tab_0",
+                "component": "Tab",
+                "title": "Page",
+                "children": [
+                  "body"
+                ]
+              },
+              {
+                "id": "body",
+                "component": "Text",
+                "text": "Body"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "view_property_unknown",
+      "path": "/replace/messages/1/update_components/components/0/selected"
+    },
+    {
+      "name": "ChoiceInput rejects its removed displayStyle property",
+      "rule": "Removed properties are rejected atomically",
+      "messages": [
+        {
+          "update_data_model": {
+            "value": {
+              "staged": true
+            }
+          }
+        },
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "ChoiceInput",
+                "options": [],
+                "value": {
+                  "@path": "/choice"
+                },
+                "displayStyle": "chips"
+              },
+              {
+                "id": "body",
+                "component": "Text",
+                "text": "Body"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "view_property_unknown",
+      "path": "/replace/messages/1/update_components/components/0/displayStyle"
+    },
+    {
+      "name": "List rejects its removed variant property",
+      "rule": "Removed properties are rejected atomically",
+      "messages": [
+        {
+          "update_data_model": {
+            "value": {
+              "staged": true
+            }
+          }
+        },
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "List",
+                "children": [],
+                "variant": "grid"
+              },
+              {
+                "id": "body",
+                "component": "Text",
+                "text": "Body"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        }
+      ],
+      "code": "view_property_unknown",
+      "path": "/replace/messages/1/update_components/components/0/variant"
+    },
+    {
+      "name": "removing a component another still mounts leaves a dangling reference",
+      "rule": "Removal is explicit, and the view it leaves must hold together",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "root",
+                "component": "Section",
+                "title": "Rows",
+                "children": [
+                  "first",
+                  "second"
+                ]
+              },
+              {
+                "id": "first",
+                "component": "Text",
+                "text": "A"
+              },
+              {
+                "id": "second",
+                "component": "Text",
+                "text": "B"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "root"
+            ]
+          }
+        },
+        {
+          "update_components": {
+            "remove": [
+              "second"
+            ]
+          }
+        }
+      ],
+      "code": "dangling_component_reference",
+      "path": "/components/root/children/1"
+    },
+    {
+      "name": "the root of the data model is written as an object",
+      "rule": "The data model is an object",
+      "messages": [
+        {
+          "update_data_model": {
+            "value": null
+          }
+        }
+      ],
+      "code": "data_model_root_invalid",
+      "path": "/replace/messages/0"
+    },
+    {
+      "name": "the root of the data model is not removed",
+      "rule": "Removal names a place below the root",
+      "messages": [
+        {
+          "update_data_model": {
+            "remove": [
+              ""
+            ]
+          }
+        }
+      ],
+      "code": "data_model_path_invalid",
+      "path": "/replace/messages/0"
+    },
+    {
+      "name": "a tab outside a Tabs",
+      "rule": "A Tab stands only in a Tabs",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "page",
+                "component": "Section",
+                "title": "Content",
+                "children": [
+                  "loose"
+                ]
+              },
+              {
+                "id": "loose",
+                "component": "Tab",
+                "title": "Loose",
+                "children": [
+                  "body"
+                ]
+              },
+              {
+                "id": "body",
+                "component": "Text",
+                "text": "Body"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "page"
+            ]
+          }
+        }
+      ],
+      "code": "tab_outside_tabs",
+      "path": "/components/page/children/0"
+    },
+    {
+      "name": "a tab mounted as the view content",
+      "rule": "A Tab stands only in a Tabs",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "loose",
+                "component": "Tab",
+                "title": "Loose",
+                "children": [
+                  "body"
+                ]
+              },
+              {
+                "id": "body",
+                "component": "Text",
+                "text": "Body"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "loose"
+            ]
+          }
+        }
+      ],
+      "code": "tab_outside_tabs",
+      "path": "/view/content/0"
+    },
+    {
+      "name": "a Tabs member that is not a tab",
+      "rule": "Tabs holds only Tab components",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "tabs",
+                "component": "Tabs",
+                "children": [
+                  "body"
+                ]
+              },
+              {
+                "id": "body",
+                "component": "Text",
+                "text": "Body"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "tabs"
+            ]
+          }
+        }
+      ],
+      "code": "tabs_member_invalid",
+      "path": "/components/tabs/children/0"
+    },
+    {
+      "name": "a secret text of several lines",
+      "rule": "A secret is one line",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "secret",
+                "component": "TextInput",
+                "label": "Key",
+                "value": {
+                  "@path": "/key"
+                },
+                "obscured": true,
+                "multiline": true
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "secret"
+            ]
+          }
+        }
+      ],
+      "code": "view_value_invalid",
+      "path": "/replace/messages/0/update_components/components/0"
+    },
+    {
+      "name": "a date and time input that does not say what it chooses",
+      "rule": "DateTimeInput names its kind",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "when",
+                "component": "DateTimeInput",
+                "value": {
+                  "@path": "/when"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "when"
+            ]
+          }
+        }
+      ],
+      "code": "view_property_missing",
+      "path": "/replace/messages/0/update_components/components/0/kind"
+    },
+    {
+      "name": "a single choice bound to a list",
+      "rule": "A choice that is not multiple reads a string",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "pick",
+                "component": "ChoiceInput",
+                "options": [
+                  {
+                    "label": "A",
+                    "value": "a"
+                  }
+                ],
+                "value": [
+                  "a"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "pick"
+            ]
+          }
+        }
+      ],
+      "code": "view_value_invalid",
+      "path": "/replace/messages/0/update_components/components/0/value"
+    },
+    {
+      "name": "an icon drawn from a path",
+      "rule": "An icon is a catalog name",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "glyph",
+                "component": "Icon",
+                "name": {
+                  "svgPath": "M0 0h5v5z"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "glyph"
+            ]
+          }
+        }
+      ],
+      "code": "view_value_invalid",
+      "path": "/replace/messages/0/update_components/components/0/name"
+    },
+    {
+      "name": "a template written the removed way",
+      "rule": "A template reads its array through a binding",
+      "messages": [
+        {
+          "update_components": {
+            "components": [
+              {
+                "id": "rows",
+                "component": "List",
+                "children": {
+                  "path": "/rows",
+                  "componentId": "row"
+                }
+              },
+              {
+                "id": "row",
+                "component": "Item",
+                "title": "Row"
+              }
+            ]
+          }
+        },
+        {
+          "update_view": {
+            "content": [
+              "rows"
+            ]
+          }
+        }
+      ],
+      "code": "view_property_unknown",
+      "path": "/replace/messages/0/update_components/components/0/children/componentId"
+    }
+  ]
+}

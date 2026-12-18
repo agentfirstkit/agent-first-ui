@@ -1,0 +1,227 @@
+{
+  "id": "targets-answer-the-pointer-and-keep-their-text-for-the-primary-action",
+  "title": "An activatable Item or row shows a response to hover, press and focus, shows the accessibility description as a tip, and does not let its text be selected; the same Item without a primary action keeps its text selectable.",
+  "wire": "afui-view",
+  "covers": [
+    "R-AFFORD-1",
+    "R-AFFORD-2",
+    "R-AFFORD-3"
+  ],
+  "host": {
+    "panel": "main",
+    "reads_focus": [
+      "inspector:item"
+    ],
+    "requests_focus": [
+      "inspector:item"
+    ],
+    "dispositions": {
+      "inspector:item": [
+        "new",
+        "background"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "list",
+                      "tbl",
+                      "plain_tbl",
+                      "b"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "list",
+                    "component": "List",
+                    "children": [
+                      "live",
+                      "still"
+                    ]
+                  },
+                  {
+                    "id": "live",
+                    "component": "Item",
+                    "title": "Activatable",
+                    "primary_action": "open",
+                    "@accessibility": {
+                      "description": "Opens the clip"
+                    }
+                  },
+                  {
+                    "id": "still",
+                    "component": "Item",
+                    "title": "Plain"
+                  },
+                  {
+                    "id": "open",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "a"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "tbl",
+                    "component": "Table",
+                    "row_key": "id",
+                    "rows": [
+                      {
+                        "id": "a",
+                        "name": "Alpha"
+                      }
+                    ],
+                    "columns": [
+                      {
+                        "key": "id",
+                        "label": "Id"
+                      },
+                      {
+                        "key": "name",
+                        "label": "Name"
+                      }
+                    ],
+                    "row_primary_action": "go"
+                  },
+                  {
+                    "id": "go",
+                    "component": "Button",
+                    "label": "Go",
+                    "action": {
+                      "event": {
+                        "name": "go",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "plain_tbl",
+                    "component": "Table",
+                    "row_key": "id",
+                    "rows": [
+                      {
+                        "id": "a",
+                        "name": "Alpha"
+                      }
+                    ],
+                    "columns": [
+                      {
+                        "key": "id",
+                        "label": "Id"
+                      },
+                      {
+                        "key": "name",
+                        "label": "Name"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "b",
+                    "component": "Button",
+                    "label": "Plain button",
+                    "action": {
+                      "event": {
+                        "name": "b",
+                        "context": {}
+                      }
+                    },
+                    "@accessibility": {
+                      "description": "Does a thing"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "feedback": [
+          {
+            "component": "live",
+            "part": "activate",
+            "states": [
+              "hover",
+              "press",
+              "focus"
+            ]
+          },
+          {
+            "component": "tbl",
+            "row": "a",
+            "states": [
+              "hover",
+              "press",
+              "focus"
+            ]
+          },
+          {
+            "component": "b",
+            "states": [
+              "hover",
+              "press",
+              "focus"
+            ]
+          }
+        ],
+        "tooltips": [
+          {
+            "component": "live",
+            "part": "activate",
+            "text": "Opens the clip"
+          },
+          {
+            "component": "b",
+            "text": "Does a thing"
+          }
+        ],
+        "text_selectable": [
+          {
+            "component": "live",
+            "part": "title",
+            "selectable": false
+          },
+          {
+            "component": "still",
+            "part": "title",
+            "selectable": true
+          },
+          {
+            "component": "tbl",
+            "row": "a",
+            "selectable": false
+          },
+          {
+            "component": "plain_tbl",
+            "row": "a",
+            "selectable": true
+          }
+        ]
+      }
+    }
+  ]
+}

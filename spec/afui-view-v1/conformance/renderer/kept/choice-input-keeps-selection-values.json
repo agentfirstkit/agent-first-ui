@@ -1,0 +1,384 @@
+{
+  "id": "choice-input-keeps-selection-values",
+  "title": "Single choice preserves string values, including empty strings, and clears to null.",
+  "wire": "afui-view",
+  "covers": [
+    "R-CHOICE-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "multi": [
+                    "one"
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "a",
+                      "b",
+                      "c",
+                      "d",
+                      "e",
+                      "f",
+                      "g",
+                      "multi"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "a",
+                    "component": "ChoiceInput",
+                    "label": "Kind",
+                    "options": [
+                      {
+                        "label": "o01",
+                        "value": "o1"
+                      },
+                      {
+                        "label": "o02",
+                        "value": "o2"
+                      },
+                      {
+                        "label": "o03",
+                        "value": "o3"
+                      },
+                      {
+                        "label": "Empty value",
+                        "value": ""
+                      }
+                    ],
+                    "value": {
+                      "@path": "/a"
+                    }
+                  },
+                  {
+                    "id": "b",
+                    "component": "ChoiceInput",
+                    "label": "Size",
+                    "options": [
+                      {
+                        "label": "o01",
+                        "value": "o1"
+                      },
+                      {
+                        "label": "o02",
+                        "value": "o2"
+                      },
+                      {
+                        "label": "o03",
+                        "value": "o3"
+                      },
+                      {
+                        "label": "o04",
+                        "value": "o4"
+                      },
+                      {
+                        "label": "o05",
+                        "value": "o5"
+                      },
+                      {
+                        "label": "o06",
+                        "value": "o6"
+                      },
+                      {
+                        "label": "o07",
+                        "value": "o7"
+                      },
+                      {
+                        "label": "o08",
+                        "value": "o8"
+                      },
+                      {
+                        "label": "o09",
+                        "value": "o9"
+                      }
+                    ],
+                    "value": {
+                      "@path": "/b"
+                    }
+                  },
+                  {
+                    "id": "c",
+                    "component": "ChoiceInput",
+                    "label": "Long",
+                    "options": [
+                      {
+                        "label": "A rather long label of an option",
+                        "value": "x"
+                      },
+                      {
+                        "label": "B",
+                        "value": "y"
+                      }
+                    ],
+                    "value": {
+                      "@path": "/c"
+                    }
+                  },
+                  {
+                    "id": "d",
+                    "component": "ChoiceInput",
+                    "label": "Many of few",
+                    "options": [
+                      {
+                        "label": "o01",
+                        "value": "o1"
+                      },
+                      {
+                        "label": "o02",
+                        "value": "o2"
+                      },
+                      {
+                        "label": "o03",
+                        "value": "o3"
+                      },
+                      {
+                        "label": "o04",
+                        "value": "o4"
+                      }
+                    ],
+                    "value": {
+                      "@path": "/d"
+                    },
+                    "multiple": true
+                  },
+                  {
+                    "id": "e",
+                    "component": "ChoiceInput",
+                    "label": "Many of many",
+                    "options": [
+                      {
+                        "label": "o01",
+                        "value": "o1"
+                      },
+                      {
+                        "label": "o02",
+                        "value": "o2"
+                      },
+                      {
+                        "label": "o03",
+                        "value": "o3"
+                      },
+                      {
+                        "label": "o04",
+                        "value": "o4"
+                      },
+                      {
+                        "label": "o05",
+                        "value": "o5"
+                      },
+                      {
+                        "label": "o06",
+                        "value": "o6"
+                      },
+                      {
+                        "label": "o07",
+                        "value": "o7"
+                      },
+                      {
+                        "label": "o08",
+                        "value": "o8"
+                      },
+                      {
+                        "label": "o09",
+                        "value": "o9"
+                      }
+                    ],
+                    "value": {
+                      "@path": "/e"
+                    },
+                    "multiple": true
+                  },
+                  {
+                    "id": "f",
+                    "component": "ChoiceInput",
+                    "label": "Described",
+                    "options": [
+                      {
+                        "label": "One",
+                        "value": "1",
+                        "description": "The first"
+                      },
+                      {
+                        "label": "Two",
+                        "value": "2"
+                      }
+                    ],
+                    "value": {
+                      "@path": "/f"
+                    }
+                  },
+                  {
+                    "id": "g",
+                    "component": "ChoiceInput",
+                    "label": "Said",
+                    "options": [
+                      {
+                        "label": "o01",
+                        "value": "o1"
+                      },
+                      {
+                        "label": "o02",
+                        "value": "o2"
+                      }
+                    ],
+                    "value": {
+                      "@path": "/g"
+                    }
+                  },
+                  {
+                    "id": "multi",
+                    "component": "ChoiceInput",
+                    "label": "Options",
+                    "options": [
+                      {
+                        "label": "One",
+                        "value": "one"
+                      }
+                    ],
+                    "value": {
+                      "@path": "/multi"
+                    },
+                    "multiple": true
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "accessible_names": [
+          {
+            "component": "b",
+            "name": "Size"
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/b",
+      "value": "o7",
+      "expect": {
+        "model": [
+          {
+            "path": "/b",
+            "value": "o7"
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/a",
+      "value": "o2",
+      "expect": {
+        "model": [
+          {
+            "path": "/a",
+            "value": "o2"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/b",
+          "value": "o3",
+          "revision": 1
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/b",
+            "value": "o3"
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/a",
+      "value": "",
+      "expect": {
+        "model": [
+          {
+            "path": "/a",
+            "value": ""
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/a",
+      "value": null,
+      "expect": {
+        "model": [
+          {
+            "path": "/a",
+            "value": null
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "remove": [
+            "/a"
+          ],
+          "revision": 2
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/a",
+            "absent": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/multi",
+      "value": [],
+      "expect": {
+        "model": [
+          {
+            "path": "/multi",
+            "value": []
+          }
+        ]
+      }
+    }
+  ]
+}

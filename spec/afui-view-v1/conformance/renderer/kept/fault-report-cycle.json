@@ -1,0 +1,61 @@
+{
+  "id": "fault-report-cycle",
+  "title": "A component tree that refers back to itself is a fatal fault, reported at the reference that closes the cycle.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FAULT-4"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "node"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "node",
+                    "component": "Section",
+                    "children": [
+                      "root"
+                    ],
+                    "title": "Content"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal",
+            "code": "view_validation_failed",
+            "path": "/messages/0/update_components/components/1/children/0"
+          }
+        ],
+        "displayed": false
+      }
+    }
+  ]
+}

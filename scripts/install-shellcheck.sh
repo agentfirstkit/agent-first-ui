@@ -23,22 +23,15 @@
 # CI, and the copies are compared byte for byte, so nothing in it may depend on
 # where it sits.
 
+# shellcheck disable=SC2154  # Argument variables are assigned by the Bash kit.
 set -euo pipefail
 
+_AFDATA_BASH_SOURCE="$("${AFDATA_BIN:-afdata}" shell bash)"
+# shellcheck source=/dev/stdin
+source /dev/stdin <<<"$_AFDATA_BASH_SOURCE"
+unset _AFDATA_BASH_SOURCE
+
 SHELLCHECK_VERSION=0.11.0
-
-usage() {
-  cat >&2 <<'EOF'
-Usage: install-shellcheck.sh [--print-version | --print-path | --install | --check [ROOT]]
-
-  --print-version  Print the pinned version and exit
-  --print-path     Print where --install puts the binary, and exit
-  --install        Download the pinned version if it is not already there,
-                   then print the binary's path
-  --check [ROOT]   ShellCheck every *.sh under ROOT (default: the current
-                   directory) with the pinned version
-EOF
-}
 
 # A user-level cache rather than one inside the checkout. That keeps this file
 # byte-identical wherever it sits — it never has to work out which project it
@@ -75,6 +68,23 @@ asset_name() {
   printf 'shellcheck-v%s.%s.%s.tar.gz\n' "$SHELLCHECK_VERSION" "$kernel" "$machine"
 }
 
+# The version a ShellCheck binary reports: its `--version` output is a
+# `version: X` line among others, which is read here without any pattern.
+binary_version() {
+  local report line
+  report="$("$1" --version)" || return
+  while IFS= read -r line; do
+    case "$line" in
+      "version: "*)
+        printf '%s\n' "${line#version: }"
+        return 0
+        ;;
+    esac
+  done <<<"$report"
+  afdata_error shellcheck_version_unreadable "$1 did not report a version" || :
+  return 1
+}
+
 install() {
   local dir binary asset url
   dir="$(cache_dir)"
@@ -91,13 +101,14 @@ install() {
     # publishes no tarball for would add no coverage, so this is a refusal
     # rather than a gap — and `scripts/test.sh` says out loud which platforms
     # carry the check.
-    echo "install-shellcheck.sh: no pinned ShellCheck build for $(uname -s)/$(uname -m);" >&2
-    echo "  the Linux and macOS legs check the same files." >&2
+    afdata_error shellcheck_unsupported_platform \
+      "no pinned ShellCheck build for $(uname -s)/$(uname -m)" \
+      "the Linux and macOS legs check the same files" || :
     return 1
   fi
 
   url="https://github.com/koalaman/shellcheck/releases/download/v$SHELLCHECK_VERSION/$asset"
-  echo "Provisioning ShellCheck $SHELLCHECK_VERSION from $url..." >&2
+  afdata_log info "Provisioning ShellCheck $SHELLCHECK_VERSION from $url"
   mkdir -p "$dir"
   # Extracted straight into its final directory, so there is no temporary tree
   # to clean up and therefore no `rm -rf` in a script that runs in CI.
@@ -106,20 +117,21 @@ install() {
   # --retry-all-errors because the default --retry ignores a connection reset
   # part-way through the transfer, which is the failure this download actually
   # sees; without it a flaky network reads as a broken pin.
-  curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors "$url" -o "$dir/$asset"
-  tar -xzf "$dir/$asset" -C "$dir" --strip-components=1
+  afdata_run --quiet curl -fsSL --retry 6 --retry-all-errors "$url" -o "$dir/$asset" || return
+  afdata_run --quiet tar -xzf "$dir/$asset" -C "$dir" --strip-components=1 || return
   rm -f "$dir/$asset"
   if [ ! -x "$binary" ]; then
-    echo "install-shellcheck.sh: $asset did not contain a shellcheck binary" >&2
+    afdata_error shellcheck_archive_invalid "$asset did not contain a shellcheck binary" || :
     return 1
   fi
   # Prove the download is the version it was asked for before anything trusts
   # it: a redirected or cached archive that is silently a different release
   # would reintroduce exactly the drift this pin exists to remove.
   local got
-  got="$("$binary" --version | awk '/^version:/ { print $2 }')"
+  got="$(binary_version "$binary")" || return
   if [ "$got" != "$SHELLCHECK_VERSION" ]; then
-    echo "install-shellcheck.sh: downloaded ShellCheck reports $got, expected $SHELLCHECK_VERSION" >&2
+    afdata_error shellcheck_version_mismatch \
+      "downloaded ShellCheck reports $got, expected $SHELLCHECK_VERSION" || :
     return 1
   fi
   printf '%s\n' "$binary"
@@ -137,9 +149,9 @@ resolve_for_check() {
     else
       case "$(uname -s)" in
         Linux | Darwin)
-          echo "ShellCheck $SHELLCHECK_VERSION is required and was not found." >&2
-          echo "  install it (e.g. brew install shellcheck), or run" >&2
-          echo "  $0 --install to fetch the pinned build." >&2
+          afdata_error shellcheck_missing \
+            "ShellCheck $SHELLCHECK_VERSION is required and was not found" \
+            "install it (e.g. brew install shellcheck), or run $0 --install to fetch the pinned build" || :
           return 1
           ;;
         *)
@@ -149,12 +161,13 @@ resolve_for_check() {
       esac
     fi
   fi
-  found="$("$binary" --version | awk '/^version:/ { print $2 }')"
+  found="$(binary_version "$binary")" || return
   if [ "$found" != "$SHELLCHECK_VERSION" ]; then
-    echo "ShellCheck $found is installed, but these checks are defined against $SHELLCHECK_VERSION." >&2
-    echo "  Its rules differ between releases, so a tree that passes here would not" >&2
-    echo "  necessarily pass CI. Upgrade to $SHELLCHECK_VERSION, or, if $found is the" >&2
-    echo "  newer one, move the pin in this file and re-run." >&2
+    # Its rules differ between releases, so a tree that passes here would not
+    # necessarily pass CI.
+    afdata_error shellcheck_version_drift \
+      "ShellCheck $found is installed, but these checks are defined against $SHELLCHECK_VERSION" \
+      "upgrade to $SHELLCHECK_VERSION, or, if $found is the newer one, move the pin in this file and re-run" || :
     return 1
   fi
   printf '%s\n' "$binary"
@@ -168,7 +181,7 @@ check() {
     # Shell scripts are platform-independent text and the Linux and macOS runs
     # read every byte of them, so coverage is complete without this platform.
     # Said out loud, because a skip that prints nothing looks like a pass.
-    echo "ShellCheck skipped on $(uname -s): the Linux and macOS runs check the same files"
+    afdata_result "ShellCheck skipped on $(uname -s): the Linux and macOS runs check the same files"
     return 0
   fi
 
@@ -185,36 +198,53 @@ check() {
     -name '*.sh' -type f -print 2>/dev/null | LC_ALL=C sort)
 
   if [ "${#files[@]}" -eq 0 ]; then
-    echo "ShellCheck: no shell scripts under $root"
+    afdata_result "ShellCheck: no shell scripts under $root"
     return 0
   fi
   # A checked script may use `source=/dev/stdin` for generated runtime code.
   # Under `-x`, inheriting an interactive terminal makes ShellCheck wait for
   # input forever; CI happens to provide EOF, so close stdin explicitly and
   # keep local and CI behavior identical.
-  "$binary" -x "${files[@]}" </dev/null || return 1
-  echo "ShellCheck $SHELLCHECK_VERSION clean: ${#files[@]} script(s)"
+  if ! "$binary" -x "${files[@]}" </dev/null; then
+    afdata_error shellcheck_failed "ShellCheck reported findings" "fix the findings listed above" || :
+    return 1
+  fi
+  afdata_result "ShellCheck $SHELLCHECK_VERSION clean: ${#files[@]} script(s)"
 }
 
-case "${1:---install}" in
-  --print-version)
-    printf '%s\n' "$SHELLCHECK_VERSION"
-    ;;
-  --print-path)
-    printf '%s\n' "$(cache_dir)/shellcheck"
-    ;;
-  --install)
-    install
-    ;;
-  --check)
-    shift
-    check "$@"
-    ;;
-  -h | --help)
-    usage
-    ;;
-  *)
-    usage
-    exit 2
-    ;;
+# --print-version, --print-path and --install write a bare value on stdout for
+# their callers; --check reports through ordinary AFDATA events.
+afdata_args_begin "install-shellcheck.sh [--print-version | --print-path | --install | --check [ROOT]]"
+afdata_args_positional check_root ROOT "Directory --check scans (default: the current directory)" optional
+afdata_args_flag print_version --print-version "Print the pinned version and exit"
+afdata_args_flag print_path --print-path "Print where --install puts the binary, and exit"
+afdata_args_flag install_pinned --install "Download the pinned version if it is not already there, then print the binary's path (default)"
+afdata_args_flag check_tree --check "ShellCheck every *.sh under ROOT with the pinned version"
+case "${1:-}" in
+  --check) ;;
+  *) afdata_args_raw_output ;;
 esac
+afdata_args_parse "$@"
+
+modes=0
+for chosen in "$print_version" "$print_path" "$install_pinned" "$check_tree"; do
+  if [ "$chosen" = true ]; then modes=$((modes + 1)); fi
+done
+if [ "$modes" -gt 1 ]; then
+  afdata_error cli_error "choose one of --print-version, --print-path, --install and --check" || :
+  exit 2
+fi
+if [ -n "$check_root" ] && [ "$check_tree" != true ]; then
+  afdata_error cli_error "ROOT is only used with --check" || :
+  exit 2
+fi
+
+if [ "$print_version" = true ]; then
+  printf '%s\n' "$SHELLCHECK_VERSION"
+elif [ "$print_path" = true ]; then
+  printf '%s\n' "$(cache_dir)/shellcheck"
+elif [ "$check_tree" = true ]; then
+  check "${check_root:-.}"
+else
+  install
+fi

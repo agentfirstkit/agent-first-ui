@@ -8,7 +8,7 @@
 
 // Every session affordance this drives is behind `session`, so a guard-tier
 // build has nothing here to compile.
-#![cfg(feature = "session")]
+#![cfg(feature = "web")]
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};

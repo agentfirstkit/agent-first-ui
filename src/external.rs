@@ -20,13 +20,13 @@ pub(crate) const MAX_EXTERNAL_URL_BYTES: usize = 2048;
 /// page receives. `None` means it may be opened.
 pub(crate) fn external_url_rejection(url: &str) -> Option<&'static str> {
     if url.is_empty() || url.len() > MAX_EXTERNAL_URL_BYTES {
-        return Some("ui_open_external_url_invalid");
+        return Some(crate::codes::OPEN_EXTERNAL_URL_INVALID.code);
     }
     if url
         .chars()
         .any(|character| character.is_control() || character.is_whitespace())
     {
-        return Some("ui_open_external_url_invalid");
+        return Some(crate::codes::OPEN_EXTERNAL_URL_INVALID.code);
     }
     let lower = url.to_ascii_lowercase();
     // `None` from this function means "eligible", so a missing scheme has to
@@ -35,12 +35,12 @@ pub(crate) fn external_url_rejection(url: &str) -> Option<&'static str> {
         .strip_prefix("https://")
         .or_else(|| lower.strip_prefix("http://"))
     else {
-        return Some("ui_open_external_url_invalid");
+        return Some(crate::codes::OPEN_EXTERNAL_URL_INVALID.code);
     };
     // Something must follow the scheme, and it must not be a leading slash:
     // `http:///etc/passwd` is a file URL in disguise on some openers.
     if after_scheme.is_empty() || after_scheme.starts_with('/') {
-        return Some("ui_open_external_url_invalid");
+        return Some(crate::codes::OPEN_EXTERNAL_URL_INVALID.code);
     }
     None
 }

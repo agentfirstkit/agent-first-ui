@@ -1,0 +1,161 @@
+{
+  "id": "edits-removing-the-row-being-edited-takes-its-edit",
+  "title": "When the provider removes the row a person is editing, the draft goes with the row: no row holds it and it is never sent.",
+  "wire": "afui-view",
+  "covers": [
+    "R-EDIT-9",
+    "R-DATA-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 1,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "rows": [
+                    {
+                      "id": "A"
+                    },
+                    {
+                      "id": "B"
+                    },
+                    {
+                      "id": "C"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "title": "Rows",
+                    "children": [
+                      "list",
+                      "second",
+                      "note",
+                      "save"
+                    ]
+                  },
+                  {
+                    "id": "list",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/rows"
+                      },
+                      "component": "row"
+                    }
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/id"
+                    }
+                  },
+                  {
+                    "id": "second",
+                    "component": "Text",
+                    "text": {
+                      "@path": "/rows/1/id"
+                    }
+                  },
+                  {
+                    "id": "note",
+                    "component": "TextInput",
+                    "label": "Note of the second row",
+                    "value": {
+                      "@path": "/rows/1/note"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/rows/1/note",
+      "value": "draft"
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "remove": [
+            "/rows/1"
+          ],
+          "revision": 2
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/rows",
+            "value": [
+              {
+                "id": "A"
+              },
+              {
+                "id": "C"
+              }
+            ]
+          }
+        ],
+        "text": [
+          {
+            "component": "second",
+            "text": "C"
+          },
+          {
+            "component": "note",
+            "text": ""
+          }
+        ],
+        "instances": [
+          {
+            "component": "row",
+            "count": 2
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "edits_sent": [],
+        "actions_sent": 1
+      }
+    }
+  ]
+}

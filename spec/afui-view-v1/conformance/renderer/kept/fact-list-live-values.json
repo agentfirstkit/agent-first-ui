@@ -1,0 +1,158 @@
+{
+  "id": "fact-list-live-values",
+  "title": "A FactList shows typed values from inline and bound facts.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FACT-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "count": 1234.5,
+                  "record": [
+                    {
+                      "label": "Region",
+                      "value": "North"
+                    },
+                    {
+                      "label": "Confirmed",
+                      "value": true
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "inline",
+                      "bound"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "inline",
+                    "component": "FactList",
+                    "facts": [
+                      {
+                        "label": "Requests",
+                        "value": {
+                          "@path": "/count"
+                        }
+                      },
+                      {
+                        "label": "Owner",
+                        "value": "Lin"
+                      }
+                    ],
+                    "visible": true,
+                    "@metadata": {},
+                    "@accessibility": {
+                      "label": "Review facts"
+                    }
+                  },
+                  {
+                    "id": "bound",
+                    "component": "FactList",
+                    "facts": {
+                      "@path": "/record"
+                    },
+                    "visible": true,
+                    "@metadata": {},
+                    "@accessibility": {
+                      "label": "Selected record"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "reports": [],
+        "displayed": true,
+        "fact_lists": [
+          {
+            "component": "inline",
+            "name": "Review facts",
+            "entries": [
+              [
+                "Requests",
+                "1,234.5"
+              ],
+              [
+                "Owner",
+                "Lin"
+              ]
+            ],
+            "layout": "columns"
+          },
+          {
+            "component": "bound",
+            "name": "Selected record",
+            "entries": [
+              [
+                "Region",
+                "North"
+              ],
+              [
+                "Confirmed",
+                "true"
+              ]
+            ],
+            "layout": "columns"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/record/0/value",
+          "value": "South",
+          "revision": 1
+        }
+      },
+      "expect": {
+        "fact_lists": [
+          {
+            "component": "bound",
+            "name": "Selected record",
+            "entries": [
+              [
+                "Region",
+                "South"
+              ],
+              [
+                "Confirmed",
+                "true"
+              ]
+            ],
+            "layout": "columns"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,230 @@
+{
+  "id": "expression-failure-keeps-view",
+  "title": "One failing expression is missing in its own place and nothing else: the view stays, a failed visible shows the component, a failed check blocks its control, and a failed action context sends nothing.",
+  "wire": "afui-view",
+  "covers": [
+    "R-EXPR-1",
+    "R-EXPR-2",
+    "R-EXPR-3"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "bad",
+                      "good",
+                      "shown",
+                      "run",
+                      "guarded"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "bad",
+                    "component": "Text",
+                    "text": {
+                      "@call": "format_string",
+                      "args": {
+                        "value": "{check}",
+                        "with": {
+                          "check": {
+                            "@call": "regex",
+                            "args": {
+                              "value": "",
+                              "pattern": "("
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "good",
+                    "component": "Text",
+                    "text": "Still here"
+                  },
+                  {
+                    "id": "shown",
+                    "component": "Text",
+                    "text": "Shown",
+                    "visible": {
+                      "@call": "format_string",
+                      "args": {
+                        "value": "{check}",
+                        "with": {
+                          "check": {
+                            "@call": "regex",
+                            "args": {
+                              "value": "",
+                              "pattern": "("
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "run",
+                    "component": "Button",
+                    "action": {
+                      "event": {
+                        "name": "go",
+                        "context": {
+                          "x": {
+                            "@call": "format_string",
+                            "args": {
+                              "value": "{check}",
+                              "with": {
+                                "check": {
+                                  "@call": "regex",
+                                  "args": {
+                                    "value": "",
+                                    "pattern": "("
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "label": "Go"
+                  },
+                  {
+                    "id": "guarded",
+                    "component": "Button",
+                    "action": {
+                      "event": {
+                        "name": "guarded"
+                      }
+                    },
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "format_string",
+                          "args": {
+                            "value": "{check}",
+                            "with": {
+                              "check": {
+                                "@call": "regex",
+                                "args": {
+                                  "value": "",
+                                  "pattern": "("
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "message": "Fix the input"
+                      }
+                    ],
+                    "label": "Guarded"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": false,
+        "text": [
+          {
+            "component": "bad",
+            "text": ""
+          },
+          {
+            "component": "good",
+            "text": "Still here"
+          }
+        ],
+        "component_visible": [
+          {
+            "component": "shown",
+            "visible": true
+          }
+        ],
+        "displayed": true,
+        "reports": [
+          {
+            "severity": "non-fatal",
+            "code": "view_expression_error"
+          },
+          {
+            "severity": "non-fatal",
+            "code": "view_expression_error"
+          },
+          {
+            "severity": "non-fatal",
+            "code": "view_expression_error"
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "run",
+      "expect": {
+        "actions_sent": 0,
+        "notice": {
+          "generic": true
+        },
+        "faulted": false,
+        "displayed": true,
+        "reports": [
+          {
+            "severity": "non-fatal",
+            "code": "view_expression_error"
+          }
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "guarded",
+      "expect": {
+        "actions_sent": 0,
+        "faulted": false,
+        "displayed": true,
+        "reports": []
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/other",
+          "value": 1,
+          "revision": 1
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "good",
+            "text": "Still here"
+          }
+        ],
+        "faulted": false
+      }
+    }
+  ]
+}

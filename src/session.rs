@@ -1,54 +1,30 @@
 use std::any::TypeId;
-use std::fmt;
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 
 use axum::Router;
-use getrandom::fill;
-use tokio::sync::{Mutex, Notify};
+use std::sync::Mutex;
+use tokio::sync::Notify;
 
-use crate::frontend::validate_identifier;
 use crate::host::{SessionRegistration, UiHost, UiMount};
+use crate::identifier::validate_slug;
 use crate::registry::{self, RegistryHandle};
 use crate::runtime::{UiSessionRuntimeCloser, UiSessionRuntimeMount};
 use crate::{
-    DEFAULT_UI_RUNTIME_CALL_CAPACITY, DEFAULT_UI_RUNTIME_EVENT_CAPACITY, Error, Result,
-    UiAccessToken, UiAppIcon, UiBlobPolicy, UiExpiry, UiSecurityPolicy, UiSessionEntry,
-    UiSessionRuntime, UiWindow, UiWindowConfig,
+    Error, Result, UiAccessToken, UiAppIcon, UiExpiry, UiRuntimeOptions, UiSecurityPolicy,
+    UiSessionEntry, UiSessionId, UiSessionMetadata, UiSessionRuntime, UiWindow, UiWindowConfig,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct UiSessionId(String);
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UiSessionMetadata {
-    pub provider_id: String,
-    pub ui_kind: String,
-    pub session_id: UiSessionId,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Outcome<T> {
-    Completed(T),
-    Closed,
-    Expired,
-}
+use crate::Outcome;
 
 impl<T> Outcome<T> {
-    /// The one word for how this ended: `completed`, `closed`, or `expired`.
-    ///
-    /// A Provider almost always has a richer word of its own for the completed
-    /// case — what the person actually decided — and should use it. What this
-    /// is for is the other two, which carry no domain meaning at all and which
-    /// every Provider would otherwise spell for itself: whether a person
-    /// closing a window reads back as `closed`, `window_closed`, or
-    /// `cancelled` is not a decision anyone benefits from making twice.
+    /// The registry ending this outcome is recorded as.
     #[must_use]
-    pub fn ending(&self) -> &'static str {
+    pub fn session_ending(&self) -> crate::SessionEnding {
         match self {
-            Self::Completed(_) => "completed",
-            Self::Closed => "closed",
-            Self::Expired => "expired",
+            Self::Completed(_) => crate::SessionEnding::Completed,
+            Self::Closed => crate::SessionEnding::Closed,
+            Self::Expired => crate::SessionEnding::Expired,
         }
     }
 }
@@ -76,8 +52,9 @@ impl UiUrlDelivery {
         }
     }
 
+    #[cfg(test)]
     #[must_use]
-    pub fn with_bind_ip(mut self, bind_ip: IpAddr) -> Self {
+    pub(crate) fn with_bind_ip(mut self, bind_ip: IpAddr) -> Self {
         self.bind_ip = bind_ip;
         self
     }
@@ -102,6 +79,7 @@ impl UiUrlDelivery {
 /// The outcome is taken out exactly once, by the waiter that owns the session.
 enum TerminalSlot<T> {
     Pending,
+    Reserved(Outcome<T>),
     Settled(Outcome<T>),
     Taken,
 }
@@ -119,17 +97,64 @@ pub struct UiCompletion<T> {
 pub struct UiSession<T> {
     metadata: UiSessionMetadata,
     completion: UiCompletion<T>,
-    security_policy: UiSecurityPolicy,
+    /// What the Provider asked for; `None` is the isolated default. Kept as an
+    /// option so a renderer that serves its own page can tell a policy that was
+    /// chosen from one that was not.
+    security_policy: Option<UiSecurityPolicy>,
     app_icon: Option<UiAppIcon>,
     subject: Option<String>,
     waits_for_decision: bool,
     runtime: Option<UiSessionRuntimeMount>,
+    snapshot_fn: Option<crate::snapshot::SnapshotFn>,
+    registry_directory: Option<std::path::PathBuf>,
+    /// The session this one was restored from, resolved once: the launch
+    /// file's claim unless the host that owns the session said otherwise.
+    restored_from: Option<String>,
+}
+
+/// What draws a session for a person. It is chosen where the session is
+/// delivered, because a page's handlers need the session's completion handle
+/// before the page exists.
+///
+/// Everything else about a session — its context, declaration, focus, delivery,
+/// expiry, whether it is waiting on a person, its runtime limits — belongs to
+/// [`UiSession`] and means the same under every renderer.
+pub enum UiRenderer {
+    /// A page the Provider wrote, answering at the router.
+    Page(Router),
+    /// Declarative messages AFUI's own page draws, and a host may draw natively.
+    #[cfg(feature = "template")]
+    View(crate::view::ViewRenderer),
+}
+
+impl From<Router> for UiRenderer {
+    fn from(router: Router) -> Self {
+        Self::Page(router)
+    }
+}
+
+#[cfg(feature = "template")]
+impl From<crate::view::ViewRenderer> for UiRenderer {
+    fn from(renderer: crate::view::ViewRenderer) -> Self {
+        Self::View(renderer)
+    }
+}
+
+/// What a renderer contributes to mounting a session.
+struct Rendered {
+    router: Router,
+    policy: UiSecurityPolicy,
+    app_icon: Option<UiAppIcon>,
+    snapshot_fn: Option<crate::snapshot::SnapshotFn>,
+    /// Provider labels and assets for View renderers.
+    view: Option<crate::UiViewMetadata>,
 }
 
 pub struct ActiveUiSession<T> {
     metadata: UiSessionMetadata,
     subject: Option<String>,
-    waits_for_decision: bool,
+    waits_for_decision: std::sync::Mutex<bool>,
+    restored_from: Option<String>,
     access_url: String,
     window_url: String,
     access_token: UiAccessToken,
@@ -145,13 +170,13 @@ pub struct ActiveUiSession<T> {
     _announcement: RegistryHandle,
     /// Why the registry write failed, if it did. Kept rather than returned: a
     /// session with a window or a URL still works without the listing, and
-    /// only a `session` delivery, which has nothing else, turns it into an
+    /// only a `hosted` delivery, which has nothing else, turns it into an
     /// error.
     listing_failure: Option<Error>,
     /// Set only when this session created its own single-session host, which
     /// must then outlive it. A session mounted on a caller-owned host holds
     /// nothing here — the caller decides when that host stops.
-    _owned_host: Option<Arc<UiHost>>,
+    pub(crate) _owned_host: Option<Arc<UiHost>>,
     /// Ends the AFUI-owned runtime with the session.
     runtime_closer: Option<UiSessionRuntimeCloser>,
 }
@@ -164,14 +189,49 @@ impl<T> Clone for UiCompletion<T> {
     }
 }
 
+/// A session's outcome, held for a value that has not been delivered yet.
+///
+/// While it lives no other ending can win. Dropping it settles the session
+/// with the reserved value, so a confirmation a person is still waiting on can
+/// be delivered before the session ends, and an ending that loses the race
+/// learns it lost.
+pub struct UiCompletionReservation<'a, T>(&'a CompletionState<T>);
+
+impl<T> Drop for UiCompletionReservation<'_, T> {
+    fn drop(&mut self) {
+        let mut slot = crate::lock(&self.0.outcome);
+        if let TerminalSlot::Reserved(outcome) = std::mem::replace(&mut *slot, TerminalSlot::Taken)
+        {
+            *slot = TerminalSlot::Settled(outcome);
+            drop(slot);
+            self.0.notify.notify_waiters();
+        }
+    }
+}
+
 impl<T> UiCompletion<T> {
-    /// Complete once. Returns false when another terminal outcome already won.
-    pub async fn complete(&self, value: T) -> bool {
-        self.finish(Outcome::Completed(value)).await
+    /// Hold the one outcome for `value` without settling yet. `None` when
+    /// another ending already won or is being held.
+    pub fn reserve(&self, value: T) -> Option<UiCompletionReservation<'_, T>> {
+        let mut slot = crate::lock(&self.state.outcome);
+        if !matches!(*slot, TerminalSlot::Pending) {
+            return None;
+        }
+        *slot = TerminalSlot::Reserved(Outcome::Completed(value));
+        Some(UiCompletionReservation(&self.state))
     }
 
-    async fn finish(&self, outcome: Outcome<T>) -> bool {
-        let mut stored = self.state.outcome.lock().await;
+    /// Complete once. Returns false when another terminal outcome already won.
+    ///
+    /// The session may end as soon as this returns. To answer a request with
+    /// the outcome, [`reserve`](Self::reserve) it instead and drop the
+    /// reservation once the answer is out.
+    pub async fn complete(&self, value: T) -> bool {
+        self.finish(Outcome::Completed(value))
+    }
+
+    fn finish(&self, outcome: Outcome<T>) -> bool {
+        let mut stored = crate::lock(&self.state.outcome);
         if !matches!(*stored, TerminalSlot::Pending) {
             return false;
         }
@@ -190,7 +250,7 @@ impl<T> UiCompletion<T> {
     /// had in fact just answered. So every ending goes through the same slot,
     /// and whoever got there first is the answer.
     async fn settle(&self, outcome: Outcome<T>) -> Outcome<T> {
-        self.finish(outcome).await;
+        self.finish(outcome);
         self.wait().await
     }
 
@@ -199,7 +259,7 @@ impl<T> UiCompletion<T> {
     /// must still close the slot, so a late `complete` reports `false` rather
     /// than finishing a session whose caller was already told it failed.
     async fn settle_failed(&self, error: Error) -> Result<Outcome<T>> {
-        let won = self.finish(Outcome::Closed).await;
+        let won = self.finish(Outcome::Closed);
         let outcome = self.wait().await;
         if won { Err(error) } else { Ok(outcome) }
     }
@@ -210,7 +270,7 @@ impl<T> UiCompletion<T> {
         loop {
             let notified = self.state.notify.notified();
             {
-                let mut stored = self.state.outcome.lock().await;
+                let mut stored = crate::lock(&self.state.outcome);
                 if let TerminalSlot::Settled(_) = *stored {
                     let TerminalSlot::Settled(outcome) =
                         std::mem::replace(&mut *stored, TerminalSlot::Taken)
@@ -229,16 +289,27 @@ impl<T> UiSession<T>
 where
     T: Send + 'static,
 {
-    pub fn new(provider_id: impl Into<String>, ui_kind: impl Into<String>) -> Result<Self> {
-        let provider_id = provider_id.into();
-        let ui_kind = ui_kind.into();
-        validate_identifier("provider_id", &provider_id)?;
-        validate_identifier("ui_kind", &ui_kind)?;
+    pub fn new(provider_slug: impl Into<String>, ui_kind_slug: impl Into<String>) -> Result<Self> {
+        Self::new_with_context(provider_slug, ui_kind_slug, crate::context::from_env()?)
+    }
+
+    pub(crate) fn new_with_context(
+        provider_slug: impl Into<String>,
+        ui_kind_slug: impl Into<String>,
+        context: Option<String>,
+    ) -> Result<Self> {
+        let provider_slug = provider_slug.into();
+        let ui_kind_slug = ui_kind_slug.into();
+        validate_slug("provider_slug", &provider_slug)?;
+        validate_slug("ui_kind_slug", &ui_kind_slug)?;
         Ok(Self {
             metadata: UiSessionMetadata {
-                provider_id,
-                ui_kind,
+                provider_slug,
+                ui_kind_slug,
+                declaration: None,
+                view: None,
                 session_id: UiSessionId::generate()?,
+                context: context.map(crate::context::validate).transpose()?,
             },
             completion: UiCompletion {
                 state: Arc::new(CompletionState {
@@ -246,7 +317,7 @@ where
                     notify: Notify::new(),
                 }),
             },
-            security_policy: UiSecurityPolicy::isolated(),
+            security_policy: None,
             app_icon: None,
             subject: None,
             // A session that hands a value back is, by definition, waiting on
@@ -255,7 +326,51 @@ where
             // yet is still, unmistakably, waiting on a person.
             waits_for_decision: TypeId::of::<T>() != TypeId::of::<()>(),
             runtime: None,
+            snapshot_fn: None,
+            registry_directory: None,
+            restored_from: crate::launch::restored_from_session_id(),
         })
+    }
+
+    /// Register a provider snapshot callback for when the host requests a snapshot.
+    #[must_use]
+    pub fn on_snapshot<F>(mut self, f: F) -> Self
+    where
+        F: Fn() -> crate::snapshot::ProviderSnapshot + Send + Sync + 'static,
+    {
+        self.snapshot_fn = Some(Arc::new(f));
+        self
+    }
+
+    /// Invoke the registered snapshot callback if one is present.
+    #[must_use]
+    pub fn take_snapshot(&self) -> Option<crate::snapshot::ProviderSnapshot> {
+        self.snapshot_fn.as_ref().map(|f| f())
+    }
+
+    /// Override the inherited launcher label with 1–256 Unicode characters,
+    /// excluding control characters. This is not a credential; do not put secrets here.
+    pub fn with_context(mut self, context: impl Into<String>) -> Result<Self> {
+        self.metadata.context = Some(crate::context::validate(context.into())?);
+        Ok(self)
+    }
+
+    /// Register this session in `directory` instead of where the launch file
+    /// or the machine-wide default says. For a host that serves sessions of
+    /// several owners from one process and so cannot name the directory with a
+    /// process-wide variable.
+    #[must_use]
+    pub fn with_registry_directory(mut self, directory: impl Into<std::path::PathBuf>) -> Self {
+        self.registry_directory = Some(directory.into());
+        self
+    }
+
+    /// Record the session this one was restored from, over what the launch
+    /// file claims: the host that owns the session knows better.
+    #[must_use]
+    pub fn with_restored_from(mut self, restored_from: Option<String>) -> Self {
+        self.restored_from = restored_from;
+        self
     }
 
     /// Name what this session is about, in the Provider's own words — a table,
@@ -287,18 +402,26 @@ where
         self
     }
 
+    /// The policy a Provider's own page is served under. Absent, the page is
+    /// isolated. A session drawn by AFUI's own renderer is served under the
+    /// renderer's policy, so setting one there is refused at mount.
     #[must_use]
     pub fn with_security_policy(mut self, security_policy: UiSecurityPolicy) -> Self {
-        self.security_policy = security_policy;
+        self.security_policy = Some(security_policy);
         self
+    }
+
+    /// What the Provider named this session for, if it did.
+    #[must_use]
+    pub fn subject(&self) -> Option<&str> {
+        self.subject.as_deref()
     }
 
     /// Carry this Provider frontend's resolved icon through every delivery.
     ///
     /// AFUI serves it at [`crate::APP_ICON_PATH`] for browser favicons and for
-    /// windows opened later with `afui session open`. The icon stays optional
-    /// for backwards compatibility; absence means no Provider icon, never the
-    /// AFUI icon.
+    /// windows opened later with `afui host open`. Absence means no Provider
+    /// icon, never the AFUI icon.
     #[must_use]
     pub fn with_app_icon(mut self, app_icon: UiAppIcon) -> Self {
         self.app_icon = Some(app_icon);
@@ -315,67 +438,32 @@ where
         self.completion.clone()
     }
 
-    /// Attach AFUI's typed, reconnecting session runtime.
+    /// Declare a surface's renderer type, schema references and focus keys.
+    pub fn with_declaration(mut self, declaration: crate::UiSurfaceDeclaration) -> Result<Self> {
+        declaration.validate()?;
+        self.metadata.declaration = Some(declaration);
+        Ok(self)
+    }
+
+    /// Attach AFUI's session runtime.
     ///
-    /// State is latest-value and retained, calls are correlated by AFUI, and
-    /// ordered events have bounded replay. Provider payload types contain none
-    /// of those transport fields.
-    pub fn with_runtime<Action, Reply, SurfaceState>(
-        self,
-    ) -> Result<(Self, UiSessionRuntime<Action, Reply, SurfaceState>)> {
-        self.with_runtime_capacity(
-            DEFAULT_UI_RUNTIME_CALL_CAPACITY,
-            DEFAULT_UI_RUNTIME_EVENT_CAPACITY,
-        )
+    /// Values are latest-value and retained, messages are ordered and
+    /// delivered once, and requests are correlated by AFUI. Provider payload
+    /// types contain none of those transport fields.
+    pub fn with_runtime(self) -> Result<(Self, UiSessionRuntime)> {
+        self.with_runtime_options(UiRuntimeOptions::default())
     }
 
-    /// Attach the AFUI runtime with explicit unacknowledged-call and event-replay
-    /// bounds.
-    pub fn with_runtime_capacity<Action, Reply, SurfaceState>(
-        self,
-        call_capacity: usize,
-        event_capacity: usize,
-    ) -> Result<(Self, UiSessionRuntime<Action, Reply, SurfaceState>)> {
-        self.attach_runtime(call_capacity, event_capacity, None)
-    }
-
-    /// Attach the runtime with AFUI-managed, policy-bounded byte bodies.
-    pub fn with_runtime_and_blobs<Action, Reply, SurfaceState>(
-        self,
-        blob_policy: UiBlobPolicy,
-    ) -> Result<(Self, UiSessionRuntime<Action, Reply, SurfaceState>)> {
-        self.with_runtime_capacity_and_blobs(
-            DEFAULT_UI_RUNTIME_CALL_CAPACITY,
-            DEFAULT_UI_RUNTIME_EVENT_CAPACITY,
-            blob_policy,
-        )
-    }
-
-    /// Attach a blob-enabled runtime with explicit call and event bounds.
-    pub fn with_runtime_capacity_and_blobs<Action, Reply, SurfaceState>(
-        self,
-        call_capacity: usize,
-        event_capacity: usize,
-        blob_policy: UiBlobPolicy,
-    ) -> Result<(Self, UiSessionRuntime<Action, Reply, SurfaceState>)> {
-        self.attach_runtime(call_capacity, event_capacity, Some(blob_policy))
-    }
-
-    fn attach_runtime<Action, Reply, SurfaceState>(
+    /// Attach the runtime with explicit options: wire limits (never below the
+    /// baseline), the gate, compression, and a policy for offered bytes.
+    pub fn with_runtime_options(
         mut self,
-        call_capacity: usize,
-        event_capacity: usize,
-        blob_policy: Option<UiBlobPolicy>,
-    ) -> Result<(Self, UiSessionRuntime<Action, Reply, SurfaceState>)> {
+        options: UiRuntimeOptions,
+    ) -> Result<(Self, UiSessionRuntime)> {
         if self.runtime.is_some() {
             return Err(Error::SessionRuntimeAlreadyAttached);
         }
-        let (controller, mount) = match blob_policy {
-            Some(policy) => {
-                UiSessionRuntime::bounded_with_blob_policy(call_capacity, event_capacity, policy)?
-            }
-            None => UiSessionRuntime::bounded(call_capacity, event_capacity)?,
-        };
+        let (controller, mount) = UiSessionRuntime::new(options)?;
         self.runtime = Some(mount);
         Ok((self, controller))
     }
@@ -386,9 +474,13 @@ where
     /// leaves the window open is still using it, and `Outcome::Expired` cannot
     /// occur here. The session ends when a handler completes it or the person
     /// closes the window.
-    pub async fn window(self, router: Router, config: &UiWindowConfig) -> Result<Outcome<T>> {
+    pub async fn window(
+        self,
+        renderer: impl Into<UiRenderer>,
+        config: &UiWindowConfig,
+    ) -> Result<Outcome<T>> {
         let active = self
-            .serve(router, UiUrlDelivery::new(UiExpiry::Never))
+            .serve(renderer, UiUrlDelivery::new(UiExpiry::Never))
             .await?;
         active.open_window(config).await
     }
@@ -397,12 +489,12 @@ where
     ///
     /// This gives the session a host of its own. When several sessions belong
     /// together — several attachments to one runtime, several reviews from one
-    /// workspace — bind a [`UiHost`] once and use [`UiHost::attach`] instead, so
+    /// workspace — bind a [`UiHost`] once and use [`UiMount::attach`] instead, so
     /// they share a port. A caller that already has a listener and a router of
     /// its own wants [`UiMount`] and neither of these.
     pub async fn serve(
         self,
-        router: Router,
+        renderer: impl Into<UiRenderer>,
         delivery: UiUrlDelivery,
     ) -> Result<ActiveUiSession<T>> {
         let mut host = UiHost::bind(delivery.bind_ip).await?;
@@ -410,7 +502,7 @@ where
             host = host.with_advertised_host(advertised);
         }
         let host = Arc::new(host);
-        let mut active = host.attach(self, router, delivery.expiry)?;
+        let mut active = host.attach(self, renderer, delivery.expiry)?;
         active._owned_host = Some(host);
         Ok(active)
     }
@@ -424,54 +516,116 @@ impl UiMount {
     /// bound to the session that owns it.
     ///
     /// The session announces itself to the cross-process registry here, whether
-    /// AFUI owns the listener or the caller does — a session `afui session
-    /// list` cannot see is a session `afui session serve` cannot reach.
+    /// AFUI owns the listener or the caller does — a session `afui host
+    /// list` cannot see is a session `afui host serve` cannot reach.
     pub fn attach<T>(
         &self,
-        session: UiSession<T>,
-        router: Router,
+        mut session: UiSession<T>,
+        renderer: impl Into<UiRenderer>,
         expiry: UiExpiry,
     ) -> Result<ActiveUiSession<T>>
     where
         T: Send + 'static,
     {
+        // What the renderer decides about the page, and nothing else. A page
+        // is the Provider's own router, served under the Provider's policy; a
+        // declarative renderer brings its page, its policy and its replay.
+        let Rendered {
+            router,
+            policy,
+            app_icon,
+            snapshot_fn,
+            view,
+        } = match renderer.into() {
+            UiRenderer::Page(router) => Rendered {
+                router,
+                policy: session
+                    .security_policy
+                    .clone()
+                    .unwrap_or_else(UiSecurityPolicy::isolated),
+                app_icon: session.app_icon.clone(),
+                snapshot_fn: session.snapshot_fn.clone(),
+                view: None,
+            },
+            #[cfg(feature = "template")]
+            UiRenderer::View(renderer) => {
+                let mounted = renderer.mount(crate::view::ViewMountFacts {
+                    metadata: &session.metadata,
+                    subject: session.subject.as_deref(),
+                    policy_chosen: session.security_policy.is_some(),
+                    has_app_icon: session.app_icon.is_some(),
+                    runtime_attached: session.runtime.is_some(),
+                    snapshot: session.snapshot_fn.clone(),
+                })?;
+                Rendered {
+                    router: mounted.router,
+                    policy: mounted.policy,
+                    app_icon: mounted.app_icon.or_else(|| session.app_icon.clone()),
+                    snapshot_fn: Some(mounted.snapshot),
+                    view: Some(mounted.view),
+                }
+            }
+        };
         // A runtime the page cannot reach is a session that opens, connects to
         // nothing, and reports no error. Both halves of that mistake are known
         // here for the first time, so this is where it is caught. Only for a
         // policy AFUI assembled: a hand-written one would have to be parsed to
         // answer, and AFUI does not guess at a caller-owned string.
-        if session.runtime.is_some() && session.security_policy.page_allows_runtime() == Some(false)
-        {
+        if session.runtime.is_some() && policy.page_allows_runtime() == Some(false) {
             return Err(Error::SessionRuntimeUnreachable);
         }
+        session.metadata.view = view;
+        if let Some(runtime) = &session.runtime {
+            runtime.endpoint.set_metadata(session.metadata.clone());
+        }
+        let endpoint = session
+            .runtime
+            .as_ref()
+            .map(|runtime| runtime.endpoint.clone());
         let access_token = UiAccessToken::issue(expiry)?;
         let registered = self.register(
             &access_token,
-            session.security_policy.clone(),
-            session.app_icon.clone(),
-            session.runtime,
-            router,
+            crate::host::SessionMount {
+                policy,
+                app_icon,
+                runtime: session.runtime,
+                router,
+                subject: session.subject.clone(),
+                declaration: session.metadata.declaration.clone(),
+                snapshot_fn,
+            },
         )?;
         // Announce automatically rather than on request. The `afui` CLI can
         // only schedule what it can see, and a feature that depends on every
         // Provider remembering to opt in is a feature that silently has holes.
         let subject = session.subject;
         let waits_for_decision = session.waits_for_decision;
-        let (announcement, listing_failure) = match registry::publish(
+        let restored_from = session.restored_from;
+        let mut entry = registry::session_entry(
             &session.metadata,
             subject.clone(),
             waits_for_decision,
             &registered.access_url,
             (registered.window_url != registered.access_url)
                 .then_some(registered.window_url.as_str()),
-        ) {
-            Ok(announcement) => (announcement, None),
-            Err(error) => (registry::unpublished(), Some(error)),
-        };
+            restored_from.clone(),
+        )?;
+        if let Some(endpoint) = self.private_endpoint(&access_token) {
+            entry.endpoint = endpoint;
+        }
+        let (announcement, listing_failure) =
+            match registry::publish_in(session.registry_directory.as_deref(), &entry) {
+                Ok(announcement) => (announcement, None),
+                Err(error) => (registry::unpublished(), Some(error)),
+            };
+        if let Some(endpoint) = endpoint {
+            endpoint.set_input_recorder(announcement.input_recorder());
+        }
         Ok(ActiveUiSession {
             metadata: session.metadata,
             subject,
-            waits_for_decision,
+            waits_for_decision: std::sync::Mutex::new(waits_for_decision),
+            restored_from,
             access_url: registered.access_url,
             window_url: registered.window_url,
             access_token,
@@ -483,23 +637,6 @@ impl UiMount {
             _owned_host: None,
             runtime_closer: registered.runtime_closer,
         })
-    }
-}
-
-impl UiHost {
-    /// Mount a session on this host and return the handle its caller waits on.
-    ///
-    /// The same call as [`UiMount::attach`], on the mount this host owns.
-    pub fn attach<T>(
-        &self,
-        session: UiSession<T>,
-        router: Router,
-        expiry: UiExpiry,
-    ) -> Result<ActiveUiSession<T>>
-    where
-        T: Send + 'static,
-    {
-        self.mount().attach(session, router, expiry)
     }
 }
 
@@ -532,18 +669,15 @@ where
     /// Describe this live session to an AFUI-owned remote page without reading
     /// the cross-process registry. Direct links must still work when registry
     /// publication is disabled, and must expose only the session they own.
-    pub(crate) fn remote_entry(&self) -> UiSessionEntry {
-        UiSessionEntry {
-            session_id: self.metadata.session_id.as_str().to_owned(),
-            provider_id: self.metadata.provider_id.clone(),
-            ui_kind: self.metadata.ui_kind.clone(),
-            subject: self.subject.clone(),
-            waits_for_decision: self.waits_for_decision,
-            access_url_secret: self.access_url.clone(),
-            window_url_secret: None,
-            announced_at_epoch_ms: 0,
-            owner_pid: std::process::id(),
-        }
+    pub(crate) fn remote_entry(&self) -> Result<UiSessionEntry> {
+        registry::session_entry(
+            &self.metadata,
+            self.subject.clone(),
+            *crate::lock(&self.waits_for_decision),
+            &self.access_url,
+            None,
+            self.restored_from.clone(),
+        )
     }
 
     /// A handle that finishes this session.
@@ -563,6 +697,16 @@ where
         self.listing_failure.take()
     }
 
+    /// Change whether this live session is waiting for the person.
+    pub fn set_waits_for_decision(&self, waiting: bool) -> Result<()> {
+        let mut current = crate::lock(&self.waits_for_decision);
+        if *current != waiting {
+            self._announcement.set_waits_for_decision(waiting)?;
+            *current = waiting;
+        }
+        Ok(())
+    }
+
     pub async fn wait(self) -> Result<Outcome<T>> {
         self.wait_or_lapse(std::future::pending()).await
     }
@@ -572,31 +716,36 @@ where
     /// same slot every other ending goes through, so an answer given in the
     /// same moment still wins and a later `complete` still reports `false`.
     pub(crate) async fn wait_or_lapse(
-        mut self,
+        &self,
         lapsed: impl std::future::Future<Output = Result<()>>,
     ) -> Result<Outcome<T>> {
-        let outcome = tokio::select! {
-            outcome = self.completion.wait() => outcome,
+        let result = tokio::select! {
+            outcome = self.completion.wait() => Ok(outcome),
             // The reserved end route this session answers under its own
             // credential — a person acting through the served shell's "End"
             // control, `afui session close`, or a raw request against the
             // URL itself. It offers `Closed` rather than returning it: if the
             // handler answered in the same moment, that answer is the outcome.
-            () = self.close.notified() => self.completion.settle(Outcome::Closed).await,
+            () = self.close.notified() => Ok(self.completion.settle(Outcome::Closed).await),
             () = expiry_elapsed(&self.access_token) => {
-                self.completion.settle(Outcome::Expired).await
+                Ok(self.completion.settle(Outcome::Expired).await)
             }
             lapsed = lapsed => match lapsed {
-                Ok(()) => self.completion.settle(Outcome::Expired).await,
-                Err(error) => {
-                    let failed = self.completion.settle_failed(error).await;
-                    self.end();
-                    return failed;
-                }
+                Ok(()) => Ok(self.completion.settle(Outcome::Expired).await),
+                Err(error) => self.completion.settle_failed(error).await,
             },
         };
-        self.end();
-        Ok(outcome)
+        self.record_ending(&result);
+        result
+    }
+
+    /// Tell the registry how this session ended, before the handle drops and
+    /// writes the record.
+    fn record_ending(&self, result: &Result<Outcome<T>>) {
+        self._announcement.set_ending(match result {
+            Ok(outcome) => outcome.session_ending(),
+            Err(_) => crate::SessionEnding::Failed,
+        });
     }
 
     pub async fn open_window(self, config: &UiWindowConfig) -> Result<Outcome<T>> {
@@ -609,7 +758,7 @@ where
         Ok(UiWindow::launch(&url, config)?.track_arrival(arrived))
     }
 
-    pub(crate) async fn wait_with_window(mut self, mut window: UiWindow) -> Result<Outcome<T>> {
+    pub(crate) async fn wait_with_window(self, mut window: UiWindow) -> Result<Outcome<T>> {
         let outcome = tokio::select! {
             outcome = self.completion.wait() => outcome,
             () = self.close.notified() => self.completion.settle(Outcome::Closed).await,
@@ -617,8 +766,8 @@ where
                 Ok(()) => self.completion.settle(Outcome::Closed).await,
                 Err(error) => {
                     let failed = self.completion.settle_failed(error).await;
+                    self.record_ending(&failed);
                     drop(window);
-                    self.end();
                     return failed;
                 }
             },
@@ -626,17 +775,29 @@ where
                 self.completion.settle(Outcome::Expired).await
             }
         };
-        drop(window);
+        self._announcement.set_ending(outcome.session_ending());
+        // Ended here rather than left to the drop: the drain below must run
+        // with the credential already revoked.
         self.end();
+        // A completion can come from an HTTP handler that still owes the
+        // browser a reply. Drain this window’s private host before closing it.
+        if matches!(&outcome, Outcome::Completed(_))
+            && let Some(host) = &self._owned_host
+        {
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(1), host.shutdown()).await;
+        }
+        drop(window);
         Ok(outcome)
     }
+}
 
+impl<T> ActiveUiSession<T> {
     /// End the session: revoke the credential so the host stops routing to it.
     ///
     /// The host itself keeps running — other sessions may still be mounted on
     /// it. A session that owns its host takes the host down with it when the
     /// handle drops.
-    fn end(&mut self) {
+    fn end(&self) {
         self.access_token.revoke();
         if let Some(runtime) = &self.runtime_closer {
             runtime.close();
@@ -647,18 +808,15 @@ where
 impl<T> Drop for ActiveUiSession<T> {
     fn drop(&mut self) {
         // `_registration` removes the session from its host right after this.
-        self.access_token.revoke();
+        self.end();
         // Nobody is left to receive an outcome, so a handler still holding a
         // `UiCompletion` must be told it lost rather than that it won. A
         // `complete` holding the lock right now got there first and keeps
         // the slot.
-        if let Ok(mut slot) = self.completion.state.outcome.try_lock()
+        if let Ok(mut slot) = self.completion.state.outcome.lock()
             && matches!(*slot, TerminalSlot::Pending)
         {
             *slot = TerminalSlot::Taken;
-        }
-        if let Some(runtime) = &self.runtime_closer {
-            runtime.close();
         }
     }
 }
@@ -679,21 +837,7 @@ async fn expiry_elapsed(token: &UiAccessToken) {
 
 impl UiSessionId {
     pub(crate) fn generate() -> Result<Self> {
-        let mut bytes = [0_u8; 16];
-        fill(&mut bytes)
-            .map_err(|error| Error::Random(std::io::Error::other(error.to_string())))?;
-        Ok(Self(hex::encode(bytes)))
-    }
-
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl fmt::Display for UiSessionId {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
+        Ok(Self(crate::random::random_hex::<{ Self::TOKEN_BYTES }>()?))
     }
 }
 
@@ -705,9 +849,19 @@ mod tests {
 
     use super::*;
 
+    fn session_in_test<T: Send + 'static>(
+        provider_slug: &str,
+        ui_kind_slug: &str,
+    ) -> Result<UiSession<T>> {
+        let _guard = crate::ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        UiSession::new(provider_slug, ui_kind_slug)
+    }
+
     #[tokio::test]
     async fn completed_value_returns_to_the_session() {
-        let session = UiSession::<u32>::new("reviewer", "case_review").unwrap();
+        let session = session_in_test::<u32>("reviewer", "case_review").unwrap();
         let completion = session.completion();
         assert!(completion.complete(42).await);
         assert_eq!(session.completion.wait().await, Outcome::Completed(42));
@@ -720,7 +874,7 @@ mod tests {
         // could be reported as `Closed` on nothing but which arm was polled
         // first — telling a caller the person walked away when they had just
         // decided. Every ending goes through one slot now.
-        let session = UiSession::<u32>::new("reviewer", "case_review").unwrap();
+        let session = session_in_test::<u32>("reviewer", "case_review").unwrap();
         let completion = session.completion();
         assert!(completion.complete(7).await);
 
@@ -733,7 +887,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_session_has_exactly_one_ending() {
-        let session = UiSession::<u32>::new("reviewer", "case_review").unwrap();
+        let session = session_in_test::<u32>("reviewer", "case_review").unwrap();
         let completion = session.completion();
 
         // Whoever reaches the slot first wins, and says so.
@@ -757,11 +911,11 @@ mod tests {
         // A caller that wraps `wait` in its own timeout drops the session
         // without waiting it out. A handler still holding a completion used to
         // be told it won, for an answer nobody would ever read.
-        let session = UiSession::<u32>::new("reviewer", "case_review").unwrap();
+        let session = session_in_test::<u32>("reviewer", "case_review").unwrap();
         let active = session
             .serve(
                 Router::new(),
-                UiUrlDelivery::new(UiExpiry::After(Duration::from_secs(900))),
+                UiUrlDelivery::new(UiExpiry::After(Duration::from_mins(15))),
             )
             .await
             .unwrap();
@@ -775,8 +929,8 @@ mod tests {
 
     #[tokio::test]
     async fn concurrent_sessions_route_results_independently() {
-        let first = UiSession::<u8>::new("reviewer", "case_review").unwrap();
-        let second = UiSession::<u8>::new("ledger", "plan_confirm").unwrap();
+        let first = session_in_test::<u8>("reviewer", "case_review").unwrap();
+        let second = session_in_test::<u8>("ledger", "plan_confirm").unwrap();
         let first_completion = first.completion();
         let second_completion = second.completion();
         assert!(second_completion.complete(2).await);
@@ -786,19 +940,19 @@ mod tests {
     }
 
     #[test]
-    fn identifiers_are_stable_path_segments() {
-        assert!(UiSession::<()>::new("reviewer", "case_review").is_ok());
-        assert!(UiSession::<()>::new("Reviewer", "case_review").is_err());
-        assert!(UiSession::<()>::new("reviewer", "../review").is_err());
+    fn path_slugs_allow_uppercase_and_reject_separators() {
+        assert!(session_in_test::<()>("reviewer", "case_review").is_ok());
+        assert!(session_in_test::<()>("Reviewer", "case@v1").is_ok());
+        assert!(session_in_test::<()>("reviewer", "../review").is_err());
     }
 
     #[tokio::test]
     async fn a_url_delivery_advertises_the_named_host_rather_than_the_bound_wildcard() {
-        let session = UiSession::<()>::new("reviewer", "case_review").unwrap();
+        let session = session_in_test::<()>("reviewer", "case_review").unwrap();
         let active = session
             .serve(
                 Router::new(),
-                UiUrlDelivery::new(UiExpiry::After(Duration::from_secs(900)))
+                UiUrlDelivery::new(UiExpiry::After(Duration::from_mins(15)))
                     .with_bind_ip(IpAddr::V4(Ipv4Addr::UNSPECIFIED))
                     .with_advertised_host("192.168.1.4"),
             )
@@ -813,11 +967,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_remote_view_lapsing_with_an_answer_still_returns_the_answer() {
+    async fn a_remote_access_lapsing_with_an_answer_still_returns_the_answer() {
         // A link's attention policy used to return `Expired` from its own
         // `select!` arm, past the slot: an answer given in the same moment came
         // back as an expiry, and a handle kept afterwards could still answer.
-        let session = UiSession::<u32>::new("reviewer", "case_review").unwrap();
+        let session = session_in_test::<u32>("reviewer", "case_review").unwrap();
         let completion = session.completion();
         let active = session
             .serve(Router::new(), UiUrlDelivery::new(UiExpiry::Never))
@@ -832,7 +986,7 @@ mod tests {
             Outcome::Completed(7)
         );
 
-        let session = UiSession::<u32>::new("reviewer", "case_review").unwrap();
+        let session = session_in_test::<u32>("reviewer", "case_review").unwrap();
         let completion = session.completion();
         let active = session
             .serve(Router::new(), UiUrlDelivery::new(UiExpiry::Never))
@@ -852,7 +1006,7 @@ mod tests {
 
         // A remote view that fails rather than lapses is an error to the
         // caller, and still closes the slot behind it.
-        let session = UiSession::<u32>::new("reviewer", "case_review").unwrap();
+        let session = session_in_test::<u32>("reviewer", "case_review").unwrap();
         let completion = session.completion();
         let active = session
             .serve(Router::new(), UiUrlDelivery::new(UiExpiry::Never))
@@ -870,7 +1024,7 @@ mod tests {
         );
 
         // And one that fails after the person answered keeps the answer.
-        let session = UiSession::<u32>::new("reviewer", "case_review").unwrap();
+        let session = session_in_test::<u32>("reviewer", "case_review").unwrap();
         let completion = session.completion();
         let active = session
             .serve(Router::new(), UiUrlDelivery::new(UiExpiry::Never))
@@ -888,7 +1042,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_window_session_can_never_expire() {
-        let session = UiSession::<()>::new("console", "terminal").unwrap();
+        let session = session_in_test::<()>("console", "terminal").unwrap();
         let active = session
             .serve(Router::new(), UiUrlDelivery::new(UiExpiry::Never))
             .await
@@ -908,7 +1062,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_expired_url_delivery_stops_serving_before_the_waiter_notices() {
-        let session = UiSession::<()>::new("reviewer", "case_review").unwrap();
+        let session = session_in_test::<()>("reviewer", "case_review").unwrap();
         let active = session
             .serve(
                 Router::new(),
@@ -929,7 +1083,7 @@ mod tests {
             "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle r=\"1\"/></svg>",
         )
         .unwrap();
-        let session = UiSession::<()>::new("reviewer", "case_review")
+        let session = session_in_test::<()>("reviewer", "case_review")
             .unwrap()
             .with_app_icon(icon);
         let active = session
@@ -954,7 +1108,7 @@ mod tests {
     /// cannot take away is what a replacement is allowed to omit.
     #[tokio::test]
     async fn a_session_serves_the_baseline_stylesheet_whatever_the_provider_routed() {
-        let session = UiSession::<()>::new("reviewer", "case_review").unwrap();
+        let session = session_in_test::<()>("reviewer", "case_review").unwrap();
         let active = session
             .serve(Router::new(), UiUrlDelivery::new(UiExpiry::Never))
             .await

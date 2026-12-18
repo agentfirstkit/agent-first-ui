@@ -1,0 +1,97 @@
+{
+  "id": "table-level-invalid-clock",
+  "title": "A clock update that yields an unknown table status ends the view and releases the clock.",
+  "wire": "afui-view",
+  "covers": [
+    "R-TABLE-3",
+    "R-TIME-2"
+  ],
+  "steps": [
+    {
+      "op": "set-clock",
+      "at": "2026-01-01T00:00:00Z"
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Table",
+                    "columns": [
+                      {
+                        "key": "status",
+                        "label": "Status",
+                        "text": {
+                          "@item": "/display"
+                        },
+                        "level": {
+                          "@call": "if",
+                          "args": {
+                            "condition": {
+                              "@call": "eq",
+                              "args": {
+                                "left": {
+                                  "@call": "format_elapsed",
+                                  "args": {
+                                    "since": "2026-01-01T00:00:00Z"
+                                  }
+                                },
+                                "right": "0 sec"
+                              }
+                            },
+                            "then": "info",
+                            "else": "other"
+                          }
+                        }
+                      }
+                    ],
+                    "rows": [
+                      {
+                        "id": "first",
+                        "status": 1,
+                        "display": "Queued"
+                      }
+                    ],
+                    "row_key": "id"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "clock_running": true
+      }
+    },
+    {
+      "op": "advance-clock",
+      "seconds": 2,
+      "expect": {
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal",
+            "code": "view_validation_failed",
+            "path": "/messages/0/update_components/components/0/columns/0/level"
+          }
+        ],
+        "clock_running": false
+      }
+    }
+  ]
+}

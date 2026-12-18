@@ -1,0 +1,329 @@
+{
+  "id": "progress-values",
+  "title": "A Progress is determinate only for a finite number, the value is held between 0 and max, a max that is not a positive number means 1, and label names it.",
+  "wire": "afui-view",
+  "covers": [
+    "R-PROGRESS-1",
+    "R-PROGRESS-2",
+    "R-PROGRESS-3",
+    "R-PROGRESS-4"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "stage": "Encoding",
+                  "step": null,
+                  "steps": 20
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "p",
+                      "bare",
+                      "fixed"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "p",
+                    "component": "Progress",
+                    "value": {
+                      "@path": "/step"
+                    },
+                    "max": {
+                      "@path": "/steps"
+                    },
+                    "label": {
+                      "@path": "/stage"
+                    }
+                  },
+                  {
+                    "id": "bare",
+                    "component": "Progress",
+                    "label": "Waiting"
+                  },
+                  {
+                    "id": "fixed",
+                    "component": "Progress",
+                    "value": 50,
+                    "max": 200
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "progress": [
+          {
+            "component": "p",
+            "indeterminate": true,
+            "label": "Encoding"
+          },
+          {
+            "component": "bare",
+            "indeterminate": true,
+            "label": "Waiting"
+          },
+          {
+            "component": "fixed",
+            "ratio": 0.25
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "value": {
+            "stage": "Sampling",
+            "step": 7,
+            "steps": 20
+          },
+          "revision": 1
+        }
+      },
+      "expect": {
+        "progress": [
+          {
+            "component": "p",
+            "ratio": 0.35,
+            "label": "Sampling"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/step",
+          "value": 30,
+          "revision": 2
+        }
+      },
+      "expect": {
+        "progress": [
+          {
+            "component": "p",
+            "ratio": 1,
+            "label": "Sampling"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/step",
+          "value": -5,
+          "revision": 3
+        }
+      },
+      "expect": {
+        "progress": [
+          {
+            "component": "p",
+            "ratio": 0,
+            "label": "Sampling"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/step",
+          "value": 0.5,
+          "revision": 4
+        }
+      },
+      "expect": {
+        "progress": [
+          {
+            "component": "p",
+            "ratio": 0.025,
+            "label": "Sampling"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/steps",
+          "value": 0,
+          "revision": 5
+        }
+      },
+      "expect": {
+        "progress": [
+          {
+            "component": "p",
+            "ratio": 0.5,
+            "label": "Sampling"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/steps",
+          "value": -10,
+          "revision": 6
+        }
+      },
+      "expect": {
+        "progress": [
+          {
+            "component": "p",
+            "ratio": 0.5,
+            "label": "Sampling"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/steps",
+          "value": null,
+          "revision": 7
+        }
+      },
+      "expect": {
+        "progress": [
+          {
+            "component": "p",
+            "ratio": 0.5,
+            "label": "Sampling"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/steps",
+          "value": 100,
+          "revision": 8
+        }
+      },
+      "expect": {
+        "progress": [
+          {
+            "component": "p",
+            "ratio": 0.005,
+            "label": "Sampling"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/step",
+          "value": 25,
+          "revision": 9
+        }
+      },
+      "expect": {
+        "progress": [
+          {
+            "component": "p",
+            "ratio": 0.25,
+            "label": "Sampling"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/step",
+          "value": "25",
+          "revision": 10
+        }
+      },
+      "expect": {
+        "progress": [
+          {
+            "component": "p",
+            "indeterminate": true,
+            "label": "Sampling"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/step",
+          "value": 25,
+          "revision": 11
+        }
+      },
+      "expect": {
+        "progress": [
+          {
+            "component": "p",
+            "ratio": 0.25,
+            "label": "Sampling"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/step",
+          "value": null,
+          "revision": 12
+        }
+      },
+      "expect": {
+        "progress": [
+          {
+            "component": "p",
+            "indeterminate": true,
+            "label": "Sampling"
+          }
+        ]
+      }
+    }
+  ]
+}

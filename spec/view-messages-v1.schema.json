@@ -1,0 +1,10 @@
+{
+  "$id": "https://agentfirstkit.com/spec/agent-first-ui/view-messages-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "items": {
+    "additionalProperties": true,
+    "type": "object"
+  },
+  "title": "Array_of_Map_of_AnyValue",
+  "type": "array"
+}

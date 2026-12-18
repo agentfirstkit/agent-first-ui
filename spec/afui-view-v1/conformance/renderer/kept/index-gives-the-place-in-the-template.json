@@ -1,0 +1,113 @@
+{
+  "id": "index-gives-the-place-in-the-template",
+  "title": "index gives each instance of a template its place, from zero, and follows the array as it changes.",
+  "wire": "afui-view",
+  "covers": [
+    "R-DATA-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "rows": [
+                    {
+                      "name": "Ada"
+                    },
+                    {
+                      "name": "Lin"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "rows",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/rows"
+                      },
+                      "component": "row"
+                    }
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": {
+                      "@call": "format_string",
+                      "args": {
+                        "value": "{index}: {name}",
+                        "with": {
+                          "index": {
+                            "@call": "index",
+                            "args": {}
+                          },
+                          "name": {
+                            "@item": "/name"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "rows"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": false,
+        "text": [
+          {
+            "component": "row",
+            "instance": "/rows/0",
+            "text": "0: Ada"
+          },
+          {
+            "component": "row",
+            "instance": "/rows/1",
+            "text": "1: Lin"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "remove": [
+            "/rows/0"
+          ],
+          "revision": 1
+        }
+      },
+      "expect": {
+        "reports": [],
+        "text": [
+          {
+            "component": "row",
+            "instance": "/rows/0",
+            "text": "0: Lin"
+          }
+        ]
+      }
+    }
+  ]
+}

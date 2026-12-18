@@ -1,0 +1,127 @@
+{
+  "id": "table-without-a-selection-a-click-is-the-primary-action",
+  "title": "In a Table with no selection a click on a row is its primary action, evaluated in the scope of the row, also when the rows are given in the component itself.",
+  "wire": "afui-view",
+  "covers": [
+    "R-TABLE-4"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "tbl"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "tbl",
+                    "component": "Table",
+                    "row_key": "id",
+                    "rows": [
+                      {
+                        "id": "a",
+                        "name": "Alpha"
+                      },
+                      {
+                        "id": "b",
+                        "name": "Beta"
+                      }
+                    ],
+                    "columns": [
+                      {
+                        "key": "id",
+                        "label": "Id"
+                      },
+                      {
+                        "key": "name",
+                        "label": "Name"
+                      }
+                    ],
+                    "row_primary_action": "go"
+                  },
+                  {
+                    "id": "go",
+                    "component": "Button",
+                    "label": "Go",
+                    "action": {
+                      "event": {
+                        "name": "go",
+                        "context": {
+                          "id": {
+                            "@item": "/id"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "activate",
+      "component": "tbl",
+      "row": "b",
+      "expect": {
+        "actions_sent": 1,
+        "last_action": {
+          "name": "go",
+          "source_component": "go",
+          "context": {
+            "id": "b"
+          }
+        }
+      }
+    },
+    {
+      "op": "key",
+      "component": "tbl",
+      "row": "b",
+      "key": "Enter",
+      "expect": {
+        "actions_sent": 1
+      }
+    },
+    {
+      "op": "reply",
+      "kind": "result"
+    },
+    {
+      "op": "key",
+      "component": "tbl",
+      "row": "a",
+      "key": "Enter",
+      "expect": {
+        "actions_sent": 2,
+        "last_action": {
+          "name": "go",
+          "source_component": "go",
+          "context": {
+            "id": "a"
+          }
+        }
+      }
+    }
+  ]
+}

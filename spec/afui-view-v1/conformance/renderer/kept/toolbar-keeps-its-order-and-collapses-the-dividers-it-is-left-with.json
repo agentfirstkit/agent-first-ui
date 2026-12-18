@@ -1,0 +1,314 @@
+{
+  "id": "toolbar-keeps-its-order-and-collapses-the-dividers-it-is-left-with",
+  "title": "The toolbar shows the primary action first and then the actions as declared; a divider that is left at the start or the end, or next to another, because the member beside it is not shown, is not drawn.",
+  "wire": "afui-view",
+  "covers": [
+    "R-PANEL-2"
+  ],
+  "viewport": {
+    "width": 900,
+    "height": 500
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "show": true,
+                  "inside": true
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "Body"
+                  },
+                  {
+                    "id": "add",
+                    "component": "Button",
+                    "label": "New",
+                    "action": {
+                      "event": {
+                        "name": "add",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "a1",
+                    "component": "Button",
+                    "label": "Rename",
+                    "action": {
+                      "event": {
+                        "name": "a1",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "a2",
+                    "component": "Button",
+                    "label": "Copy",
+                    "action": {
+                      "event": {
+                        "name": "a2",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "a3",
+                    "component": "Button",
+                    "label": "Archive",
+                    "action": {
+                      "event": {
+                        "name": "a3",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "more",
+                    "component": "Menu",
+                    "label": "More",
+                    "children": [
+                      "x1"
+                    ]
+                  },
+                  {
+                    "id": "x1",
+                    "component": "Button",
+                    "label": "Inside",
+                    "action": {
+                      "event": {
+                        "name": "x1",
+                        "context": {}
+                      }
+                    },
+                    "visible": {
+                      "@path": "/inside"
+                    }
+                  },
+                  {
+                    "id": "a4",
+                    "component": "Button",
+                    "label": "Delete",
+                    "action": {
+                      "event": {
+                        "name": "a4",
+                        "context": {}
+                      }
+                    },
+                    "visible": {
+                      "@path": "/show"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ],
+                "primary_action": "add",
+                "actions": [
+                  {
+                    "actions": [
+                      "a1",
+                      "a2"
+                    ]
+                  },
+                  {
+                    "actions": [
+                      "a3"
+                    ]
+                  },
+                  {
+                    "actions": [
+                      "more"
+                    ]
+                  },
+                  {
+                    "actions": [
+                      "a4"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "toolbar": {
+          "visible": [
+            "New",
+            "-",
+            "Rename",
+            "Copy",
+            "-",
+            "Archive",
+            "-",
+            "More",
+            "-",
+            "Delete"
+          ],
+          "overflow": []
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/show",
+          "value": false,
+          "revision": 1
+        }
+      },
+      "expect": {
+        "toolbar": {
+          "visible": [
+            "New",
+            "-",
+            "Rename",
+            "Copy",
+            "-",
+            "Archive",
+            "-",
+            "More"
+          ],
+          "overflow": []
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/inside",
+          "value": false,
+          "revision": 2
+        }
+      },
+      "expect": {
+        "toolbar": {
+          "visible": [
+            "New",
+            "-",
+            "Rename",
+            "Copy",
+            "-",
+            "Archive"
+          ],
+          "overflow": []
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_view": {
+          "remove": [
+            "primary_action"
+          ],
+          "actions": [
+            {
+              "actions": [
+                "a1",
+                "a2"
+              ]
+            },
+            {
+              "actions": [
+                "a3"
+              ]
+            },
+            {
+              "actions": [
+                "more"
+              ]
+            },
+            {
+              "actions": [
+                "a4"
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "toolbar": {
+          "visible": [
+            "Rename",
+            "Copy",
+            "-",
+            "Archive"
+          ],
+          "overflow": []
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/inside",
+          "value": true,
+          "revision": 3
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_view": {
+          "primary_action": "add",
+          "actions": [
+            "a1"
+          ]
+        }
+      },
+      "expect": {
+        "toolbar": {
+          "visible": [
+            "New",
+            "Rename"
+          ],
+          "overflow": []
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_view": {
+          "remove": [
+            "primary_action",
+            "actions"
+          ]
+        }
+      },
+      "expect": {
+        "toolbar": {
+          "visible": [],
+          "overflow": []
+        },
+        "text_includes": [
+          "Body"
+        ]
+      }
+    }
+  ]
+}

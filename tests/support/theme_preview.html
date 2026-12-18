@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Review queue theme preview</title>
+  <style>
+    /* AFUI baseline */
+  </style>
+  <style>
+    main { max-width: 1140px; margin: 20px auto; }
+    h1 { font-size: 28px; margin: 0 0 16px; }
+    #palettes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    article { background: var(--afui-page); color: var(--afui-ink); padding: 10px; }
+    h2 { font-size: 17px; margin: 0 0 10px; }
+    .panel { background: var(--afui-panel); border: 1px solid var(--afui-line); border-radius: 12px; padding: 16px; }
+    .muted { color: var(--afui-muted); margin: 4px 0 14px; font-size: 14px; }
+    .notice { background: var(--afui-warn-bg); padding: 12px; border-radius: 6px; }
+    .notice strong { display: block; color: var(--afui-warn-ink); }
+    button { background: var(--afui-warn); color: var(--afui-on-warn); border: 0; border-radius: 6px; margin-top: 14px; padding: 7px 12px; font: inherit; font-weight: 600; }
+    label { display: block; font-weight: 600; margin: 16px 0 5px; }
+    input { display: block; width: 100%; padding: 7px 10px; border: 1px solid var(--afui-line-strong); border-radius: 6px; background: var(--afui-panel-strong); color: var(--afui-ink); font: inherit; }
+    table { border-collapse: collapse; width: 100%; margin-top: 18px; font-size: 14px; }
+    th { background: var(--afui-panel-strong); text-align: left; }
+    td, th { border-bottom: 1px solid var(--afui-line); padding: 6px 8px; }
+    td[data-state="hover"] { background: var(--afui-fill); }
+    td[data-state="pressed"] { background: var(--afui-fill-strong); }
+    td[data-state="selected"] { background: var(--afui-accent-fill); }
+    td[data-state="current"] { background: var(--afui-accent-fill-strong); }
+    .semantic { display: grid; gap: 4px; margin-top: 18px; font-size: 14px; }
+    .semantic span { display: inline-block; padding: 4px 8px; border-radius: 6px; }
+    .accent { background: var(--afui-accent-bg); color: var(--afui-accent-ink); }
+    .info { background: var(--afui-info-bg); color: var(--afui-info-ink); }
+    .danger { background: var(--afui-danger-bg); color: var(--afui-danger-ink); }
+    .ok { background: var(--afui-ok-bg); color: var(--afui-ok-ink); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Review queue</h1>
+    <div id="palettes"></div>
+  </main>
+  <template>
+    <article>
+      <h2></h2>
+      <section class="panel">
+        <strong>Import review</strong>
+        <p class="muted">Updated a few moments ago</p>
+        <div class="notice"><strong>Needs attention</strong>Two records have missing values.</div>
+        <button type="button">Review warnings</button>
+        <label>Search records <input type="text" value="Central depot"></label>
+        <table>
+          <thead><tr><th>Record</th><th>Interaction</th></tr></thead>
+          <tbody>
+            <tr><td>West branch</td><td>Resting</td></tr>
+            <tr><td data-state="hover">West branch</td><td data-state="hover">Hovered</td></tr>
+            <tr><td data-state="pressed">West branch</td><td data-state="pressed">Pressed</td></tr>
+            <tr><td data-state="selected">Central depot</td><td data-state="selected">Selected</td></tr>
+            <tr><td data-state="current">Central depot</td><td data-state="current">Current</td></tr>
+          </tbody>
+        </table>
+        <div class="semantic">
+          <span class="accent">Assigned to you</span>
+          <span class="info">Import is ready</span>
+          <span class="danger">Validation failed</span>
+          <span class="ok">Checks passed</span>
+        </div>
+      </section>
+    </article>
+  </template>
+</body>
+</html>

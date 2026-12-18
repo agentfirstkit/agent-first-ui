@@ -1,0 +1,142 @@
+{
+  "id": "edits-a-write-elsewhere-leaves-the-edit",
+  "title": "A write of the provider at a path that is neither the edit's, nor above it, nor below it leaves the edit as it was, including a path that merely starts with the same characters.",
+  "wire": "afui-view",
+  "covers": [
+    "R-EDIT-9"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "form": {
+                    "name": "",
+                    "note": "",
+                    "namesake": ""
+                  },
+                  "other": ""
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "name",
+                      "note",
+                      "save"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/form/name"
+                    }
+                  },
+                  {
+                    "id": "note",
+                    "component": "TextInput",
+                    "label": "Note",
+                    "value": {
+                      "@path": "/form/note"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/form/name",
+      "value": "Ada"
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/other",
+          "value": "x",
+          "revision": 1
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/form/namesake",
+          "value": "y",
+          "revision": 2
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/form/note",
+          "value": "z",
+          "revision": 3
+        }
+      }
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "model": [
+          {
+            "path": "/form/name",
+            "value": "Ada"
+          },
+          {
+            "path": "/form/note",
+            "value": "z"
+          }
+        ],
+        "edits_sent": [
+          {
+            "path": "/form/name",
+            "value": "Ada",
+            "revision": 3
+          }
+        ],
+        "actions_sent": 1
+      }
+    }
+  ]
+}

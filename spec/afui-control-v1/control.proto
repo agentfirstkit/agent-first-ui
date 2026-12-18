@@ -1,0 +1,135 @@
+syntax = "proto3";
+
+// The control protocol of a session server (`afui host serve`): what the
+// server tells the hosts connected to it and what they ask of it. It runs over
+// the session protocol. Each message here travels as the binary payload of a
+// value, a message or a request. `control.md` beside this file says which.
+package afui.control.v1;
+
+import "afui-session-v2/session.proto";
+
+// The payload of every value the server publishes: one session it shows, or
+// the server itself. The value's key is the server's own and opaque.
+message Published {
+  oneof kind {
+    Session session = 1;
+    Server server = 2;
+  }
+}
+
+// How a session's page is reached. A credential.
+message Mount {
+  string mount_secret = 1;
+  // The port of the session's own origin, when the server gives each session
+  // one.
+  optional uint32 mount_port = 2;
+}
+
+message Session {
+  message Live {}
+  message Expiring {
+    uint64 expires_at_epoch_ms = 1;
+  }
+  // The mount lapsed; the session still runs, and reopen mounts it again.
+  message Dead {}
+  string session_id = 1;
+  string provider_slug = 2;
+  string ui_kind_slug = 3;
+  // Absent when the session declared none.
+  afui.session.v2.SurfaceDeclaration declaration = 4;
+  string subject = 5;
+  string context = 6;
+  bool waits_for_decision = 7;
+  oneof state {
+    Live live = 8;
+    Expiring expiring = 9;
+    Dead dead = 10;
+  }
+  // Absent when the session has no mount.
+  Mount mount = 11;
+}
+
+message Server {
+  message Live {}
+  message Expiring {
+    uint64 expires_at_epoch_ms = 1;
+  }
+  // Nobody attended; every mount lapsed.
+  message Unattended {}
+  enum Isolation {
+    ISOLATION_OPAQUE_ORIGIN = 0;
+    ISOLATION_OWN_ORIGIN = 1;
+    ISOLATION_PORT_ORIGIN = 2;
+  }
+  oneof state {
+    Live live = 1;
+    Expiring expiring = 2;
+    Unattended unattended = 3;
+  }
+  Isolation isolation = 4;
+}
+
+// Message, host to server: a person is attending these sessions.
+message Attend {
+  repeated string session_ids = 1;
+}
+
+// Request, host to server.
+message Request {
+  message Reopen {
+    string session_id = 1;
+  }
+  message End {
+    string session_id = 1;
+  }
+  message Snapshot {
+    string session_id = 1;
+  }
+  oneof kind {
+    Reopen reopen = 1;
+    End end = 2;
+    Snapshot snapshot = 3;
+  }
+}
+
+// The answer to a request.
+message Reply {
+  message Reopened {
+    Mount mount = 1;
+  }
+  message Ended {}
+  oneof kind {
+    Reopened reopened = 1;
+    Ended ended = 2;
+    Snapshot snapshot = 3;
+  }
+}
+
+// What a session showed, taken before it ends, and how to restore it.
+message Snapshot {
+  // A human-readable view of the session.
+  message Document {
+    // The media type of the content; `text/html`.
+    string media_type = 1;
+    // A complete document with no scripts and no external resources.
+    string content = 2;
+  }
+  // How a host restores the session later.
+  message Restore {
+    // The Provider's own state, handed back on restore.
+    afui.session.v2.Payload state = 1;
+    // How to start the Provider again; absent when it cannot be.
+    Relaunch relaunch = 2;
+  }
+  message Relaunch {
+    // The command line, `argv[0]` included.
+    repeated string argv = 1;
+    string cwd = 2;
+  }
+  uint64 taken_epoch_ms = 1;
+  afui.session.v2.SurfaceDeclaration declaration = 2;
+  // The Provider's data for reconnecting.
+  afui.session.v2.Payload data = 3;
+  Document view = 4;
+  Restore restore = 5;
+}

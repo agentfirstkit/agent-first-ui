@@ -1,0 +1,123 @@
+{
+  "id": "fault-check-applies-nothing",
+  "title": "A batch that fails the check is applied to nothing: what it sets before the failing message does not take effect, and nothing is shown afterwards.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FAULT-2",
+    "R-FAULT-3"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "x": 2
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": {
+                      "@path": "/x"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/x",
+            "value": 2
+          }
+        ],
+        "displayed": true
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 1,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "y": 1
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "Good"
+                  }
+                ]
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Hologram"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal"
+          }
+        ],
+        "model": [
+          {
+            "path": "/x",
+            "value": 2
+          },
+          {
+            "path": "/y",
+            "absent": true
+          }
+        ],
+        "displayed": false
+      }
+    }
+  ]
+}

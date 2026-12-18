@@ -1,0 +1,53 @@
+{
+  "id": "unrecognised-icon-name",
+  "title": "An icon name that the catalog does not list is a fatal fault; it is not drawn as its own text.",
+  "wire": "afui-view",
+  "covers": [
+    "R-UNKNOWN-1",
+    "R-UNKNOWN-4",
+    "R-FAULT-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Icon",
+                    "name": "not-an-icon"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal"
+          }
+        ],
+        "text_excludes": [
+          "not-an-icon"
+        ],
+        "displayed": false
+      }
+    }
+  ]
+}

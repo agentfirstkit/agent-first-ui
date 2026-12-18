@@ -1,0 +1,265 @@
+{
+  "id": "expression-error-reported-once",
+  "title": "A failed expression is reported to the session once for each component and expression, whatever evaluates it again, and the place it fed shows nothing in its place.",
+  "wire": "afui-view",
+  "covers": [
+    "R-EXPR-1",
+    "R-EXPR-3",
+    "R-FAULT-4"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "name": "Ada",
+                  "items": [
+                    {
+                      "name": "a"
+                    },
+                    {
+                      "name": "b"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "first",
+                      "second",
+                      "third",
+                      "rows"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "first",
+                    "component": "Text",
+                    "text": {
+                      "@item": "/name"
+                    }
+                  },
+                  {
+                    "id": "second",
+                    "component": "Text",
+                    "text": {
+                      "@call": "format_string",
+                      "args": {
+                        "value": "{check}",
+                        "with": {
+                          "check": {
+                            "@call": "regex",
+                            "args": {
+                              "value": {
+                                "@path": "/name"
+                              },
+                              "pattern": "("
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "third",
+                    "component": "Text",
+                    "text": {
+                      "@call": "format_string",
+                      "args": {
+                        "value": "Name: {name}",
+                        "with": {
+                          "name": {
+                            "@path": "/name"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "rows",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/items"
+                      },
+                      "component": "row"
+                    }
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": {
+                      "@call": "format_string",
+                      "args": {
+                        "value": "{check}",
+                        "with": {
+                          "check": {
+                            "@call": "regex",
+                            "args": {
+                              "value": {
+                                "@item": "/name"
+                              },
+                              "pattern": "("
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": true,
+        "faulted": false,
+        "text": [
+          {
+            "component": "first",
+            "text": ""
+          },
+          {
+            "component": "second",
+            "text": ""
+          },
+          {
+            "component": "third",
+            "text": "Name: Ada"
+          }
+        ],
+        "instances": [
+          {
+            "component": "row",
+            "count": 2
+          }
+        ],
+        "reports": [
+          {
+            "severity": "non-fatal",
+            "code": "view_expression_error",
+            "path": "/messages/1/update_components/components/1"
+          },
+          {
+            "severity": "non-fatal",
+            "code": "view_expression_error",
+            "path": "/messages/1/update_components/components/2"
+          },
+          {
+            "severity": "non-fatal",
+            "code": "view_expression_error",
+            "path": "/messages/1/update_components/components/5"
+          }
+        ],
+        "sent_in_order": [
+          {
+            "fault": "non-fatal"
+          },
+          {
+            "fault": "non-fatal"
+          },
+          {
+            "fault": "non-fatal"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/name",
+          "value": "Grace",
+          "revision": 1
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "first",
+            "text": ""
+          },
+          {
+            "component": "third",
+            "text": "Name: Grace"
+          }
+        ],
+        "reports": [],
+        "faulted": false,
+        "displayed": true,
+        "sent_in_order": [
+          {
+            "fault": "non-fatal"
+          },
+          {
+            "fault": "non-fatal"
+          },
+          {
+            "fault": "non-fatal"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/items",
+          "value": [
+            {
+              "name": "a"
+            },
+            {
+              "name": "b"
+            },
+            {
+              "name": "c"
+            }
+          ],
+          "revision": 2
+        }
+      },
+      "expect": {
+        "instances": [
+          {
+            "component": "row",
+            "count": 3
+          }
+        ],
+        "reports": [],
+        "faulted": false,
+        "sent_in_order": [
+          {
+            "fault": "non-fatal"
+          },
+          {
+            "fault": "non-fatal"
+          },
+          {
+            "fault": "non-fatal"
+          }
+        ]
+      }
+    }
+  ]
+}

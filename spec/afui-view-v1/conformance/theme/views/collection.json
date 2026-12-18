@@ -1,0 +1,130 @@
+{
+  "covers": [
+    "R-THEME-1",
+    "R-THEME-2",
+    "R-THEME-3"
+  ],
+  "viewport": {
+    "width": 800,
+    "height": 900
+  },
+  "messages": [
+    {
+      "update_data_model": {
+        "value": {
+          "items": [
+            {
+              "name": "Harbour at dawn",
+              "note": "Arrived this morning"
+            },
+            {
+              "name": "Night market",
+              "note": "Running"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "update_components": {
+        "components": [
+          {
+            "id": "root",
+            "component": "Section",
+            "children": [
+              "described",
+              "rows"
+            ],
+            "title": "Content"
+          },
+          {
+            "id": "described",
+            "component": "List",
+            "children": {
+              "each": {
+                "@path": "/items"
+              },
+              "component": "entry"
+            }
+          },
+          {
+            "id": "entry",
+            "component": "Item",
+            "title": {
+              "@item": "/name"
+            },
+            "description": {
+              "@item": "/note"
+            },
+            "media": "icon"
+          },
+          {
+            "id": "icon",
+            "component": "Icon",
+            "name": "photo"
+          },
+          {
+            "id": "rows",
+            "component": "List",
+            "children": {
+              "each": {
+                "@path": "/items"
+              },
+              "component": "row"
+            }
+          },
+          {
+            "id": "row",
+            "component": "Item",
+            "title": "Entry"
+          }
+        ]
+      }
+    },
+    {
+      "update_view": {
+        "content": [
+          "root"
+        ]
+      }
+    }
+  ],
+  "measure": [
+    {
+      "component": "entry",
+      "part": "[data-part=description]",
+      "measure": "font_size",
+      "param": "text.callout.size_pt"
+    },
+    {
+      "component": "entry",
+      "part": "[data-part=media]",
+      "measure": "radius",
+      "param": "radius.icon_pt"
+    },
+    {
+      "component": "row",
+      "part": "",
+      "measure": "height",
+      "param": "collection.row_min_height_pt"
+    },
+    {
+      "component": "row",
+      "part": "",
+      "measure": "padding_x",
+      "param": "space.row_pt"
+    },
+    {
+      "component": "row",
+      "part": "[data-part=title]",
+      "measure": "font_size",
+      "param": "text.headline.size_pt"
+    },
+    {
+      "component": "row",
+      "part": "[data-part=title]",
+      "measure": "line_height",
+      "param": "text.headline.line_height_ratio"
+    }
+  ]
+}

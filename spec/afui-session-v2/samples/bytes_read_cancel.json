@@ -1,0 +1,8 @@
+[
+  {
+    "bytes_read_cancel": {
+      "read_id": "b-1"
+    },
+    "kind": "bytes_read_cancel"
+  }
+]

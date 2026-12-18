@@ -1,0 +1,54 @@
+{
+  "id": "button-busy-blocks-activation",
+  "title": "A busy button stays visible and blocks activation until it is ready.",
+  "wire": "afui-view",
+  "covers": ["R-BUTTON-5"],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {"update_data_model": {"value": {"busy": true}}},
+            {"update_components": {"components": [
+              {
+                "id": "start",
+                "component": "Button",
+                "label": "Start",
+                "action": {"event": {"name": "start"}},
+                "busy": {"@path": "/busy"}
+              }
+            ]}},
+            {"update_view": {"content": ["start"]}}
+          ]
+        }
+      },
+      "expect": {
+        "actions_sent": 0,
+        "component_visible": [{"component": "start", "visible": true}],
+        "disabled": [{"component": "start", "disabled": true}],
+        "busy": [{"component": "start", "busy": true}]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "start",
+      "expect": {"actions_sent": 0}
+    },
+    {
+      "op": "receive",
+      "payload": {"update_data_model": {"path": "/busy", "value": false, "revision": 1}},
+      "expect": {
+        "disabled": [{"component": "start", "disabled": false}],
+        "busy": [{"component": "start", "busy": false}]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "start",
+      "expect": {"actions_sent": 1}
+    }
+  ]
+}

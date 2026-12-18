@@ -1,0 +1,273 @@
+{
+  "id": "time-elapsed-follows-the-clock-until-it-has-an-end",
+  "title": "An elapsed time with no end runs up to the clock's time and follows it; once it has an end it stands still and the renderer stops following the clock, and it follows again when the end goes.",
+  "wire": "afui-view",
+  "covers": [
+    "R-TIME-1",
+    "R-TIME-2",
+    "R-TIME-3"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "start": "2026-01-01T00:00:00Z"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "elapsed",
+                      "plain"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "elapsed",
+                    "component": "Text",
+                    "text": {
+                      "@call": "format_elapsed",
+                      "args": {
+                        "since": {
+                          "@path": "/start"
+                        },
+                        "until": {
+                          "@path": "/end"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "plain",
+                    "component": "Text",
+                    "text": "Nothing to follow"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "elapsed",
+            "text": "0 sec"
+          }
+        ],
+        "clock_running": true,
+        "reports": []
+      }
+    },
+    {
+      "op": "advance-clock",
+      "seconds": 45,
+      "expect": {
+        "text": [
+          {
+            "component": "elapsed",
+            "text": "45 sec"
+          }
+        ],
+        "rebuilt": false
+      }
+    },
+    {
+      "op": "advance-clock",
+      "seconds": 80,
+      "expect": {
+        "text": [
+          {
+            "component": "elapsed",
+            "text": "2 min, 5 sec"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/end",
+          "value": "2026-01-01T00:03:00Z",
+          "revision": 1
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "elapsed",
+            "text": "3 min"
+          }
+        ],
+        "clock_running": false
+      }
+    },
+    {
+      "op": "advance-clock",
+      "seconds": 600,
+      "expect": {
+        "text": [
+          {
+            "component": "elapsed",
+            "text": "3 min"
+          }
+        ],
+        "clock_running": false
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/end",
+          "value": null,
+          "revision": 2
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "elapsed",
+            "text": "12 min, 5 sec"
+          }
+        ],
+        "clock_running": true
+      }
+    },
+    {
+      "op": "set-clock",
+      "at": "2025-12-31T00:00:00Z",
+      "expect": {
+        "text": [
+          {
+            "component": "elapsed",
+            "text": "0 sec"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/start",
+          "value": null,
+          "revision": 3
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "elapsed",
+            "text": ""
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/start",
+          "value": "2026-01-01T00:00:00Z",
+          "revision": 4
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "elapsed",
+            "text": "0 sec"
+          }
+        ],
+        "clock_running": true
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "components": [
+            {
+              "id": "elapsed",
+              "component": "Text",
+              "text": "Done"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "elapsed",
+            "text": "Done"
+          }
+        ],
+        "clock_running": false,
+        "reports": []
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "components": [
+            {
+              "id": "elapsed",
+              "component": "Text",
+              "text": {
+                "@call": "format_elapsed",
+                "args": {
+                  "since": {
+                    "@path": "/start"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "clock_running": true
+      }
+    },
+    {
+      "op": "restart",
+      "expect": {}
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 4,
+          "edits": 0,
+          "messages": []
+        }
+      },
+      "expect": {
+        "displayed": false,
+        "clock_running": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "model": {
+    "title": "Model",
+    "words": ["one", "two"],
+    "rows": [{"": "Empty", "a/b": "Slash", "m~n": "Tilde", "name": "Parent", "children": [{"name": "Child"}]}, {"note": "Before"}]
+  },
+  "cases": [
+    {"binding": {"@item": ""}, "base": "/words/0", "pointer": "/words/0", "value": "one"},
+    {"binding": {"@item": ""}, "base": "/words/1", "pointer": "/words/1", "value": "two"},
+    {"binding": {"@item": "/"}, "base": "/rows/0", "pointer": "/rows/0/", "value": "Empty"},
+    {"binding": {"@item": "/a~1b"}, "base": "/rows/0", "pointer": "/rows/0/a~1b", "value": "Slash"},
+    {"binding": {"@item": "/m~0n"}, "base": "/rows/0", "pointer": "/rows/0/m~0n", "value": "Tilde"},
+    {"binding": {"@item": "/children"}, "base": "/rows/0", "pointer": "/rows/0/children", "value": [{"name": "Child"}]},
+    {"binding": {"@item": "/name"}, "base": "/rows/0/children/0", "pointer": "/rows/0/children/0/name", "value": "Child"},
+    {"binding": {"@item": "/note"}, "base": "/rows/1", "pointer": "/rows/1/note", "value": "Before"},
+    {"binding": {"@item": "/name"}, "item": {"name": "Literal row"}, "pointer": null, "value": "Literal row"},
+    {"binding": {"@path": "/title"}, "item": {"title": "Literal row"}, "pointer": "/title", "value": "Model"},
+    {"binding": {"@item": "/name"}, "pointer": null, "error": "view_expression_error"}
+  ]
+}

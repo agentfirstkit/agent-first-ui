@@ -1,0 +1,259 @@
+{
+  "id": "toolbar-folds-what-does-not-fit-from-the-end",
+  "title": "When the room is short the toolbar folds actions from the end into a menu, in order, and the dividers are collapsed on the part that stays and on the part that is folded alike.",
+  "wire": "afui-view",
+  "covers": [
+    "R-PANEL-2"
+  ],
+  "viewport": {
+    "width": 380,
+    "height": 500
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "show": true,
+                  "inside": true
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "Body"
+                  },
+                  {
+                    "id": "add",
+                    "component": "Button",
+                    "label": "New",
+                    "action": {
+                      "event": {
+                        "name": "add",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "a1",
+                    "component": "Button",
+                    "label": "Rename",
+                    "action": {
+                      "event": {
+                        "name": "a1",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "a2",
+                    "component": "Button",
+                    "label": "Copy",
+                    "action": {
+                      "event": {
+                        "name": "a2",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "a3",
+                    "component": "Button",
+                    "label": "Archive",
+                    "action": {
+                      "event": {
+                        "name": "a3",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "more",
+                    "component": "Menu",
+                    "label": "More",
+                    "children": [
+                      "x1"
+                    ]
+                  },
+                  {
+                    "id": "x1",
+                    "component": "Button",
+                    "label": "Inside",
+                    "action": {
+                      "event": {
+                        "name": "x1",
+                        "context": {}
+                      }
+                    },
+                    "visible": {
+                      "@path": "/inside"
+                    }
+                  },
+                  {
+                    "id": "a4",
+                    "component": "Button",
+                    "label": "Delete",
+                    "action": {
+                      "event": {
+                        "name": "a4",
+                        "context": {}
+                      }
+                    },
+                    "visible": {
+                      "@path": "/show"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ],
+                "primary_action": "add",
+                "actions": [
+                  {
+                    "actions": [
+                      "a1",
+                      "a2"
+                    ]
+                  },
+                  {
+                    "actions": [
+                      "a3"
+                    ]
+                  },
+                  {
+                    "actions": [
+                      "more"
+                    ]
+                  },
+                  {
+                    "actions": [
+                      "a4"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "toolbar": {
+          "visible": [
+            "New",
+            "-",
+            "Rename",
+            "Copy"
+          ],
+          "overflow": [
+            "Archive",
+            "-",
+            "More >",
+            "-",
+            "Delete"
+          ]
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/show",
+          "value": false,
+          "revision": 1
+        }
+      },
+      "expect": {
+        "toolbar": {
+          "visible": [
+            "New",
+            "-",
+            "Rename",
+            "Copy"
+          ],
+          "overflow": [
+            "Archive",
+            "-",
+            "More >"
+          ]
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/inside",
+          "value": false,
+          "revision": 2
+        }
+      },
+      "expect": {
+        "toolbar": {
+          "visible": [
+            "New",
+            "-",
+            "Rename",
+            "Copy"
+          ],
+          "overflow": [
+            "Archive"
+          ]
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_view": {
+          "primary_action": "add",
+          "actions": [
+            {
+              "actions": [
+                "a1",
+                "a2"
+              ]
+            },
+            {
+              "actions": [
+                "a3"
+              ]
+            },
+            {
+              "actions": [
+                "more"
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "toolbar": {
+          "visible": [
+            "New",
+            "-",
+            "Rename",
+            "Copy"
+          ],
+          "overflow": [
+            "Archive"
+          ]
+        }
+      }
+    }
+  ]
+}

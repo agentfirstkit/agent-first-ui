@@ -1,0 +1,202 @@
+{
+  "id": "text-field-content-types-hint-the-device-and-validate-nothing",
+  "title": "The content_type of a TextField sets the keyboard and the autofill, is independent of the variant, and neither changes nor refuses what is typed.",
+  "wire": "afui-view",
+  "covers": [
+    "R-INPUT-3"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "s": "",
+                  "e": "",
+                  "u": "",
+                  "p": "",
+                  "pw": "",
+                  "ml": "",
+                  "plain": ""
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "s",
+                      "e",
+                      "u",
+                      "p",
+                      "pw",
+                      "ml",
+                      "plain"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "s",
+                    "component": "TextInput",
+                    "label": "Search",
+                    "content_type": "search",
+                    "value": {
+                      "@path": "/s"
+                    }
+                  },
+                  {
+                    "id": "e",
+                    "component": "TextInput",
+                    "label": "Email",
+                    "content_type": "email",
+                    "value": {
+                      "@path": "/e"
+                    }
+                  },
+                  {
+                    "id": "u",
+                    "component": "TextInput",
+                    "label": "Site",
+                    "content_type": "url",
+                    "value": {
+                      "@path": "/u"
+                    }
+                  },
+                  {
+                    "id": "p",
+                    "component": "TextInput",
+                    "label": "Phone",
+                    "content_type": "tel",
+                    "value": {
+                      "@path": "/p"
+                    }
+                  },
+                  {
+                    "id": "pw",
+                    "component": "TextInput",
+                    "label": "Secret",
+                    "content_type": "email",
+                    "value": {
+                      "@path": "/pw"
+                    },
+                    "obscured": true
+                  },
+                  {
+                    "id": "ml",
+                    "component": "TextInput",
+                    "label": "Notes",
+                    "content_type": "email",
+                    "value": {
+                      "@path": "/ml"
+                    },
+                    "multiline": true
+                  },
+                  {
+                    "id": "plain",
+                    "component": "TextInput",
+                    "label": "Plain",
+                    "value": {
+                      "@path": "/plain"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "field_hints": [
+          {
+            "component": "s",
+            "keyboard": "search",
+            "autofill": "off",
+            "masked": false
+          },
+          {
+            "component": "e",
+            "keyboard": "email",
+            "autofill": "email",
+            "clearable": false
+          },
+          {
+            "component": "u",
+            "keyboard": "url",
+            "autofill": "url"
+          },
+          {
+            "component": "p",
+            "keyboard": "phone",
+            "autofill": "tel"
+          },
+          {
+            "component": "pw",
+            "keyboard": "email",
+            "autofill": "default",
+            "masked": true
+          },
+          {
+            "component": "ml",
+            "keyboard": "email",
+            "masked": false
+          },
+          {
+            "component": "plain",
+            "keyboard": "default",
+            "autofill": "default",
+            "masked": false,
+            "clearable": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/e",
+      "value": "not an email",
+      "expect": {
+        "model": [
+          {
+            "path": "/e",
+            "value": "not an email"
+          }
+        ],
+        "text": [
+          {
+            "component": "e",
+            "text": "not an email"
+          }
+        ],
+        "reports": []
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/u",
+      "value": "not a url",
+      "expect": {
+        "model": [
+          {
+            "path": "/u",
+            "value": "not a url"
+          }
+        ]
+      }
+    }
+  ]
+}

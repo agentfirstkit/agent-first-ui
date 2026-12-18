@@ -1,0 +1,48 @@
+{
+  "id": "code-block-literal",
+  "title": "A CodeBlock shows its code as literal text, with line breaks and indentation kept and markup not interpreted.",
+  "wire": "afui-view",
+  "covers": [
+    "R-CODE-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "CodeBlock",
+                    "code": "line 1\n\t  <script>alert(1)</script>\n  \"quoted\"",
+                    "language": "text"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "line 1\n\t  <script>alert(1)</script>\n  \"quoted\""
+          }
+        ]
+      }
+    }
+  ]
+}

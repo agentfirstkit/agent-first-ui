@@ -15,17 +15,14 @@
 //! told about anything a session hands it, and how to read a file out of a
 //! directory without leaving it.
 
-use std::path::{Component, Path};
+use std::path::Path;
 
 use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
-#[cfg(unix)]
-use cap_fs_ext::OpenOptionsSyncExt;
-use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
-use cap_std::fs::{Dir, File, OpenOptions};
+use walkdir::cursor::Dir;
 
 use crate::frontend::UiFrontend;
 
@@ -101,6 +98,10 @@ pub fn page_asset_routes(stylesheet: impl Into<Vec<u8>>, frontend: &UiFrontend) 
         .nest(&format!("/{PAGE_ASSETS_PREFIX}"), frontend.assets_router())
 }
 
+#[cfg(feature = "template")]
+pub(crate) use crate::media::media_type_of;
+use crate::media::{MEDIA_TYPES_BY_EXTENSION, open_file_beneath};
+
 /// What a page may serve as bytes of its own, and how much of it.
 ///
 /// Deliberately narrow. There is no caching here, no `Range`, and no upload:
@@ -113,12 +114,12 @@ pub fn page_asset_routes(stylesheet: impl Into<Vec<u8>>, frontend: &UiFrontend) 
 /// may not have learns only that it is not there, which is also all a person
 /// looking at that page can act on.
 #[derive(Debug, Clone)]
-pub struct UiBlobPolicy {
+pub struct UiBytesPolicy {
     max_bytes: u64,
     media_types: Vec<String>,
 }
 
-impl UiBlobPolicy {
+impl UiBytesPolicy {
     /// A policy admitting exactly these media types, up to this many bytes.
     ///
     /// The allowlist is the caller's, because only the caller knows what its
@@ -130,6 +131,20 @@ impl UiBlobPolicy {
             max_bytes,
             media_types: media_types.into_iter().map(Into::into).collect(),
         }
+    }
+
+    /// The media a page draws from local files: images, video and audio a
+    /// browser plays without a plugin, up to 8 MiB each. A session drawn with
+    /// the View offers its assets under this unless its Provider says
+    /// otherwise.
+    #[must_use]
+    pub fn media() -> Self {
+        Self::new(
+            crate::media::MAX_MEDIA_BYTES,
+            MEDIA_TYPES_BY_EXTENSION
+                .iter()
+                .map(|(_, media_type)| *media_type),
+        )
     }
 
     /// Whether this media type is one the caller said its page may serve.
@@ -191,6 +206,24 @@ impl UiBlobPolicy {
         }
     }
 
+    /// A regular file under `root`, opened without following links and within
+    /// the size bound, for a source that reads it by position.
+    pub(crate) fn open(&self, root: &Path, relative: &Path) -> Result<std::fs::File, OpenRefusal> {
+        if relative.as_os_str().is_empty() || relative.is_absolute() {
+            return Err(OpenRefusal::Missing);
+        }
+        let directory = Dir::open(root).map_err(|_| OpenRefusal::Missing)?;
+        let file = open_file_beneath(directory, relative).ok_or(OpenRefusal::Missing)?;
+        let leaf = file.metadata().map_err(|_| OpenRefusal::Missing)?;
+        if !leaf.is_file() {
+            return Err(OpenRefusal::Missing);
+        }
+        if leaf.len() > self.max_bytes {
+            return Err(OpenRefusal::TooLarge(leaf.len()));
+        }
+        Ok(file)
+    }
+
     /// The bounded read [`Self::respond_with_file`] is built from, for a caller
     /// whose bytes are not the file's own.
     ///
@@ -206,7 +239,7 @@ impl UiBlobPolicy {
         if relative.as_os_str().is_empty() || relative.is_absolute() {
             return None;
         }
-        let directory = Dir::open_ambient_dir(root, cap_std::ambient_authority()).ok()?;
+        let directory = Dir::open(root).ok()?;
         let file = open_file_beneath(directory, relative)?;
         let leaf = file.metadata().ok()?;
         if !leaf.is_file() || leaf.len() > self.max_bytes {
@@ -223,28 +256,6 @@ impl UiBlobPolicy {
     }
 }
 
-/// Hold each ancestor open while resolving the next single path component.
-fn open_file_beneath(mut directory: Dir, relative: &Path) -> Option<File> {
-    let mut components = relative.components().peekable();
-    while let Some(component) = components.next() {
-        let Component::Normal(name) = component else {
-            return None;
-        };
-        if components.peek().is_some() {
-            directory = directory.open_dir_nofollow(name).ok()?;
-        } else {
-            let mut options = OpenOptions::new();
-            options.read(true).follow(FollowSymlinks::No);
-            // Inspect the opened handle before reading; a FIFO or device must
-            // not block the open before that type check can reject it.
-            #[cfg(unix)]
-            options.nonblock(true);
-            return directory.open_with(name, &options).ok();
-        }
-    }
-    None
-}
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
@@ -254,15 +265,14 @@ mod tests {
 
     use super::*;
 
-    fn policy() -> UiBlobPolicy {
-        UiBlobPolicy::new(16, ["image/png", "image/jpeg"])
+    fn policy() -> UiBytesPolicy {
+        UiBytesPolicy::new(16, ["image/png", "image/jpeg"])
     }
 
     fn temp_root(name: &str) -> PathBuf {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map(|duration| duration.as_nanos())
-            .unwrap_or_default();
+            .map_or_default(|duration| duration.as_nanos());
         let root = std::env::temp_dir().join(format!("afui-blob-{name}-{stamp}"));
         fs::create_dir_all(&root).unwrap();
         root
@@ -370,7 +380,7 @@ mod tests {
         let outside = temp_root("pinned-outside");
         fs::write(root.join("preview.png"), b"intended").unwrap();
         fs::write(outside.join("preview.png"), b"outside-canary").unwrap();
-        let directory = Dir::open_ambient_dir(&root, cap_std::ambient_authority()).unwrap();
+        let directory = Dir::open(&root).unwrap();
         fs::rename(&root, &moved).unwrap();
         std::os::unix::fs::symlink(&outside, &root).unwrap();
         let mut file = open_file_beneath(directory, Path::new("preview.png")).unwrap();
@@ -407,4 +417,13 @@ mod tests {
         reader.join().unwrap();
         fs::remove_dir_all(root).unwrap();
     }
+}
+
+/// Why [`UiBytesPolicy::open`] refused a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OpenRefusal {
+    /// Not there, not a regular file, or not under the root.
+    Missing,
+    /// There, but longer than the policy's bound; carries its length.
+    TooLarge(u64),
 }

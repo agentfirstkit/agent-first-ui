@@ -1,0 +1,212 @@
+{
+  "event_protocol": {
+    "version": "1.0"
+  },
+  "cases": [
+    {
+      "id": "page",
+      "events": [
+        "value",
+        "value_clear",
+        "request",
+        "request_progress",
+        "request_result",
+        "request_error"
+      ],
+      "suites": [
+        "full"
+      ]
+    },
+    {
+      "id": "view",
+      "events": [
+        "view",
+        "action",
+        "request_result",
+        "edit",
+        "view_rejected",
+        "participant_refused"
+      ],
+      "suites": [
+        "full",
+        "serial"
+      ]
+    },
+    {
+      "id": "overlap",
+      "events": [
+        "request",
+        "request_result"
+      ],
+      "suites": [
+        "full"
+      ]
+    },
+    {
+      "id": "cancel",
+      "events": [
+        "cancel",
+        "request_result"
+      ],
+      "suites": [
+        "full"
+      ]
+    },
+    {
+      "id": "focus",
+      "events": [
+        "focus",
+        "host_request",
+        "host_result"
+      ],
+      "suites": [
+        "full",
+        "serial"
+      ]
+    },
+    {
+      "id": "host-cancel",
+      "events": [
+        "host_request",
+        "host_cancel"
+      ],
+      "suites": [
+        "full",
+        "serial"
+      ]
+    },
+    {
+      "id": "host-unsupported",
+      "events": [
+        "host_request",
+        "host_result"
+      ],
+      "suites": [
+        "full",
+        "serial"
+      ]
+    },
+    {
+      "id": "namespaces",
+      "events": [
+        "value",
+        "request_result"
+      ],
+      "suites": [
+        "full"
+      ]
+    },
+    {
+      "id": "roster",
+      "events": ["participants"],
+      "suites": ["full", "serial"]
+    },
+    {
+      "id": "heard",
+      "events": [
+        "participant_values",
+        "message",
+        "request_result"
+      ],
+      "suites": [
+        "full",
+        "serial"
+      ]
+    },
+    {
+      "id": "gate",
+      "events": [
+        "participant_restarted",
+        "participant_fell_behind",
+        "start_participant"
+      ],
+      "suites": [
+        "full",
+        "serial"
+      ]
+    },
+    {
+      "id": "watched",
+      "events": [
+        "watched",
+        "value",
+        "message"
+      ],
+      "suites": [
+        "full",
+        "serial"
+      ]
+    },
+    {
+      "id": "ask-participant",
+      "events": [
+        "participant_request",
+        "participant_progress",
+        "participant_result",
+        "participant_cancel"
+      ],
+      "suites": [
+        "full",
+        "serial"
+      ]
+    },
+    {
+      "id": "bytes",
+      "events": [
+        "bytes_offer",
+        "bytes_offered",
+        "bytes_revoked",
+        "bytes_read",
+        "bytes_chunk",
+        "bytes_release"
+      ],
+      "suites": [
+        "full",
+        "serial"
+      ]
+    },
+    {
+      "id": "waiting",
+      "events": [
+        "session_waiting"
+      ],
+      "suites": [
+        "full",
+        "serial"
+      ]
+    },
+    {
+      "id": "channel-protection",
+      "events": [
+        "log"
+      ],
+      "suites": [
+        "full",
+        "serial"
+      ]
+    },
+    {
+      "id": "frame-size",
+      "events": [],
+      "suites": [
+        "full"
+      ]
+    },
+    {
+      "id": "forward-compatibility",
+      "events": [],
+      "suites": [
+        "full",
+        "serial"
+      ]
+    },
+    {
+      "id": "lifecycle",
+      "events": [],
+      "suites": [
+        "full",
+        "serial"
+      ]
+    }
+  ]
+}

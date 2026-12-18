@@ -1,0 +1,153 @@
+{
+  "id": "updates-change-what-they-give-and-remove-what-they-name",
+  "title": "Every update overwrites what it gives, leaves what it does not give, and takes away only what its removal names: components by id, slots of the view by name.",
+  "wire": "afui-view",
+  "covers": [
+    "R-UPDATE-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "title": "Content",
+                    "children": [
+                      "first",
+                      "second"
+                    ]
+                  },
+                  {
+                    "id": "first",
+                    "component": "Text",
+                    "text": "First"
+                  },
+                  {
+                    "id": "second",
+                    "component": "Text",
+                    "text": "Second"
+                  },
+                  {
+                    "id": "add",
+                    "component": "Button",
+                    "label": "New",
+                    "action": {
+                      "event": {
+                        "name": "add",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "more",
+                    "component": "Button",
+                    "label": "More",
+                    "action": {
+                      "event": {
+                        "name": "more",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ],
+                "primary_action": "add",
+                "actions": [
+                  "more"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "remove": [
+            "second",
+            "never-there"
+          ],
+          "components": [
+            {
+              "id": "root",
+              "component": "Section",
+              "title": "Content",
+              "children": [
+                "first"
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "first",
+            "visible": true
+          }
+        ],
+        "text_excludes": [
+          "Second"
+        ],
+        "toolbar": {
+          "visible": [
+            "New",
+            "More"
+          ],
+          "overflow": []
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_view": {
+          "actions": []
+        }
+      },
+      "expect": {
+        "toolbar": {
+          "visible": [
+            "New"
+          ],
+          "overflow": []
+        }
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_view": {
+          "remove": [
+            "primary_action"
+          ]
+        }
+      },
+      "expect": {
+        "toolbar": {
+          "visible": [],
+          "overflow": []
+        },
+        "text_includes": [
+          "First"
+        ]
+      }
+    }
+  ]
+}

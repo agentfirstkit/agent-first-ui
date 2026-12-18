@@ -1,0 +1,276 @@
+{
+  "$defs": {
+    "UiContract": {
+      "description": "A contract: its version and the extensions used with it, each named once\nby an opaque key and versioned on its own. Use `namespace:name` to avoid collisions.\n\nThe same shape says what one side needs and what the other implements.",
+      "properties": {
+        "extensions": {
+          "additionalProperties": {
+            "$ref": "#/$defs/UiVersion"
+          },
+          "description": "Each extension's opaque key to its version. Empty for the contract\nalone.",
+          "type": "object"
+        },
+        "version": {
+          "$ref": "#/$defs/UiVersion"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "type": "object"
+    },
+    "UiPanelDeclaration": {
+      "description": "One independently mountable view of the session.",
+      "properties": {
+        "id": {
+          "format": "opaque-key",
+          "type": "string"
+        },
+        "reads_focus": {
+          "description": "Opaque focus keys this panel reads. Use `namespace:name` to avoid collisions.",
+          "items": {
+            "format": "opaque-key",
+            "type": "string"
+          },
+          "maxItems": 128,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "requests_focus": {
+          "description": "Opaque focus keys this panel may request.",
+          "items": {
+            "format": "opaque-key",
+            "type": "string"
+          },
+          "maxItems": 128,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "type": "object"
+    },
+    "UiSurfaceCardinality": {
+      "description": "A surface type's instance cardinality within one host context.",
+      "oneOf": [
+        {
+          "const": "singleton",
+          "description": "One live session per type, addressed by type and panel.",
+          "type": "string"
+        },
+        {
+          "const": "multiple",
+          "description": "Each session is addressed by its own surface ID.",
+          "type": "string"
+        }
+      ]
+    },
+    "UiSurfaceDeclaration": {
+      "description": "What a host needs to draw a session and route its focus: the render\ncontract, the panels, and the focus keys each reads and requests.",
+      "properties": {
+        "cardinality": {
+          "$ref": "#/$defs/UiSurfaceCardinality",
+          "default": "multiple"
+        },
+        "contract": {
+          "description": "The render contract's name, such as `afui.view` or `inspector.table`.",
+          "type": "string"
+        },
+        "default_panel": {
+          "format": "opaque-key",
+          "type": "string"
+        },
+        "panels": {
+          "items": {
+            "$ref": "#/$defs/UiPanelDeclaration"
+          },
+          "type": "array"
+        },
+        "requires": {
+          "$ref": "#/$defs/UiContract",
+          "description": "The version and extensions a renderer must implement."
+        },
+        "schemas": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Schema references by name. AFUI carries them and never fetches them.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "contract",
+        "requires",
+        "default_panel",
+        "panels"
+      ],
+      "type": "object"
+    },
+    "UiVersion": {
+      "description": "A contract version, major.minor.",
+      "pattern": "^[0-9]+\\.[0-9]+$",
+      "type": "string"
+    }
+  },
+  "$id": "https://agentfirstkit.com/spec/agent-first-ui/afui-script-v1/launch-configuration.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "else": {
+    "properties": {
+      "page_directory_path": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "page_directory_path"
+    ]
+  },
+  "if": {
+    "properties": {
+      "renderer": {
+        "const": "view"
+      }
+    },
+    "required": [
+      "renderer"
+    ]
+  },
+  "properties": {
+    "arguments": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "bytes_policy": {
+      "additionalProperties": false,
+      "description": "What the script may offer as bytes: the largest offer and the media types admitted. Without it a page offers nothing and a View renderer keeps its own image policy.",
+      "properties": {
+        "max_bytes": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "media_types": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "max_bytes",
+        "media_types"
+      ],
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "context": {
+      "type": "string"
+    },
+    "declaration": {
+      "$ref": "#/$defs/UiSurfaceDeclaration"
+    },
+    "environment_secret": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "event_protocol": {
+      "description": "The script protocol contract the script is written for: version 1.N, which afui implements when its own minor version is at least N, and the extensions it needs.",
+      "properties": {
+        "extensions": {
+          "additionalProperties": {
+            "pattern": "^[0-9]+\\.[0-9]+$",
+            "type": "string"
+          },
+          "propertyNames": {
+            "format": "opaque-key"
+          },
+          "type": "object"
+        },
+        "version": {
+          "pattern": "^1\\.[0-9]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "type": "object"
+    },
+    "gated": {
+      "default": false,
+      "description": "A page's choice: hold ordered messages for a viewer that starts from nothing until the script hands it its full state with start_participant. A View renderer gates every viewer itself, so a View launch leaves this out.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "page_directory_path": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "program_path": {
+      "description": "Absolute path on the host platform.",
+      "type": "string"
+    },
+    "provider_slug": {
+      "format": "slug",
+      "type": "string"
+    },
+    "renderer": {
+      "default": "page",
+      "enum": [
+        "page",
+        "view"
+      ]
+    },
+    "ui_kind_slug": {
+      "format": "slug",
+      "type": "string"
+    },
+    "waits_for_decision": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "event_protocol",
+    "provider_slug",
+    "ui_kind_slug",
+    "declaration",
+    "context",
+    "program_path"
+  ],
+  "then": {
+    "not": {
+      "required": [
+        "gated"
+      ]
+    },
+    "properties": {
+      "declaration": {
+        "properties": {
+          "contract": {
+            "const": "afui.view"
+          }
+        }
+      },
+      "page_directory_path": {
+        "type": "null"
+      }
+    }
+  },
+  "title": "AFUI script provider launch",
+  "type": "object"
+}

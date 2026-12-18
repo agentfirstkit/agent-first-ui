@@ -1,0 +1,15 @@
+{
+  "kind": "session",
+  "session": {
+    "expiring": {
+      "expires_at_epoch_ms": 1730000000000
+    },
+    "mount": {
+      "mount_secret": "sample-mount"
+    },
+    "provider_slug": "inspector",
+    "session_id": "0123456789abcdef0123456789abcdef",
+    "state": "expiring",
+    "ui_kind_slug": "inventory"
+  }
+}

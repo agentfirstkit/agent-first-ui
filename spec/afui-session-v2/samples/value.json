@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "value",
+    "sequence": 5,
+    "value": {
+      "key": "item-42",
+      "payload": {
+        "data": "7b226e223a317d",
+        "encoding": "json"
+      },
+      "version": 3
+    }
+  }
+]

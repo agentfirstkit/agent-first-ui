@@ -1,0 +1,273 @@
+{
+  "id": "edits-a-view-handed-again-after-a-row-was-removed-lays-the-edit-on-its-row",
+  "title": "When the session starts the viewer over after a row before the edited one was removed, the edit it lays over the new view is on the row it was made on.",
+  "wire": "afui-view",
+  "covers": [
+    "R-EDIT-9",
+    "R-EDIT-11"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 1,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "rows": [
+                    {
+                      "id": "A"
+                    },
+                    {
+                      "id": "B"
+                    },
+                    {
+                      "id": "C"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "title": "Rows",
+                    "children": [
+                      "list",
+                      "second",
+                      "note",
+                      "save"
+                    ]
+                  },
+                  {
+                    "id": "list",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/rows"
+                      },
+                      "component": "row"
+                    }
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/id"
+                    }
+                  },
+                  {
+                    "id": "second",
+                    "component": "Text",
+                    "text": {
+                      "@path": "/rows/1/id"
+                    }
+                  },
+                  {
+                    "id": "note",
+                    "component": "TextInput",
+                    "label": "Note of the second row",
+                    "value": {
+                      "@path": "/rows/1/note"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/rows/1/note",
+      "value": "draft"
+    },
+    {
+      "op": "activate",
+      "component": "save",
+      "expect": {
+        "edits_sent": [
+          {
+            "path": "/rows/1/note",
+            "value": "draft",
+            "revision": 1
+          }
+        ],
+        "actions_sent": 1
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "remove": [
+            "/rows/0"
+          ],
+          "revision": 2
+        }
+      }
+    },
+    {
+      "op": "restart"
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 2,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "rows": [
+                    {
+                      "id": "B"
+                    },
+                    {
+                      "id": "C"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "title": "Rows",
+                    "children": [
+                      "list",
+                      "second",
+                      "note",
+                      "save"
+                    ]
+                  },
+                  {
+                    "id": "list",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/rows"
+                      },
+                      "component": "row"
+                    }
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/id"
+                    }
+                  },
+                  {
+                    "id": "second",
+                    "component": "Text",
+                    "text": {
+                      "@path": "/rows/1/id"
+                    }
+                  },
+                  {
+                    "id": "note",
+                    "component": "TextInput",
+                    "label": "Note of the second row",
+                    "value": {
+                      "@path": "/rows/1/note"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/rows/0",
+            "value": {
+              "id": "B",
+              "note": "draft"
+            }
+          },
+          {
+            "path": "/rows/1",
+            "value": {
+              "id": "C"
+            }
+          },
+          {
+            "path": "/rows/2",
+            "absent": true
+          }
+        ],
+        "text": [
+          {
+            "component": "second",
+            "text": "C"
+          },
+          {
+            "component": "note",
+            "text": ""
+          },
+          {
+            "component": "row",
+            "instance": "/rows/0",
+            "text": "B"
+          }
+        ],
+        "instances": [
+          {
+            "component": "row",
+            "count": 2
+          }
+        ]
+      }
+    }
+  ]
+}

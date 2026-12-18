@@ -1,0 +1,177 @@
+{
+  "id": "data-model-updates",
+  "title": "A data model update writes at its path, removes only what it names, and an update without a path replaces the whole model.",
+  "wire": "afui-view",
+  "covers": [
+    "R-DATA-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "a": {
+                    "b": 1
+                  },
+                  "tags": [
+                    "x",
+                    "y"
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": {
+                      "@path": "/a/b"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/a/b",
+            "value": 1
+          },
+          {
+            "path": "/tags",
+            "value": [
+              "x",
+              "y"
+            ]
+          }
+        ],
+        "text": [
+          {
+            "component": "root",
+            "text": "1"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/a/b",
+          "value": 2,
+          "revision": 1
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/a/b",
+            "value": 2
+          }
+        ],
+        "text": [
+          {
+            "component": "root",
+            "text": "2"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/c",
+          "value": {
+            "d": true
+          },
+          "revision": 2
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/c/d",
+            "value": true
+          },
+          {
+            "path": "/a/b",
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "remove": [
+            "/a/b"
+          ],
+          "revision": 3
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "/a/b",
+            "absent": true
+          },
+          {
+            "path": "/c/d",
+            "value": true
+          }
+        ],
+        "text": [
+          {
+            "component": "root",
+            "text": ""
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "value": {
+            "z": 1
+          },
+          "revision": 4
+        }
+      },
+      "expect": {
+        "model": [
+          {
+            "path": "",
+            "value": {
+              "z": 1
+            }
+          },
+          {
+            "path": "/a",
+            "absent": true
+          }
+        ]
+      }
+    }
+  ]
+}

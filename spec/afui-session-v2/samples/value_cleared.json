@@ -1,0 +1,11 @@
+[
+  {
+    "kind": "value",
+    "sequence": 6,
+    "value": {
+      "cleared": true,
+      "key": "item-42",
+      "version": 4
+    }
+  }
+]

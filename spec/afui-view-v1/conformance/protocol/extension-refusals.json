@@ -1,0 +1,83 @@
+[
+  {
+    "implements": {
+      "version": "1.0",
+      "extensions": {
+        "x:chart": "1.0"
+      }
+    },
+    "code": "ui_contract_unsupported",
+    "missing": [
+      {
+        "kind": "version",
+        "requires": "1.1",
+        "offered": "1.0"
+      }
+    ]
+  },
+  {
+    "implements": {
+      "version": "1.1"
+    },
+    "code": "ui_contract_unsupported",
+    "missing": [
+      {
+        "kind": "extension",
+        "name": "x:chart",
+        "requires": "1.0",
+        "offered": null
+      }
+    ]
+  },
+  {
+    "implements": {
+      "version": "1.0"
+    },
+    "code": "ui_contract_unsupported",
+    "missing": [
+      {
+        "kind": "version",
+        "requires": "1.1",
+        "offered": "1.0"
+      },
+      {
+        "kind": "extension",
+        "name": "x:chart",
+        "requires": "1.0",
+        "offered": null
+      }
+    ]
+  },
+  {
+    "implements": {
+      "version": "2.0",
+      "extensions": {
+        "x:chart": "1.0"
+      }
+    },
+    "code": "ui_contract_unsupported",
+    "missing": [
+      {
+        "kind": "version",
+        "requires": "1.1",
+        "offered": "2.0"
+      }
+    ]
+  },
+  {
+    "implements": {
+      "version": "0.9",
+      "extensions": {
+        "x:chart": "1.0"
+      }
+    },
+    "code": "ui_contract_unsupported",
+    "missing": [
+      {
+        "kind": "version",
+        "requires": "1.1",
+        "offered": "0.9"
+      }
+    ]
+  }
+]

@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "request",
+    "request": {
+      "kind": "provider",
+      "provider": {
+        "payload": {
+          "data": "7b7d",
+          "encoding": "json"
+        }
+      },
+      "request_id": "r-1"
+    }
+  }
+]

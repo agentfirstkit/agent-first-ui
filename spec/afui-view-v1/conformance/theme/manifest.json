@@ -1,0 +1,79 @@
+{
+  "cases": [
+    {
+      "path": "cases/collection-comfortable.json",
+      "sha256": "a96bf6dec5ccb9b24d80de9c0384dfa5ade3ae79ce7b10310eef9326de466672"
+    },
+    {
+      "path": "cases/form-comfortable.json",
+      "sha256": "2a894dbd55daa26676aa27c729e0f770f4f3632019a6484a57ca555aeb45e76b"
+    },
+    {
+      "path": "cases/collection-compact.json",
+      "sha256": "9a4017579232e74c2d52bf049c0b0b6d661e7f2bb61c0e93ac01db11db09fd9c"
+    },
+    {
+      "path": "cases/form-compact.json",
+      "sha256": "fe93a9937bee8eac0118a6ff403da97167198ed0a8414917b7e3e9089d0ef03d"
+    },
+    {
+      "path": "cases/collection-empty.json",
+      "sha256": "c634eb26aecb29a4ba3f8f4cca55db703ca304a5a997569731c038dbbf464eca"
+    },
+    {
+      "path": "cases/form-empty.json",
+      "sha256": "3a6e9ea77058b107d27207faa99d807eaba55affa38f6ea73a1b835b3a9b56a7"
+    },
+    {
+      "path": "cases/collection-full.json",
+      "sha256": "9290feaca3a0f5f95bf5ed63a04344d143e8d048ae11b1fb4c5419186f5e471d"
+    },
+    {
+      "path": "cases/form-full.json",
+      "sha256": "23be8022a480b0f63975ade41caffbf409f32692b47b8cd3f7d3262bbadba4c7"
+    }
+  ],
+  "catalog_version": "1.0",
+  "interaction": [
+    {
+      "path": "interaction/form-switch.json",
+      "sha256": "22d5b6cffad01cb593ece287b105c23ea8ba45e9754f730e40cfc660eec792e7"
+    },
+    {
+      "path": "interaction/hit-area.json",
+      "sha256": "d26412e1fd35fcbe0fe747b4ac468920ad1f5ee4cccb1e5c815d3294ad9e603e"
+    }
+  ],
+  "params": {
+    "path": "params.json",
+    "sha256": "0f101f469e70560c9232921c1bff5d4daac7a8392260574f4ea0cf79d508c34c"
+  },
+  "themes": [
+    {
+      "path": "themes/comfortable.json",
+      "sha256": "ae3c7c50f07616c22e688ea6662fd65ee4c743f9151541a45baa125c014549e7"
+    },
+    {
+      "path": "themes/compact.json",
+      "sha256": "4c5eb8b843ae6555e2c0283d5b814cb7eb95cc81c650954c27a6237022959af5"
+    },
+    {
+      "path": "themes/empty.json",
+      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+    },
+    {
+      "path": "themes/full.json",
+      "sha256": "db36d135bf80945bbfce82c27628bd5570f536f725a7f5f0fbbf107e908e19c8"
+    }
+  ],
+  "views": [
+    {
+      "path": "views/collection.json",
+      "sha256": "1c41d6729db9bb6ab200d0dd56c62d25f0e130b8b1b2ed9ca2f29e41b5d6a12b"
+    },
+    {
+      "path": "views/form.json",
+      "sha256": "0cfa990879d9056869321ab573d2c0a5036c7bcabfe2246de305f80942c801af"
+    }
+  ]
+}

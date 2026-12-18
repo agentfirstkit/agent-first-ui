@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "rejected",
+    "rejected": {
+      "error": {
+        "class": "unavailable",
+        "code": "ui_backlog_full",
+        "hint": "retry",
+        "message": "full",
+        "retryable": true
+      },
+      "sequence": 9
+    }
+  }
+]

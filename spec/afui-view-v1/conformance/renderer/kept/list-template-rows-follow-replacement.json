@@ -1,0 +1,178 @@
+{
+  "id": "list-template-rows-follow-replacement",
+  "title": "A list over a template shows one row for each element, and when the array is replaced as a whole every row follows.",
+  "wire": "afui-view",
+  "covers": [
+    "R-DATA-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "items": [
+                    {
+                      "name": "a"
+                    },
+                    {
+                      "name": "b"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/items"
+                      },
+                      "component": "row"
+                    }
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/name"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "instances": [
+          {
+            "component": "row",
+            "count": 2
+          }
+        ],
+        "text": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "text": "a"
+          },
+          {
+            "component": "row",
+            "instance": "/items/1",
+            "text": "b"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/items",
+          "value": [
+            {
+              "name": "x"
+            },
+            {
+              "name": "y"
+            },
+            {
+              "name": "z"
+            }
+          ],
+          "revision": 1
+        }
+      },
+      "expect": {
+        "instances": [
+          {
+            "component": "row",
+            "count": 3
+          }
+        ],
+        "text": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "text": "x"
+          },
+          {
+            "component": "row",
+            "instance": "/items/1",
+            "text": "y"
+          },
+          {
+            "component": "row",
+            "instance": "/items/2",
+            "text": "z"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/items",
+          "value": [
+            {
+              "name": "q"
+            }
+          ],
+          "revision": 2
+        }
+      },
+      "expect": {
+        "instances": [
+          {
+            "component": "row",
+            "count": 1
+          }
+        ],
+        "text": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "text": "q"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/items/0/name",
+          "value": "r",
+          "revision": 3
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "text": "r"
+          }
+        ]
+      }
+    }
+  ]
+}

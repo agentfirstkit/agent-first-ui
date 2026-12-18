@@ -1,0 +1,23 @@
+[
+  {
+    "ack": {
+      "sequence": 1
+    },
+    "kind": "ack",
+    "sequence": 1
+  },
+  {
+    "kind": "message",
+    "message": {
+      "payload": {
+        "data": "22686922",
+        "encoding": "json"
+      }
+    },
+    "sequence": 2
+  },
+  {
+    "kind": "ping",
+    "ping": {}
+  }
+]

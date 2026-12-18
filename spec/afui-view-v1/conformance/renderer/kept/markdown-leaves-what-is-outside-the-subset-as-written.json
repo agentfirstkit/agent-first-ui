@@ -1,0 +1,65 @@
+{
+  "id": "markdown-leaves-what-is-outside-the-subset-as-written",
+  "title": "Raw HTML, images, tables, strikethrough, bare addresses, setext underlines, thematic breaks, references and entities are shown as the characters written, and make no element.",
+  "wire": "afui-view",
+  "covers": [
+    "R-MARKDOWN-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "notes": "<b>raw</b> html and <script>alert(1)</script>\n\n![alt](https://example.net/a.png)\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n~~gone~~ and https://example.net/bare\n\nSetext\n======\n\n---\n\n[ref]: https://example.net/\n[use][ref] and &amp; &lt;"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "md"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "md",
+                    "component": "Markdown",
+                    "text": {
+                      "@path": "/notes"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "markdown": [
+          {
+            "component": "md",
+            "structure": "<p>&lt;b&gt;raw&lt;/b&gt; html and &lt;script&gt;alert(1)&lt;/script&gt;</p><p>![alt](https://example.net/a.png)</p><p>| a | b | |---|---| | 1 | 2 |</p><p>~~gone~~ and https://example.net/bare</p><p>Setext ======</p><p>---</p><p>[ref]: https://example.net/ [use][ref] and &amp;amp; &amp;lt;</p>"
+          }
+        ],
+        "reports": []
+      }
+    }
+  ]
+}

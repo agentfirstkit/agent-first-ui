@@ -1,0 +1,127 @@
+{
+  "expect": [
+    {
+      "component": "save",
+      "expected": 37.5,
+      "measure": "height",
+      "param": "control.regular.height_pt",
+      "part": "button"
+    },
+    {
+      "component": "save",
+      "expected": 13.5,
+      "measure": "padding_x",
+      "param": "control.regular.padding_x_pt",
+      "part": "button"
+    },
+    {
+      "component": "save",
+      "expected": 37.5,
+      "measure": "min_width",
+      "param": "control.regular.min_width_pt",
+      "part": "button"
+    },
+    {
+      "component": "save",
+      "expected": "platform",
+      "measure": "font_size",
+      "param": "control.regular.text",
+      "part": "button"
+    },
+    {
+      "component": "save",
+      "expected": "platform",
+      "measure": "line_height",
+      "param": "control.regular.text",
+      "part": "button"
+    },
+    {
+      "component": "name",
+      "expected": 37.5,
+      "measure": "height",
+      "param": "control.regular.height_pt",
+      "part": "[data-part=control]"
+    },
+    {
+      "component": "name",
+      "expected": 13.5,
+      "measure": "padding_x",
+      "param": "control.regular.padding_x_pt",
+      "part": "[data-part=control]"
+    },
+    {
+      "component": "name",
+      "expected": "platform",
+      "measure": "radius",
+      "param": "radius.field_pt",
+      "part": "[data-part=control]"
+    },
+    {
+      "component": "name",
+      "expected": "platform",
+      "measure": "font_size",
+      "param": "text.label.size_pt",
+      "part": "form > label > span"
+    },
+    {
+      "component": "name",
+      "expected": "platform",
+      "measure": "line_height",
+      "param": "text.label.line_height_ratio",
+      "part": "form > label > span"
+    },
+    {
+      "component": "name",
+      "expected": 5.5,
+      "measure": "gap",
+      "param": "space.label_pt",
+      "part": "form > label"
+    },
+    {
+      "component": "root",
+      "expected": 13.5,
+      "measure": "gap",
+      "param": "space.section_pt",
+      "part": "[data-part=body]"
+    },
+    {
+      "component": "details",
+      "expected": "platform",
+      "measure": "radius",
+      "param": "radius.tile_pt",
+      "part": ""
+    },
+    {
+      "component": "details",
+      "expected": 13.5,
+      "measure": "padding_x",
+      "param": "space.section_pt",
+      "part": ""
+    },
+    {
+      "component": "details",
+      "expected": "platform",
+      "measure": "font_size",
+      "param": "text.headline.size_pt",
+      "part": "[data-part=title]"
+    },
+    {
+      "component": "details",
+      "expected": "platform",
+      "measure": "font_size",
+      "param": "text.callout.size_pt",
+      "part": "[data-part=description]"
+    },
+    {
+      "component": "details",
+      "expected": 10.0,
+      "measure": "gap",
+      "param": "space.field_pt",
+      "part": "[data-part=body]"
+    }
+  ],
+  "id": "form-compact",
+  "scheme": "light",
+  "theme": "themes/compact.json",
+  "view": "views/form.json"
+}

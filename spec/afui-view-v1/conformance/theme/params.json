@@ -1,0 +1,1119 @@
+{
+  "color_variables": [
+    "--afui-accent",
+    "--afui-accent-bg",
+    "--afui-accent-fill",
+    "--afui-accent-fill-strong",
+    "--afui-accent-ink",
+    "--afui-danger",
+    "--afui-danger-bg",
+    "--afui-danger-ink",
+    "--afui-fill",
+    "--afui-fill-strong",
+    "--afui-focus",
+    "--afui-info",
+    "--afui-info-bg",
+    "--afui-info-ink",
+    "--afui-ink",
+    "--afui-line",
+    "--afui-line-strong",
+    "--afui-muted",
+    "--afui-ok",
+    "--afui-ok-bg",
+    "--afui-ok-ink",
+    "--afui-on-accent",
+    "--afui-on-danger",
+    "--afui-on-info",
+    "--afui-on-ok",
+    "--afui-on-warn",
+    "--afui-page",
+    "--afui-panel",
+    "--afui-panel-strong",
+    "--afui-warn",
+    "--afui-warn-bg",
+    "--afui-warn-ink"
+  ],
+  "contract_constants": [
+    {
+      "css_variable": "--afui-hit-target",
+      "value": "2.75rem"
+    }
+  ],
+  "params": [
+    {
+      "baseline": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, ui-sans-serif, sans-serif",
+      "css_variable": "--afui-font-ui",
+      "group": null,
+      "json_path": [
+        "font",
+        "ui"
+      ],
+      "kind": "font_family",
+      "name": "font.ui"
+    },
+    {
+      "baseline": "ui-monospace, SFMono-Regular, \"SF Mono\", Menlo, Consolas, monospace",
+      "css_variable": "--afui-font-mono",
+      "group": null,
+      "json_path": [
+        "font",
+        "mono"
+      ],
+      "kind": "font_family",
+      "name": "font.mono"
+    },
+    {
+      "baseline": 1,
+      "css_variable": "--afui-text-scale",
+      "group": "text",
+      "json_path": [
+        "text",
+        "scale_ratio"
+      ],
+      "kind": "ratio",
+      "name": "text.scale_ratio"
+    },
+    {
+      "baseline": 28,
+      "css_variable": "--afui-text-title-size",
+      "group": "text",
+      "json_path": [
+        "text",
+        "title",
+        "size_pt"
+      ],
+      "kind": "length",
+      "name": "text.title.size_pt"
+    },
+    {
+      "baseline": "bold",
+      "css_variable": "--afui-text-title-weight",
+      "group": "text",
+      "json_path": [
+        "text",
+        "title",
+        "weight"
+      ],
+      "kind": "weight",
+      "name": "text.title.weight"
+    },
+    {
+      "baseline": 1.25,
+      "css_variable": "--afui-text-title-line-height",
+      "group": "text",
+      "json_path": [
+        "text",
+        "title",
+        "line_height_ratio"
+      ],
+      "kind": "ratio",
+      "name": "text.title.line_height_ratio"
+    },
+    {
+      "baseline": 22,
+      "css_variable": "--afui-text-title2-size",
+      "group": "text",
+      "json_path": [
+        "text",
+        "title2",
+        "size_pt"
+      ],
+      "kind": "length",
+      "name": "text.title2.size_pt"
+    },
+    {
+      "baseline": "bold",
+      "css_variable": "--afui-text-title2-weight",
+      "group": "text",
+      "json_path": [
+        "text",
+        "title2",
+        "weight"
+      ],
+      "kind": "weight",
+      "name": "text.title2.weight"
+    },
+    {
+      "baseline": 1.25,
+      "css_variable": "--afui-text-title2-line-height",
+      "group": "text",
+      "json_path": [
+        "text",
+        "title2",
+        "line_height_ratio"
+      ],
+      "kind": "ratio",
+      "name": "text.title2.line_height_ratio"
+    },
+    {
+      "baseline": 18,
+      "css_variable": "--afui-text-title3-size",
+      "group": "text",
+      "json_path": [
+        "text",
+        "title3",
+        "size_pt"
+      ],
+      "kind": "length",
+      "name": "text.title3.size_pt"
+    },
+    {
+      "baseline": "semibold",
+      "css_variable": "--afui-text-title3-weight",
+      "group": "text",
+      "json_path": [
+        "text",
+        "title3",
+        "weight"
+      ],
+      "kind": "weight",
+      "name": "text.title3.weight"
+    },
+    {
+      "baseline": 1.3,
+      "css_variable": "--afui-text-title3-line-height",
+      "group": "text",
+      "json_path": [
+        "text",
+        "title3",
+        "line_height_ratio"
+      ],
+      "kind": "ratio",
+      "name": "text.title3.line_height_ratio"
+    },
+    {
+      "baseline": 15,
+      "css_variable": "--afui-text-headline-size",
+      "group": "text",
+      "json_path": [
+        "text",
+        "headline",
+        "size_pt"
+      ],
+      "kind": "length",
+      "name": "text.headline.size_pt"
+    },
+    {
+      "baseline": "semibold",
+      "css_variable": "--afui-text-headline-weight",
+      "group": "text",
+      "json_path": [
+        "text",
+        "headline",
+        "weight"
+      ],
+      "kind": "weight",
+      "name": "text.headline.weight"
+    },
+    {
+      "baseline": 1.5,
+      "css_variable": "--afui-text-headline-line-height",
+      "group": "text",
+      "json_path": [
+        "text",
+        "headline",
+        "line_height_ratio"
+      ],
+      "kind": "ratio",
+      "name": "text.headline.line_height_ratio"
+    },
+    {
+      "baseline": 15,
+      "css_variable": "--afui-text-body-size",
+      "group": "text",
+      "json_path": [
+        "text",
+        "body",
+        "size_pt"
+      ],
+      "kind": "length",
+      "name": "text.body.size_pt"
+    },
+    {
+      "baseline": "regular",
+      "css_variable": "--afui-text-body-weight",
+      "group": "text",
+      "json_path": [
+        "text",
+        "body",
+        "weight"
+      ],
+      "kind": "weight",
+      "name": "text.body.weight"
+    },
+    {
+      "baseline": 1.5,
+      "css_variable": "--afui-text-body-line-height",
+      "group": "text",
+      "json_path": [
+        "text",
+        "body",
+        "line_height_ratio"
+      ],
+      "kind": "ratio",
+      "name": "text.body.line_height_ratio"
+    },
+    {
+      "baseline": 14,
+      "css_variable": "--afui-text-callout-size",
+      "group": "text",
+      "json_path": [
+        "text",
+        "callout",
+        "size_pt"
+      ],
+      "kind": "length",
+      "name": "text.callout.size_pt"
+    },
+    {
+      "baseline": "regular",
+      "css_variable": "--afui-text-callout-weight",
+      "group": "text",
+      "json_path": [
+        "text",
+        "callout",
+        "weight"
+      ],
+      "kind": "weight",
+      "name": "text.callout.weight"
+    },
+    {
+      "baseline": 1.5,
+      "css_variable": "--afui-text-callout-line-height",
+      "group": "text",
+      "json_path": [
+        "text",
+        "callout",
+        "line_height_ratio"
+      ],
+      "kind": "ratio",
+      "name": "text.callout.line_height_ratio"
+    },
+    {
+      "baseline": 12.8,
+      "css_variable": "--afui-text-caption-size",
+      "group": "text",
+      "json_path": [
+        "text",
+        "caption",
+        "size_pt"
+      ],
+      "kind": "length",
+      "name": "text.caption.size_pt"
+    },
+    {
+      "baseline": "regular",
+      "css_variable": "--afui-text-caption-weight",
+      "group": "text",
+      "json_path": [
+        "text",
+        "caption",
+        "weight"
+      ],
+      "kind": "weight",
+      "name": "text.caption.weight"
+    },
+    {
+      "baseline": 1.4,
+      "css_variable": "--afui-text-caption-line-height",
+      "group": "text",
+      "json_path": [
+        "text",
+        "caption",
+        "line_height_ratio"
+      ],
+      "kind": "ratio",
+      "name": "text.caption.line_height_ratio"
+    },
+    {
+      "baseline": 14.4,
+      "css_variable": "--afui-text-label-size",
+      "group": "text",
+      "json_path": [
+        "text",
+        "label",
+        "size_pt"
+      ],
+      "kind": "length",
+      "name": "text.label.size_pt"
+    },
+    {
+      "baseline": "semibold",
+      "css_variable": "--afui-text-label-weight",
+      "group": "text",
+      "json_path": [
+        "text",
+        "label",
+        "weight"
+      ],
+      "kind": "weight",
+      "name": "text.label.weight"
+    },
+    {
+      "baseline": 1.5,
+      "css_variable": "--afui-text-label-line-height",
+      "group": "text",
+      "json_path": [
+        "text",
+        "label",
+        "line_height_ratio"
+      ],
+      "kind": "ratio",
+      "name": "text.label.line_height_ratio"
+    },
+    {
+      "baseline": 15,
+      "css_variable": "--afui-text-mono-size",
+      "group": "text",
+      "json_path": [
+        "text",
+        "mono",
+        "size_pt"
+      ],
+      "kind": "length",
+      "name": "text.mono.size_pt"
+    },
+    {
+      "baseline": "regular",
+      "css_variable": "--afui-text-mono-weight",
+      "group": "text",
+      "json_path": [
+        "text",
+        "mono",
+        "weight"
+      ],
+      "kind": "weight",
+      "name": "text.mono.weight"
+    },
+    {
+      "baseline": 1.5,
+      "css_variable": "--afui-text-mono-line-height",
+      "group": "text",
+      "json_path": [
+        "text",
+        "mono",
+        "line_height_ratio"
+      ],
+      "kind": "ratio",
+      "name": "text.mono.line_height_ratio"
+    },
+    {
+      "baseline": 16,
+      "css_variable": "--afui-space-page",
+      "group": "space",
+      "json_path": [
+        "space",
+        "page_pt"
+      ],
+      "kind": "length",
+      "name": "space.page_pt"
+    },
+    {
+      "baseline": 24,
+      "css_variable": "--afui-space-segment",
+      "group": "space",
+      "json_path": [
+        "space",
+        "segment_pt"
+      ],
+      "kind": "length",
+      "name": "space.segment_pt"
+    },
+    {
+      "baseline": 16,
+      "css_variable": "--afui-space-section",
+      "group": "space",
+      "json_path": [
+        "space",
+        "section_pt"
+      ],
+      "kind": "length",
+      "name": "space.section_pt"
+    },
+    {
+      "baseline": 12,
+      "css_variable": "--afui-space-field",
+      "group": "space",
+      "json_path": [
+        "space",
+        "field_pt"
+      ],
+      "kind": "length",
+      "name": "space.field_pt"
+    },
+    {
+      "baseline": 12,
+      "css_variable": "--afui-space-grid",
+      "group": "space",
+      "json_path": [
+        "space",
+        "grid_pt"
+      ],
+      "kind": "length",
+      "name": "space.grid_pt"
+    },
+    {
+      "baseline": 12,
+      "css_variable": "--afui-space-row",
+      "group": "space",
+      "json_path": [
+        "space",
+        "row_pt"
+      ],
+      "kind": "length",
+      "name": "space.row_pt"
+    },
+    {
+      "baseline": 8,
+      "css_variable": "--afui-space-inline",
+      "group": "space",
+      "json_path": [
+        "space",
+        "inline_pt"
+      ],
+      "kind": "length",
+      "name": "space.inline_pt"
+    },
+    {
+      "baseline": 4,
+      "css_variable": "--afui-space-stack",
+      "group": "space",
+      "json_path": [
+        "space",
+        "stack_pt"
+      ],
+      "kind": "length",
+      "name": "space.stack_pt"
+    },
+    {
+      "baseline": 6.4,
+      "css_variable": "--afui-space-label",
+      "group": "space",
+      "json_path": [
+        "space",
+        "label_pt"
+      ],
+      "kind": "length",
+      "name": "space.label_pt"
+    },
+    {
+      "baseline": 12,
+      "css_variable": "--afui-space-inset",
+      "group": "space",
+      "json_path": [
+        "space",
+        "inset_pt"
+      ],
+      "kind": "length",
+      "name": "space.inset_pt"
+    },
+    {
+      "baseline": 1056,
+      "css_variable": "--afui-space-page-max-width",
+      "group": "space",
+      "json_path": [
+        "space",
+        "page_max_width_pt"
+      ],
+      "kind": "length",
+      "name": "space.page_max_width_pt"
+    },
+    {
+      "baseline": 8,
+      "css_variable": "--afui-radius-control",
+      "group": "shape",
+      "json_path": [
+        "shape",
+        "radius",
+        "control_pt"
+      ],
+      "kind": "length",
+      "name": "radius.control_pt"
+    },
+    {
+      "baseline": 12,
+      "css_variable": "--afui-radius-field",
+      "group": "shape",
+      "json_path": [
+        "shape",
+        "radius",
+        "field_pt"
+      ],
+      "kind": "length",
+      "name": "radius.field_pt"
+    },
+    {
+      "baseline": 12,
+      "css_variable": "--afui-radius-tile",
+      "group": "shape",
+      "json_path": [
+        "shape",
+        "radius",
+        "tile_pt"
+      ],
+      "kind": "length",
+      "name": "radius.tile_pt"
+    },
+    {
+      "baseline": 16,
+      "css_variable": "--afui-radius-group",
+      "group": "shape",
+      "json_path": [
+        "shape",
+        "radius",
+        "group_pt"
+      ],
+      "kind": "length",
+      "name": "radius.group_pt"
+    },
+    {
+      "baseline": 8,
+      "css_variable": "--afui-radius-icon",
+      "group": "shape",
+      "json_path": [
+        "shape",
+        "radius",
+        "icon_pt"
+      ],
+      "kind": "length",
+      "name": "radius.icon_pt"
+    },
+    {
+      "baseline": "capsule",
+      "css_variable": "--afui-shape-control",
+      "group": "shape",
+      "json_path": [
+        "shape",
+        "control"
+      ],
+      "kind": "control_shape",
+      "name": "shape.control"
+    },
+    {
+      "baseline": 1,
+      "css_variable": "--afui-border-width",
+      "group": "shape",
+      "json_path": [
+        "shape",
+        "border",
+        "width_pt"
+      ],
+      "kind": "length",
+      "name": "border.width_pt"
+    },
+    {
+      "baseline": 3,
+      "css_variable": "--afui-border-strong-width",
+      "group": "shape",
+      "json_path": [
+        "shape",
+        "border",
+        "strong_width_pt"
+      ],
+      "kind": "length",
+      "name": "border.strong_width_pt"
+    },
+    {
+      "baseline": 3,
+      "css_variable": "--afui-focus-width",
+      "group": "shape",
+      "json_path": [
+        "shape",
+        "focus",
+        "width_pt"
+      ],
+      "kind": "length",
+      "name": "focus.width_pt"
+    },
+    {
+      "baseline": 2,
+      "css_variable": "--afui-focus-offset",
+      "group": "shape",
+      "json_path": [
+        "shape",
+        "focus",
+        "offset_pt"
+      ],
+      "kind": "length",
+      "name": "focus.offset_pt"
+    },
+    {
+      "baseline": 8,
+      "css_variable": "--afui-elevation-1-y",
+      "group": "shape",
+      "json_path": [
+        "shape",
+        "elevation",
+        "1",
+        "y_pt"
+      ],
+      "kind": "length",
+      "name": "elevation.1.y_pt"
+    },
+    {
+      "baseline": 24,
+      "css_variable": "--afui-elevation-1-blur",
+      "group": "shape",
+      "json_path": [
+        "shape",
+        "elevation",
+        "1",
+        "blur_pt"
+      ],
+      "kind": "length",
+      "name": "elevation.1.blur_pt"
+    },
+    {
+      "baseline": 8,
+      "css_variable": "--afui-elevation-1-opacity",
+      "group": "shape",
+      "json_path": [
+        "shape",
+        "elevation",
+        "1",
+        "opacity_percent"
+      ],
+      "kind": "percent",
+      "name": "elevation.1.opacity_percent"
+    },
+    {
+      "baseline": 10,
+      "css_variable": "--afui-elevation-2-y",
+      "group": "shape",
+      "json_path": [
+        "shape",
+        "elevation",
+        "2",
+        "y_pt"
+      ],
+      "kind": "length",
+      "name": "elevation.2.y_pt"
+    },
+    {
+      "baseline": 32,
+      "css_variable": "--afui-elevation-2-blur",
+      "group": "shape",
+      "json_path": [
+        "shape",
+        "elevation",
+        "2",
+        "blur_pt"
+      ],
+      "kind": "length",
+      "name": "elevation.2.blur_pt"
+    },
+    {
+      "baseline": 22,
+      "css_variable": "--afui-elevation-2-opacity",
+      "group": "shape",
+      "json_path": [
+        "shape",
+        "elevation",
+        "2",
+        "opacity_percent"
+      ],
+      "kind": "percent",
+      "name": "elevation.2.opacity_percent"
+    },
+    {
+      "baseline": 36,
+      "css_variable": "--afui-control-small-height",
+      "group": "control",
+      "json_path": [
+        "control",
+        "small",
+        "height_pt"
+      ],
+      "kind": "length",
+      "name": "control.small.height_pt"
+    },
+    {
+      "baseline": 12.8,
+      "css_variable": "--afui-control-small-padding-x",
+      "group": "control",
+      "json_path": [
+        "control",
+        "small",
+        "padding_x_pt"
+      ],
+      "kind": "length",
+      "name": "control.small.padding_x_pt"
+    },
+    {
+      "baseline": 36,
+      "css_variable": "--afui-control-small-min-width",
+      "group": "control",
+      "json_path": [
+        "control",
+        "small",
+        "min_width_pt"
+      ],
+      "kind": "length",
+      "name": "control.small.min_width_pt"
+    },
+    {
+      "baseline": 16,
+      "css_variable": "--afui-control-small-icon",
+      "group": "control",
+      "json_path": [
+        "control",
+        "small",
+        "icon_pt"
+      ],
+      "kind": "length",
+      "name": "control.small.icon_pt"
+    },
+    {
+      "baseline": "headline",
+      "css_variable": "--afui-control-small-text",
+      "group": "control",
+      "json_path": [
+        "control",
+        "small",
+        "text"
+      ],
+      "kind": "text_role",
+      "name": "control.small.text"
+    },
+    {
+      "baseline": 44,
+      "css_variable": "--afui-control-regular-height",
+      "group": "control",
+      "json_path": [
+        "control",
+        "regular",
+        "height_pt"
+      ],
+      "kind": "length",
+      "name": "control.regular.height_pt"
+    },
+    {
+      "baseline": 16,
+      "css_variable": "--afui-control-regular-padding-x",
+      "group": "control",
+      "json_path": [
+        "control",
+        "regular",
+        "padding_x_pt"
+      ],
+      "kind": "length",
+      "name": "control.regular.padding_x_pt"
+    },
+    {
+      "baseline": 44,
+      "css_variable": "--afui-control-regular-min-width",
+      "group": "control",
+      "json_path": [
+        "control",
+        "regular",
+        "min_width_pt"
+      ],
+      "kind": "length",
+      "name": "control.regular.min_width_pt"
+    },
+    {
+      "baseline": 20,
+      "css_variable": "--afui-control-regular-icon",
+      "group": "control",
+      "json_path": [
+        "control",
+        "regular",
+        "icon_pt"
+      ],
+      "kind": "length",
+      "name": "control.regular.icon_pt"
+    },
+    {
+      "baseline": "headline",
+      "css_variable": "--afui-control-regular-text",
+      "group": "control",
+      "json_path": [
+        "control",
+        "regular",
+        "text"
+      ],
+      "kind": "text_role",
+      "name": "control.regular.text"
+    },
+    {
+      "baseline": 52,
+      "css_variable": "--afui-control-large-height",
+      "group": "control",
+      "json_path": [
+        "control",
+        "large",
+        "height_pt"
+      ],
+      "kind": "length",
+      "name": "control.large.height_pt"
+    },
+    {
+      "baseline": 24,
+      "css_variable": "--afui-control-large-padding-x",
+      "group": "control",
+      "json_path": [
+        "control",
+        "large",
+        "padding_x_pt"
+      ],
+      "kind": "length",
+      "name": "control.large.padding_x_pt"
+    },
+    {
+      "baseline": 52,
+      "css_variable": "--afui-control-large-min-width",
+      "group": "control",
+      "json_path": [
+        "control",
+        "large",
+        "min_width_pt"
+      ],
+      "kind": "length",
+      "name": "control.large.min_width_pt"
+    },
+    {
+      "baseline": 24,
+      "css_variable": "--afui-control-large-icon",
+      "group": "control",
+      "json_path": [
+        "control",
+        "large",
+        "icon_pt"
+      ],
+      "kind": "length",
+      "name": "control.large.icon_pt"
+    },
+    {
+      "baseline": "headline",
+      "css_variable": "--afui-control-large-text",
+      "group": "control",
+      "json_path": [
+        "control",
+        "large",
+        "text"
+      ],
+      "kind": "text_role",
+      "name": "control.large.text"
+    },
+    {
+      "baseline": 96,
+      "css_variable": "--afui-control-number-width",
+      "group": "control",
+      "json_path": [
+        "control",
+        "number_width_pt"
+      ],
+      "kind": "length",
+      "name": "control.number_width_pt"
+    },
+    {
+      "baseline": 55,
+      "css_variable": "--afui-control-disabled-opacity",
+      "group": "control",
+      "json_path": [
+        "control",
+        "disabled_opacity_percent"
+      ],
+      "kind": "percent",
+      "name": "control.disabled_opacity_percent"
+    },
+    {
+      "baseline": 176,
+      "css_variable": "--afui-control-menu-min-width",
+      "group": "control",
+      "json_path": [
+        "control",
+        "menu_min_width_pt"
+      ],
+      "kind": "length",
+      "name": "control.menu_min_width_pt"
+    },
+    {
+      "baseline": 352,
+      "css_variable": "--afui-control-menu-max-width",
+      "group": "control",
+      "json_path": [
+        "control",
+        "menu_max_width_pt"
+      ],
+      "kind": "length",
+      "name": "control.menu_max_width_pt"
+    },
+    {
+      "baseline": 52,
+      "css_variable": "--afui-collection-row-min-height",
+      "group": "collection",
+      "json_path": [
+        "collection",
+        "row_min_height_pt"
+      ],
+      "kind": "length",
+      "name": "collection.row_min_height_pt"
+    },
+    {
+      "baseline": 48,
+      "css_variable": "--afui-collection-media-column",
+      "group": "collection",
+      "json_path": [
+        "collection",
+        "media_column_pt"
+      ],
+      "kind": "length",
+      "name": "collection.media_column_pt"
+    },
+    {
+      "baseline": 40,
+      "css_variable": "--afui-collection-rail",
+      "group": "collection",
+      "json_path": [
+        "collection",
+        "rail_pt"
+      ],
+      "kind": "length",
+      "name": "collection.rail_pt"
+    },
+    {
+      "baseline": 40,
+      "css_variable": "--afui-collection-avatar",
+      "group": "collection",
+      "json_path": [
+        "collection",
+        "avatar_pt"
+      ],
+      "kind": "length",
+      "name": "collection.avatar_pt"
+    },
+    {
+      "baseline": 144,
+      "css_variable": "--afui-collection-media-min-height",
+      "group": "collection",
+      "json_path": [
+        "collection",
+        "media_min_height_pt"
+      ],
+      "kind": "length",
+      "name": "collection.media_min_height_pt"
+    },
+    {
+      "baseline": 192,
+      "css_variable": "--afui-collection-media-max-height",
+      "group": "collection",
+      "json_path": [
+        "collection",
+        "media_max_height_pt"
+      ],
+      "kind": "length",
+      "name": "collection.media_max_height_pt"
+    },
+    {
+      "baseline": 160,
+      "css_variable": "--afui-collection-trailing-max-width",
+      "group": "collection",
+      "json_path": [
+        "collection",
+        "trailing_max_width_pt"
+      ],
+      "kind": "length",
+      "name": "collection.trailing_max_width_pt"
+    },
+    {
+      "baseline": 336,
+      "css_variable": "--afui-collection-cell-max-width",
+      "group": "collection",
+      "json_path": [
+        "collection",
+        "cell_max_width_pt"
+      ],
+      "kind": "length",
+      "name": "collection.cell_max_width_pt"
+    },
+    {
+      "baseline": 48,
+      "css_variable": "--afui-collection-bar-height",
+      "group": "collection",
+      "json_path": [
+        "collection",
+        "bar_height_pt"
+      ],
+      "kind": "length",
+      "name": "collection.bar_height_pt"
+    },
+    {
+      "baseline": 544,
+      "css_variable": "--afui-collection-bar-threshold",
+      "group": "collection",
+      "json_path": [
+        "collection",
+        "bar_threshold_pt"
+      ],
+      "kind": "length",
+      "name": "collection.bar_threshold_pt"
+    },
+    {
+      "baseline": 640,
+      "css_variable": "--afui-collection-narrow-threshold",
+      "group": "collection",
+      "json_path": [
+        "collection",
+        "narrow_threshold_pt"
+      ],
+      "kind": "length",
+      "name": "collection.narrow_threshold_pt"
+    },
+    {
+      "baseline": 128,
+      "css_variable": "--afui-form-label-min-width",
+      "group": "form",
+      "json_path": [
+        "form",
+        "label_min_width_pt"
+      ],
+      "kind": "length",
+      "name": "form.label_min_width_pt"
+    },
+    {
+      "baseline": 224,
+      "css_variable": "--afui-form-label-max-width",
+      "group": "form",
+      "json_path": [
+        "form",
+        "label_max_width_pt"
+      ],
+      "kind": "length",
+      "name": "form.label_max_width_pt"
+    },
+    {
+      "baseline": 30,
+      "css_variable": "--afui-form-label-width",
+      "group": "form",
+      "json_path": [
+        "form",
+        "label_width_percent"
+      ],
+      "kind": "percent",
+      "name": "form.label_width_percent"
+    },
+    {
+      "baseline": 544,
+      "css_variable": "--afui-form-wide-threshold",
+      "group": "form",
+      "json_path": [
+        "form",
+        "wide_threshold_pt"
+      ],
+      "kind": "length",
+      "name": "form.wide_threshold_pt"
+    },
+    {
+      "baseline": 576,
+      "css_variable": "--afui-form-dialog-width",
+      "group": "form",
+      "json_path": [
+        "form",
+        "dialog_width_pt"
+      ],
+      "kind": "length",
+      "name": "form.dialog_width_pt"
+    }
+  ]
+}

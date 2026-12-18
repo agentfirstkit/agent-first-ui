@@ -1,0 +1,1588 @@
+{
+  "id": "panel-has-one-vertical-scroll-whatever-the-root-is",
+  "title": "Whatever the root is, the panel has one vertical scroll, the page's own: a List or Table in a segment of a Column grows to its content and does not scroll, and the toolbar, the header of a table and the header of a section in a list stay at the top as it moves.",
+  "wire": "afui-view",
+  "covers": [
+    "R-PANEL-3"
+  ],
+  "host": {
+    "panel": "main",
+    "requests_focus": [
+      "inspector:item"
+    ]
+  },
+  "viewport": {
+    "width": 600,
+    "height": 400
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "form": {
+                    "name": "Ada",
+                    "notes": ""
+                  },
+                  "rows": [
+                    {
+                      "id": "r0",
+                      "name": "Row 0",
+                      "size": 0
+                    },
+                    {
+                      "id": "r1",
+                      "name": "Row 1",
+                      "size": 1
+                    },
+                    {
+                      "id": "r2",
+                      "name": "Row 2",
+                      "size": 2
+                    },
+                    {
+                      "id": "r3",
+                      "name": "Row 3",
+                      "size": 3
+                    },
+                    {
+                      "id": "r4",
+                      "name": "Row 4",
+                      "size": 4
+                    },
+                    {
+                      "id": "r5",
+                      "name": "Row 5",
+                      "size": 5
+                    },
+                    {
+                      "id": "r6",
+                      "name": "Row 6",
+                      "size": 6
+                    },
+                    {
+                      "id": "r7",
+                      "name": "Row 7",
+                      "size": 7
+                    },
+                    {
+                      "id": "r8",
+                      "name": "Row 8",
+                      "size": 8
+                    },
+                    {
+                      "id": "r9",
+                      "name": "Row 9",
+                      "size": 9
+                    },
+                    {
+                      "id": "r10",
+                      "name": "Row 10",
+                      "size": 10
+                    },
+                    {
+                      "id": "r11",
+                      "name": "Row 11",
+                      "size": 11
+                    },
+                    {
+                      "id": "r12",
+                      "name": "Row 12",
+                      "size": 12
+                    },
+                    {
+                      "id": "r13",
+                      "name": "Row 13",
+                      "size": 13
+                    },
+                    {
+                      "id": "r14",
+                      "name": "Row 14",
+                      "size": 14
+                    },
+                    {
+                      "id": "r15",
+                      "name": "Row 15",
+                      "size": 15
+                    },
+                    {
+                      "id": "r16",
+                      "name": "Row 16",
+                      "size": 16
+                    },
+                    {
+                      "id": "r17",
+                      "name": "Row 17",
+                      "size": 17
+                    },
+                    {
+                      "id": "r18",
+                      "name": "Row 18",
+                      "size": 18
+                    },
+                    {
+                      "id": "r19",
+                      "name": "Row 19",
+                      "size": 19
+                    },
+                    {
+                      "id": "r20",
+                      "name": "Row 20",
+                      "size": 20
+                    },
+                    {
+                      "id": "r21",
+                      "name": "Row 21",
+                      "size": 21
+                    },
+                    {
+                      "id": "r22",
+                      "name": "Row 22",
+                      "size": 22
+                    },
+                    {
+                      "id": "r23",
+                      "name": "Row 23",
+                      "size": 23
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "form",
+                    "component": "Form",
+                    "primary_action": "save",
+                    "children": [
+                      "name",
+                      "notes"
+                    ]
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/form/name"
+                    }
+                  },
+                  {
+                    "id": "notes",
+                    "component": "TextInput",
+                    "label": "Notes",
+                    "value": {
+                      "@path": "/form/notes"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "clips",
+                    "component": "Section",
+                    "title": "Clips",
+                    "children": [
+                      "grid"
+                    ]
+                  },
+                  {
+                    "id": "grid",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/rows"
+                      },
+                      "component": "entry"
+                    }
+                  },
+                  {
+                    "id": "entry",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/name"
+                    },
+                    "description": "A line",
+                    "primary_action": "open"
+                  },
+                  {
+                    "id": "open",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": {
+                            "@item": "/id"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "tbl",
+                    "component": "Table",
+                    "row_key": "id",
+                    "rows": {
+                      "@path": "/rows"
+                    },
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Name"
+                      },
+                      {
+                        "key": "size",
+                        "label": "Size",
+                        "align": "end"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "add",
+                    "component": "Button",
+                    "label": "New",
+                    "action": {
+                      "event": {
+                        "name": "add",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "more",
+                    "component": "Button",
+                    "label": "More",
+                    "action": {
+                      "event": {
+                        "name": "more",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "form",
+                  "clips",
+                  "tbl"
+                ],
+                "primary_action": "add",
+                "actions": [
+                  "more"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "vertical_scrolls": {
+          "inside": 0,
+          "page": true
+        },
+        "sticky": [
+          {
+            "component": "root",
+            "part": "toolbar"
+          },
+          {
+            "component": "tbl",
+            "part": "header"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 1,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "form": {
+                    "name": "Ada",
+                    "notes": ""
+                  },
+                  "rows": [
+                    {
+                      "id": "r0",
+                      "name": "Row 0",
+                      "size": 0
+                    },
+                    {
+                      "id": "r1",
+                      "name": "Row 1",
+                      "size": 1
+                    },
+                    {
+                      "id": "r2",
+                      "name": "Row 2",
+                      "size": 2
+                    },
+                    {
+                      "id": "r3",
+                      "name": "Row 3",
+                      "size": 3
+                    },
+                    {
+                      "id": "r4",
+                      "name": "Row 4",
+                      "size": 4
+                    },
+                    {
+                      "id": "r5",
+                      "name": "Row 5",
+                      "size": 5
+                    },
+                    {
+                      "id": "r6",
+                      "name": "Row 6",
+                      "size": 6
+                    },
+                    {
+                      "id": "r7",
+                      "name": "Row 7",
+                      "size": 7
+                    },
+                    {
+                      "id": "r8",
+                      "name": "Row 8",
+                      "size": 8
+                    },
+                    {
+                      "id": "r9",
+                      "name": "Row 9",
+                      "size": 9
+                    },
+                    {
+                      "id": "r10",
+                      "name": "Row 10",
+                      "size": 10
+                    },
+                    {
+                      "id": "r11",
+                      "name": "Row 11",
+                      "size": 11
+                    },
+                    {
+                      "id": "r12",
+                      "name": "Row 12",
+                      "size": 12
+                    },
+                    {
+                      "id": "r13",
+                      "name": "Row 13",
+                      "size": 13
+                    },
+                    {
+                      "id": "r14",
+                      "name": "Row 14",
+                      "size": 14
+                    },
+                    {
+                      "id": "r15",
+                      "name": "Row 15",
+                      "size": 15
+                    },
+                    {
+                      "id": "r16",
+                      "name": "Row 16",
+                      "size": 16
+                    },
+                    {
+                      "id": "r17",
+                      "name": "Row 17",
+                      "size": 17
+                    },
+                    {
+                      "id": "r18",
+                      "name": "Row 18",
+                      "size": 18
+                    },
+                    {
+                      "id": "r19",
+                      "name": "Row 19",
+                      "size": 19
+                    },
+                    {
+                      "id": "r20",
+                      "name": "Row 20",
+                      "size": 20
+                    },
+                    {
+                      "id": "r21",
+                      "name": "Row 21",
+                      "size": 21
+                    },
+                    {
+                      "id": "r22",
+                      "name": "Row 22",
+                      "size": 22
+                    },
+                    {
+                      "id": "r23",
+                      "name": "Row 23",
+                      "size": 23
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": [
+                      "s1",
+                      "s2"
+                    ]
+                  },
+                  {
+                    "id": "s1",
+                    "component": "Section",
+                    "title": "First",
+                    "primary_action": "add_s",
+                    "children": {
+                      "each": {
+                        "@path": "/rows"
+                      },
+                      "component": "entry"
+                    }
+                  },
+                  {
+                    "id": "s2",
+                    "component": "Section",
+                    "title": "Second",
+                    "children": {
+                      "each": {
+                        "@path": "/rows"
+                      },
+                      "component": "entry2"
+                    }
+                  },
+                  {
+                    "id": "add_s",
+                    "component": "Button",
+                    "label": "Add",
+                    "action": {
+                      "event": {
+                        "name": "add_s",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "entry",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/name"
+                    },
+                    "description": "A line",
+                    "primary_action": "open"
+                  },
+                  {
+                    "id": "open",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": {
+                            "@item": "/id"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "entry2",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/name"
+                    },
+                    "description": "A line",
+                    "primary_action": "open2"
+                  },
+                  {
+                    "id": "open2",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": {
+                            "@item": "/id"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "add",
+                    "component": "Button",
+                    "label": "New",
+                    "action": {
+                      "event": {
+                        "name": "add",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "more",
+                    "component": "Button",
+                    "label": "More",
+                    "action": {
+                      "event": {
+                        "name": "more",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ],
+                "primary_action": "add",
+                "actions": [
+                  "more"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "vertical_scrolls": {
+          "inside": 0,
+          "page": true
+        },
+        "sticky": [
+          {
+            "component": "root",
+            "part": "toolbar"
+          },
+          {
+            "component": "s1",
+            "part": "header"
+          },
+          {
+            "component": "s2",
+            "part": "header"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 2,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "form": {
+                    "name": "Ada",
+                    "notes": ""
+                  },
+                  "rows": [
+                    {
+                      "id": "r0",
+                      "name": "Row 0",
+                      "size": 0
+                    },
+                    {
+                      "id": "r1",
+                      "name": "Row 1",
+                      "size": 1
+                    },
+                    {
+                      "id": "r2",
+                      "name": "Row 2",
+                      "size": 2
+                    },
+                    {
+                      "id": "r3",
+                      "name": "Row 3",
+                      "size": 3
+                    },
+                    {
+                      "id": "r4",
+                      "name": "Row 4",
+                      "size": 4
+                    },
+                    {
+                      "id": "r5",
+                      "name": "Row 5",
+                      "size": 5
+                    },
+                    {
+                      "id": "r6",
+                      "name": "Row 6",
+                      "size": 6
+                    },
+                    {
+                      "id": "r7",
+                      "name": "Row 7",
+                      "size": 7
+                    },
+                    {
+                      "id": "r8",
+                      "name": "Row 8",
+                      "size": 8
+                    },
+                    {
+                      "id": "r9",
+                      "name": "Row 9",
+                      "size": 9
+                    },
+                    {
+                      "id": "r10",
+                      "name": "Row 10",
+                      "size": 10
+                    },
+                    {
+                      "id": "r11",
+                      "name": "Row 11",
+                      "size": 11
+                    },
+                    {
+                      "id": "r12",
+                      "name": "Row 12",
+                      "size": 12
+                    },
+                    {
+                      "id": "r13",
+                      "name": "Row 13",
+                      "size": 13
+                    },
+                    {
+                      "id": "r14",
+                      "name": "Row 14",
+                      "size": 14
+                    },
+                    {
+                      "id": "r15",
+                      "name": "Row 15",
+                      "size": 15
+                    },
+                    {
+                      "id": "r16",
+                      "name": "Row 16",
+                      "size": 16
+                    },
+                    {
+                      "id": "r17",
+                      "name": "Row 17",
+                      "size": 17
+                    },
+                    {
+                      "id": "r18",
+                      "name": "Row 18",
+                      "size": 18
+                    },
+                    {
+                      "id": "r19",
+                      "name": "Row 19",
+                      "size": 19
+                    },
+                    {
+                      "id": "r20",
+                      "name": "Row 20",
+                      "size": 20
+                    },
+                    {
+                      "id": "r21",
+                      "name": "Row 21",
+                      "size": 21
+                    },
+                    {
+                      "id": "r22",
+                      "name": "Row 22",
+                      "size": 22
+                    },
+                    {
+                      "id": "r23",
+                      "name": "Row 23",
+                      "size": 23
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Table",
+                    "row_key": "id",
+                    "rows": {
+                      "@path": "/rows"
+                    },
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Name"
+                      },
+                      {
+                        "key": "size",
+                        "label": "Size",
+                        "align": "end"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "add",
+                    "component": "Button",
+                    "label": "New",
+                    "action": {
+                      "event": {
+                        "name": "add",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "more",
+                    "component": "Button",
+                    "label": "More",
+                    "action": {
+                      "event": {
+                        "name": "more",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ],
+                "primary_action": "add",
+                "actions": [
+                  "more"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "vertical_scrolls": {
+          "inside": 0,
+          "page": true
+        },
+        "sticky": [
+          {
+            "component": "root",
+            "part": "toolbar"
+          },
+          {
+            "component": "root",
+            "part": "header"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 3,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "form": {
+                    "name": "Ada",
+                    "notes": ""
+                  },
+                  "rows": [
+                    {
+                      "id": "r0",
+                      "name": "Row 0",
+                      "size": 0
+                    },
+                    {
+                      "id": "r1",
+                      "name": "Row 1",
+                      "size": 1
+                    },
+                    {
+                      "id": "r2",
+                      "name": "Row 2",
+                      "size": 2
+                    },
+                    {
+                      "id": "r3",
+                      "name": "Row 3",
+                      "size": 3
+                    },
+                    {
+                      "id": "r4",
+                      "name": "Row 4",
+                      "size": 4
+                    },
+                    {
+                      "id": "r5",
+                      "name": "Row 5",
+                      "size": 5
+                    },
+                    {
+                      "id": "r6",
+                      "name": "Row 6",
+                      "size": 6
+                    },
+                    {
+                      "id": "r7",
+                      "name": "Row 7",
+                      "size": 7
+                    },
+                    {
+                      "id": "r8",
+                      "name": "Row 8",
+                      "size": 8
+                    },
+                    {
+                      "id": "r9",
+                      "name": "Row 9",
+                      "size": 9
+                    },
+                    {
+                      "id": "r10",
+                      "name": "Row 10",
+                      "size": 10
+                    },
+                    {
+                      "id": "r11",
+                      "name": "Row 11",
+                      "size": 11
+                    },
+                    {
+                      "id": "r12",
+                      "name": "Row 12",
+                      "size": 12
+                    },
+                    {
+                      "id": "r13",
+                      "name": "Row 13",
+                      "size": 13
+                    },
+                    {
+                      "id": "r14",
+                      "name": "Row 14",
+                      "size": 14
+                    },
+                    {
+                      "id": "r15",
+                      "name": "Row 15",
+                      "size": 15
+                    },
+                    {
+                      "id": "r16",
+                      "name": "Row 16",
+                      "size": 16
+                    },
+                    {
+                      "id": "r17",
+                      "name": "Row 17",
+                      "size": 17
+                    },
+                    {
+                      "id": "r18",
+                      "name": "Row 18",
+                      "size": 18
+                    },
+                    {
+                      "id": "r19",
+                      "name": "Row 19",
+                      "size": 19
+                    },
+                    {
+                      "id": "r20",
+                      "name": "Row 20",
+                      "size": 20
+                    },
+                    {
+                      "id": "r21",
+                      "name": "Row 21",
+                      "size": 21
+                    },
+                    {
+                      "id": "r22",
+                      "name": "Row 22",
+                      "size": 22
+                    },
+                    {
+                      "id": "r23",
+                      "name": "Row 23",
+                      "size": 23
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/rows"
+                      },
+                      "component": "entry"
+                    }
+                  },
+                  {
+                    "id": "entry",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/name"
+                    },
+                    "description": "A line",
+                    "primary_action": "open"
+                  },
+                  {
+                    "id": "open",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": {
+                            "@item": "/id"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "add",
+                    "component": "Button",
+                    "label": "New",
+                    "action": {
+                      "event": {
+                        "name": "add",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "more",
+                    "component": "Button",
+                    "label": "More",
+                    "action": {
+                      "event": {
+                        "name": "more",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ],
+                "primary_action": "add",
+                "actions": [
+                  "more"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "vertical_scrolls": {
+          "inside": 0,
+          "page": true
+        },
+        "sticky": [
+          {
+            "component": "root",
+            "part": "toolbar"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 4,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "form": {
+                    "name": "Ada",
+                    "notes": ""
+                  },
+                  "rows": [
+                    {
+                      "id": "r0",
+                      "name": "Row 0",
+                      "size": 0
+                    },
+                    {
+                      "id": "r1",
+                      "name": "Row 1",
+                      "size": 1
+                    },
+                    {
+                      "id": "r2",
+                      "name": "Row 2",
+                      "size": 2
+                    },
+                    {
+                      "id": "r3",
+                      "name": "Row 3",
+                      "size": 3
+                    },
+                    {
+                      "id": "r4",
+                      "name": "Row 4",
+                      "size": 4
+                    },
+                    {
+                      "id": "r5",
+                      "name": "Row 5",
+                      "size": 5
+                    },
+                    {
+                      "id": "r6",
+                      "name": "Row 6",
+                      "size": 6
+                    },
+                    {
+                      "id": "r7",
+                      "name": "Row 7",
+                      "size": 7
+                    },
+                    {
+                      "id": "r8",
+                      "name": "Row 8",
+                      "size": 8
+                    },
+                    {
+                      "id": "r9",
+                      "name": "Row 9",
+                      "size": 9
+                    },
+                    {
+                      "id": "r10",
+                      "name": "Row 10",
+                      "size": 10
+                    },
+                    {
+                      "id": "r11",
+                      "name": "Row 11",
+                      "size": 11
+                    },
+                    {
+                      "id": "r12",
+                      "name": "Row 12",
+                      "size": 12
+                    },
+                    {
+                      "id": "r13",
+                      "name": "Row 13",
+                      "size": 13
+                    },
+                    {
+                      "id": "r14",
+                      "name": "Row 14",
+                      "size": 14
+                    },
+                    {
+                      "id": "r15",
+                      "name": "Row 15",
+                      "size": 15
+                    },
+                    {
+                      "id": "r16",
+                      "name": "Row 16",
+                      "size": 16
+                    },
+                    {
+                      "id": "r17",
+                      "name": "Row 17",
+                      "size": 17
+                    },
+                    {
+                      "id": "r18",
+                      "name": "Row 18",
+                      "size": 18
+                    },
+                    {
+                      "id": "r19",
+                      "name": "Row 19",
+                      "size": 19
+                    },
+                    {
+                      "id": "r20",
+                      "name": "Row 20",
+                      "size": 20
+                    },
+                    {
+                      "id": "r21",
+                      "name": "Row 21",
+                      "size": 21
+                    },
+                    {
+                      "id": "r22",
+                      "name": "Row 22",
+                      "size": 22
+                    },
+                    {
+                      "id": "r23",
+                      "name": "Row 23",
+                      "size": 23
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Tabs",
+                    "children": [
+                      "root_tab_0",
+                      "root_tab_1"
+                    ]
+                  },
+                  {
+                    "id": "root_tab_0",
+                    "component": "Tab",
+                    "title": "Entries",
+                    "children": [
+                      "list"
+                    ]
+                  },
+                  {
+                    "id": "root_tab_1",
+                    "component": "Tab",
+                    "title": "Table",
+                    "children": [
+                      "tbl"
+                    ]
+                  },
+                  {
+                    "id": "list",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/rows"
+                      },
+                      "component": "entry"
+                    }
+                  },
+                  {
+                    "id": "entry",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/name"
+                    },
+                    "description": "A line",
+                    "primary_action": "open"
+                  },
+                  {
+                    "id": "open",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": {
+                            "@item": "/id"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "tbl",
+                    "component": "Table",
+                    "row_key": "id",
+                    "rows": {
+                      "@path": "/rows"
+                    },
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Name"
+                      },
+                      {
+                        "key": "size",
+                        "label": "Size",
+                        "align": "end"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "add",
+                    "component": "Button",
+                    "label": "New",
+                    "action": {
+                      "event": {
+                        "name": "add",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "more",
+                    "component": "Button",
+                    "label": "More",
+                    "action": {
+                      "event": {
+                        "name": "more",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ],
+                "primary_action": "add",
+                "actions": [
+                  "more"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "vertical_scrolls": {
+          "inside": 0,
+          "page": true
+        },
+        "sticky": [
+          {
+            "component": "root",
+            "part": "toolbar"
+          }
+        ]
+      }
+    },
+    {
+      "op": "set-ui-state",
+      "component": "root",
+      "state": "selected-tab",
+      "value": 1,
+      "expect": {
+        "vertical_scrolls": {
+          "inside": 0,
+          "page": true
+        },
+        "sticky": [
+          {
+            "component": "tbl",
+            "part": "header"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 5,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "form": {
+                    "name": "Ada",
+                    "notes": ""
+                  },
+                  "rows": [
+                    {
+                      "id": "r0",
+                      "name": "Row 0",
+                      "size": 0
+                    },
+                    {
+                      "id": "r1",
+                      "name": "Row 1",
+                      "size": 1
+                    },
+                    {
+                      "id": "r2",
+                      "name": "Row 2",
+                      "size": 2
+                    },
+                    {
+                      "id": "r3",
+                      "name": "Row 3",
+                      "size": 3
+                    },
+                    {
+                      "id": "r4",
+                      "name": "Row 4",
+                      "size": 4
+                    },
+                    {
+                      "id": "r5",
+                      "name": "Row 5",
+                      "size": 5
+                    },
+                    {
+                      "id": "r6",
+                      "name": "Row 6",
+                      "size": 6
+                    },
+                    {
+                      "id": "r7",
+                      "name": "Row 7",
+                      "size": 7
+                    },
+                    {
+                      "id": "r8",
+                      "name": "Row 8",
+                      "size": 8
+                    },
+                    {
+                      "id": "r9",
+                      "name": "Row 9",
+                      "size": 9
+                    },
+                    {
+                      "id": "r10",
+                      "name": "Row 10",
+                      "size": 10
+                    },
+                    {
+                      "id": "r11",
+                      "name": "Row 11",
+                      "size": 11
+                    },
+                    {
+                      "id": "r12",
+                      "name": "Row 12",
+                      "size": 12
+                    },
+                    {
+                      "id": "r13",
+                      "name": "Row 13",
+                      "size": 13
+                    },
+                    {
+                      "id": "r14",
+                      "name": "Row 14",
+                      "size": 14
+                    },
+                    {
+                      "id": "r15",
+                      "name": "Row 15",
+                      "size": 15
+                    },
+                    {
+                      "id": "r16",
+                      "name": "Row 16",
+                      "size": 16
+                    },
+                    {
+                      "id": "r17",
+                      "name": "Row 17",
+                      "size": 17
+                    },
+                    {
+                      "id": "r18",
+                      "name": "Row 18",
+                      "size": 18
+                    },
+                    {
+                      "id": "r19",
+                      "name": "Row 19",
+                      "size": 19
+                    },
+                    {
+                      "id": "r20",
+                      "name": "Row 20",
+                      "size": 20
+                    },
+                    {
+                      "id": "r21",
+                      "name": "Row 21",
+                      "size": 21
+                    },
+                    {
+                      "id": "r22",
+                      "name": "Row 22",
+                      "size": 22
+                    },
+                    {
+                      "id": "r23",
+                      "name": "Row 23",
+                      "size": 23
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Form",
+                    "primary_action": "save",
+                    "children": [
+                      "name",
+                      "notes",
+                      "tbl"
+                    ]
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/form/name"
+                    }
+                  },
+                  {
+                    "id": "notes",
+                    "component": "TextInput",
+                    "label": "Notes",
+                    "value": {
+                      "@path": "/form/notes"
+                    }
+                  },
+                  {
+                    "id": "save",
+                    "component": "Button",
+                    "label": "Save",
+                    "action": {
+                      "event": {
+                        "name": "save",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "tbl",
+                    "component": "Table",
+                    "row_key": "id",
+                    "rows": {
+                      "@path": "/rows"
+                    },
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Name"
+                      },
+                      {
+                        "key": "size",
+                        "label": "Size",
+                        "align": "end"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "add",
+                    "component": "Button",
+                    "label": "New",
+                    "action": {
+                      "event": {
+                        "name": "add",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "more",
+                    "component": "Button",
+                    "label": "More",
+                    "action": {
+                      "event": {
+                        "name": "more",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ],
+                "primary_action": "add",
+                "actions": [
+                  "more"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "vertical_scrolls": {
+          "inside": 0,
+          "page": true
+        },
+        "sticky": [
+          {
+            "component": "root",
+            "part": "toolbar"
+          }
+        ]
+      }
+    }
+  ]
+}

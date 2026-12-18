@@ -1,0 +1,107 @@
+{
+  "id": "resume-keeps-the-view",
+  "title": "A connection that drops and resumes without a restart rebuilds nothing, and the next replacement takes the view whole.",
+  "wire": "afui-view",
+  "covers": [
+    "R-REPLAY-2",
+    "R-REPLAY-4"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "Old"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": true
+      }
+    },
+    {
+      "op": "resume",
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "Old"
+          }
+        ],
+        "displayed": true,
+        "rebuilt": false
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 1,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "n": 2
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "New"
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "New"
+          }
+        ],
+        "model": [
+          {
+            "path": "/n",
+            "value": 2
+          }
+        ],
+        "displayed": true
+      }
+    }
+  ]
+}

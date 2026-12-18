@@ -1,0 +1,85 @@
+{
+  "id": "unrecognised-function",
+  "title": "A call to a function that is not in the vocabulary is a fatal fault, not a failed call.",
+  "wire": "afui-view",
+  "covers": [
+    "R-UNKNOWN-1",
+    "R-UNKNOWN-5",
+    "R-FAULT-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": "Other"
+                  }
+                ]
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Text",
+                    "text": {
+                      "@call": "summon",
+                      "args": {
+                        "value": "x"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal"
+          }
+        ],
+        "displayed": false
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "components": [
+            {
+              "id": "root",
+              "component": "Text",
+              "text": "Later"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "reports": [],
+        "displayed": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+[
+  {
+    "hosts": {
+      "offers": [
+        {
+          "focus": {
+            "dispositions": {
+              "inspector:item": {
+                "dispositions": [
+                  "new"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "open_external": {}
+        }
+      ]
+    },
+    "kind": "hosts"
+  }
+]

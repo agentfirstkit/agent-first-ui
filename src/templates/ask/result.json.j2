@@ -1,0 +1,7 @@
+{% if action.name == "cancel" %}{"cancelled": true, "answers": []}{% else %}{"cancelled": false, "answers": [
+  {% for q in data.questions %}{% set a = action.context.answers[loop.index0] %}{% set choices = a.choice if q.multiple | default(false) else [] if a.choice is none else [a.choice] %}{
+    "question_id": {{ q.id }},
+    "selected": [{% for chosen in choices %}{% for o in q.options | default([]) if o.id == chosen %}{"option_id": {{ o.id }}, "label": {{ o.label }}}{% endfor %}{% if not loop.last %},{% endif %}{% endfor %}],
+    "text": {% if a.text | trim %}{{ a.text }}{% else %}null{% endif %}
+  }{% if not loop.last %},{% endif %}{% endfor %}
+]}{% endif %}

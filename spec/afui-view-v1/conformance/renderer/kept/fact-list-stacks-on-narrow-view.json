@@ -1,0 +1,77 @@
+{
+  "id": "fact-list-stacks-on-narrow-view",
+  "title": "A narrow FactList shows each label above its value.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FACT-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "FactList",
+                    "facts": [
+                      {
+                        "label": "Region",
+                        "value": "North"
+                      },
+                      {
+                        "label": "Confirmed",
+                        "value": true
+                      }
+                    ],
+                    "visible": true,
+                    "@metadata": {},
+                    "@accessibility": {
+                      "label": "Selected record"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": true,
+        "fact_lists": [
+          {
+            "component": "root",
+            "name": "Selected record",
+            "entries": [
+              [
+                "Region",
+                "North"
+              ],
+              [
+                "Confirmed",
+                "true"
+              ]
+            ],
+            "layout": "stack"
+          }
+        ]
+      }
+    }
+  ],
+  "viewport": {
+    "width": 390,
+    "height": 650
+  }
+}

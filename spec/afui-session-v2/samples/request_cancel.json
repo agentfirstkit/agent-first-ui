@@ -1,0 +1,8 @@
+[
+  {
+    "kind": "request_cancel",
+    "request_cancel": {
+      "request_id": "r-1"
+    }
+  }
+]

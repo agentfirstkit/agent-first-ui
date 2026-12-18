@@ -146,16 +146,6 @@ function quit() {
 
 /// Names the Chromium-family browser binary AFUI launches instead of the
 /// platform's default window runtime.
-///
-/// The binary is not handed the session URL. It gets `--app=file://…/launch.html`,
-/// a private page in the window's temporary directory that moves on to the
-/// session URL with `location.replace`, so the credential never appears in the
-/// browser's process arguments. A stand-in binary that needs the session URL
-/// reads it out of that page, as `test_support::stub_browser` does. The one
-/// exception is a browser confined to a snap or Flatpak, which cannot see this
-/// machine's temporary directory and is given the URL itself.
-pub const BROWSER_BINARY_ENV: &str = "AFUI_BROWSER_BINARY";
-
 #[derive(Debug, Clone, Default)]
 pub struct UiWindowConfig {
     browser_binary: Option<PathBuf>,
@@ -178,10 +168,10 @@ pub struct UiWindow {
 
 impl UiWindow {
     pub fn launch(url: &str, config: &UiWindowConfig) -> Result<Self> {
-        let browser_override = config
-            .browser_binary
-            .clone()
-            .or_else(browser_binary_from_env);
+        let browser_override = match &config.browser_binary {
+            Some(binary) => Some(binary.clone()),
+            None => crate::serve::configured_browser_binary()?,
+        };
         let resources_dir = tempfile::Builder::new()
             .prefix("afui-window-")
             .tempdir()
@@ -445,17 +435,6 @@ impl Drop for UiWindow {
     }
 }
 
-/// Override discovery with an explicit browser binary.
-///
-/// This exists so a Provider's window can be exercised on a machine with no
-/// display — a CI run, or a headless check of a page a person would normally
-/// look at. A Provider that sets the binary in its own config still wins.
-fn browser_binary_from_env() -> Option<PathBuf> {
-    std::env::var_os(BROWSER_BINARY_ENV)
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-}
-
 #[cfg(all(not(windows), not(target_os = "macos")))]
 fn discover_browser() -> Option<PathBuf> {
     [
@@ -577,15 +556,15 @@ mod tests {
     /// rather than inside it, where a caller with a hint field of its own can
     /// print it exactly once.
     #[test]
-    fn window_binary_not_found_names_the_env_override_in_its_hint() {
+    fn window_binary_not_found_names_the_config_override_in_its_hint() {
         let error = Error::WindowBinaryNotFound;
         let hint = error.hint().unwrap_or_default();
         assert!(
-            hint.contains(BROWSER_BINARY_ENV),
-            "{hint} does not mention {BROWSER_BINARY_ENV}"
+            hint.contains("browser_binary_path"),
+            "{hint} does not mention browser_binary_path"
         );
         assert!(
-            !error.to_string().contains(BROWSER_BINARY_ENV),
+            !error.to_string().contains("browser_binary_path"),
             "the recovery action must not also be in the message: {error}"
         );
     }
@@ -850,7 +829,8 @@ run = function() {{
     #[tokio::test]
     #[ignore = "requires a desktop; run scripts/test.sh window-shortcuts"]
     async fn chromium_window_close_shortcuts() {
-        let binary = std::env::var_os("AFUI_TEST_BROWSER_BINARY")
+        let binary = crate::serve::configured_browser_binary()
+            .expect("read browser config")
             .expect("fixed script selects Chrome or Chromium");
         let config = UiWindowConfig::default().with_browser_binary(binary);
         // A file rather than a `data:` URL: the window is launched on a page

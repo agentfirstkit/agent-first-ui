@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "request_result",
+    "request_result": {
+      "kind": "provider",
+      "provider": {
+        "payload": {
+          "data": "09",
+          "encoding": "binary"
+        }
+      },
+      "request_id": "r-1"
+    }
+  }
+]

@@ -1,0 +1,214 @@
+{
+  "id": "button-icon-only",
+  "title": "An icon-only button uses its label as the accessible name and follows changes to it.",
+  "wire": "afui-view",
+  "covers": [
+    "R-BUTTON-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "label": "Refresh"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Button",
+                    "label": {
+                      "@path": "/label"
+                    },
+                    "icon": "refresh",
+                    "icon_only": true,
+                    "action": {
+                      "event": {
+                        "name": "refresh"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": ""
+          }
+        ],
+        "accessible_names": [
+          {
+            "component": "root",
+            "name": "Refresh"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/label",
+          "value": "Reload",
+          "revision": 1
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": ""
+          }
+        ],
+        "accessible_names": [
+          {
+            "component": "root",
+            "name": "Reload"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 2,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "label": "Refresh"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Button",
+                    "label": {
+                      "@path": "/label"
+                    },
+                    "icon": "refresh",
+                    "icon_only": true,
+                    "action": {
+                      "event": {
+                        "name": "refresh"
+                      }
+                    },
+                    "@accessibility": {
+                      "label": "Reload reports"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": ""
+          }
+        ],
+        "accessible_names": [
+          {
+            "component": "root",
+            "name": "Reload reports"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 3,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "label": "Refresh"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Button",
+                    "label": {
+                      "@path": "/label"
+                    },
+                    "icon": "refresh",
+                    "icon_only": false,
+                    "action": {
+                      "event": {
+                        "name": "refresh"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "Refresh"
+          }
+        ],
+        "accessible_names": [
+          {
+            "component": "root",
+            "name": "Refresh"
+          }
+        ]
+      }
+    }
+  ]
+}

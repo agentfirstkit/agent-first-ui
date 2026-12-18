@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "request_result",
+    "request_result": {
+      "host": {
+        "focus": {
+          "accepted": true
+        },
+        "kind": "focus"
+      },
+      "kind": "host",
+      "request_id": "f-1"
+    }
+  }
+]

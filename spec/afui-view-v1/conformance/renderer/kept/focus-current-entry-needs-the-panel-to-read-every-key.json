@@ -1,0 +1,120 @@
+{
+  "id": "focus-current-entry-needs-the-panel-to-read-every-key",
+  "title": "An entry is not current when one of the keys of its focus action is not read by the panel, even when the focus holds an equal value.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FOCUS-5"
+  ],
+  "host": {
+    "panel": "main",
+    "reads_focus": [
+      "inspector:item"
+    ],
+    "requests_focus": [
+      "inspector:item",
+      "inspector:tab"
+    ],
+    "focus": {
+      "inspector:item": "a",
+      "inspector:tab": "x"
+    }
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "items": [
+                    {
+                      "id": "a",
+                      "name": "Alpha"
+                    },
+                    {
+                      "id": "b",
+                      "name": "Beta"
+                    },
+                    {
+                      "id": 1,
+                      "name": "One"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/items"
+                      },
+                      "component": "row"
+                    }
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/name"
+                    },
+                    "primary_action": "open"
+                  },
+                  {
+                    "id": "open",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": {
+                            "@item": "/id"
+                          },
+                          "inspector:tab": "x"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "current": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "current": false
+          },
+          {
+            "component": "row",
+            "instance": "/items/1",
+            "current": false
+          },
+          {
+            "component": "row",
+            "instance": "/items/2",
+            "current": false
+          }
+        ]
+      }
+    }
+  ]
+}

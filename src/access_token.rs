@@ -3,8 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use agent_first_data::value_source::SecretString;
-use getrandom::fill;
+use agent_first_data::SecretString;
 use subtle::ConstantTimeEq;
 
 use crate::{Error, Result};
@@ -63,9 +62,7 @@ impl UiAccessToken {
                 )
             }
         };
-        let mut secret = [0_u8; TOKEN_BYTES];
-        fill(&mut secret)
-            .map_err(|error| Error::Random(std::io::Error::other(error.to_string())))?;
+        let secret = crate::random::random_bytes::<TOKEN_BYTES>()?;
         Ok(Self {
             inner: Arc::new(Inner {
                 secret,
@@ -90,18 +87,21 @@ impl UiAccessToken {
     /// it is still live. An idle expiry slides forward on success.
     #[must_use]
     pub fn authorize(&self, candidate_secret: &str) -> bool {
+        let matches = self.accepts(candidate_secret);
+        if matches {
+            self.touch();
+        }
+        matches
+    }
+
+    pub(crate) fn accepts(&self, candidate_secret: &str) -> bool {
         if candidate_secret.len() != SECRET_HEX_DIGITS || self.is_expired() || self.is_revoked() {
             return false;
         }
         let Ok(candidate) = hex::decode(candidate_secret) else {
             return false;
         };
-        let matches: bool =
-            candidate.len() == TOKEN_BYTES && self.inner.secret.ct_eq(candidate.as_slice()).into();
-        if matches {
-            self.touch();
-        }
-        matches
+        candidate.len() == TOKEN_BYTES && self.inner.secret.ct_eq(candidate.as_slice()).into()
     }
 
     /// Slide an idle expiry forward. A no-op for every other expiry kind, so

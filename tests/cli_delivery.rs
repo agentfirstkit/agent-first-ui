@@ -6,7 +6,7 @@
 //! behind it, and a readiness event that masked the one URL it existed to
 //! hand over.
 
-#![cfg(feature = "session")]
+#![cfg(all(feature = "web", feature = "cli"))]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use agent_first_ui::cli::{
@@ -72,7 +72,7 @@ fn the_flag_leaves_absent_meaning_absent() {
 fn the_flag_describes_the_words_it_offers_and_no_others() {
     let rendered = format!("{:?}", UiDeliveryOffer::Local.arg("--mode"));
     assert!(rendered.contains("window"), "{rendered}");
-    assert!(rendered.contains("session"), "{rendered}");
+    assert!(rendered.contains("hosted"), "{rendered}");
     assert!(!rendered.contains("link URL"), "{rendered}");
 
     let rendered = format!("{:?}", UiDeliveryOffer::WithLink.arg("--panel-mode"));
@@ -80,7 +80,7 @@ fn the_flag_describes_the_words_it_offers_and_no_others() {
     assert!(rendered.contains("link"), "{rendered}");
     // The environment fallback is part of what the flag means.
     assert!(
-        rendered.contains(agent_first_ui::DELIVERY_ENV),
+        rendered.contains(agent_first_ui::LAUNCH_FILE_ENV),
         "{rendered}"
     );
 }
@@ -132,10 +132,10 @@ fn a_window_readiness_event_has_no_url_at_all() {
 #[test]
 fn the_facts_join_the_providers_own_event_rather_than_replacing_it() {
     let event = ready_event(
-        &facts(UiDeliveryMode::Session, None),
+        &facts(UiDeliveryMode::Hosted, None),
         json!({"phase": "ui_ready", "row_count": 12}),
     );
     assert_eq!(event["row_count"], 12);
     assert_eq!(event["phase"], "ui_ready");
-    assert_eq!(event["mode"], "session");
+    assert_eq!(event["mode"], "hosted");
 }

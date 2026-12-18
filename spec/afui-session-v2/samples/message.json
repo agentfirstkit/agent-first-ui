@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "message",
+    "message": {
+      "payload": {
+        "data": "000102ff",
+        "encoding": "binary"
+      }
+    },
+    "sequence": 8
+  }
+]

@@ -1,0 +1,358 @@
+{
+  "id": "visible-presentation-only",
+  "title": "Visibility follows boolean expressions, preserves model data, and shows components whose conditions fail.",
+  "wire": "afui-view",
+  "covers": [
+    "R-VISIBLE-1",
+    "R-VISIBLE-2"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "show": true,
+                  "box": true,
+                  "name": "kept",
+                  "number": 1,
+                  "string_true": "true",
+                  "string_yes": "yes",
+                  "object": {}
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "t",
+                      "box",
+                      "bad",
+                      "number",
+                      "string_true",
+                      "string_yes",
+                      "object"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "t",
+                    "component": "Text",
+                    "text": "T",
+                    "visible": {
+                      "@path": "/show"
+                    }
+                  },
+                  {
+                    "id": "box",
+                    "component": "Section",
+                    "children": [
+                      "name"
+                    ],
+                    "visible": {
+                      "@path": "/box"
+                    },
+                    "title": "Content"
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/name"
+                    }
+                  },
+                  {
+                    "id": "bad",
+                    "component": "Text",
+                    "text": "B",
+                    "visible": {
+                      "@call": "required",
+                      "args": {
+                        "value": {
+                          "@path": "/name"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "number",
+                    "component": "Text",
+                    "text": "number",
+                    "visible": {
+                      "@path": "/number"
+                    }
+                  },
+                  {
+                    "id": "string_true",
+                    "component": "Text",
+                    "text": "string_true",
+                    "visible": {
+                      "@path": "/string_true"
+                    }
+                  },
+                  {
+                    "id": "string_yes",
+                    "component": "Text",
+                    "text": "string_yes",
+                    "visible": {
+                      "@path": "/string_yes"
+                    }
+                  },
+                  {
+                    "id": "object",
+                    "component": "Text",
+                    "text": "object",
+                    "visible": {
+                      "@path": "/object"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "t",
+            "visible": true
+          },
+          {
+            "component": "box",
+            "visible": true
+          },
+          {
+            "component": "name",
+            "visible": true
+          },
+          {
+            "component": "bad",
+            "visible": true
+          },
+          {
+            "component": "number",
+            "visible": true
+          },
+          {
+            "component": "string_true",
+            "visible": true
+          },
+          {
+            "component": "string_yes",
+            "visible": true
+          },
+          {
+            "component": "object",
+            "visible": true
+          }
+        ],
+        "reports": [
+          {
+            "severity": "non-fatal",
+            "code": "view_expression_error",
+            "path": "/messages/1/update_components/components/5"
+          },
+          {
+            "severity": "non-fatal",
+            "code": "view_expression_error",
+            "path": "/messages/1/update_components/components/6"
+          },
+          {
+            "severity": "non-fatal",
+            "code": "view_expression_error",
+            "path": "/messages/1/update_components/components/7"
+          },
+          {
+            "severity": "non-fatal",
+            "code": "view_expression_error",
+            "path": "/messages/1/update_components/components/8"
+          }
+        ],
+        "sent_in_order": [
+          {
+            "fault": "non-fatal"
+          },
+          {
+            "fault": "non-fatal"
+          },
+          {
+            "fault": "non-fatal"
+          },
+          {
+            "fault": "non-fatal"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/show",
+          "value": false,
+          "revision": 1
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "t",
+            "visible": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/show",
+          "value": true,
+          "revision": 2
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "t",
+            "visible": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/show",
+          "value": true,
+          "revision": 3
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "t",
+            "visible": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/show",
+          "value": null,
+          "revision": 4
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "t",
+            "visible": false
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/box",
+          "value": false,
+          "revision": 5
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "box",
+            "visible": false
+          },
+          {
+            "component": "name",
+            "visible": false
+          },
+          {
+            "component": "bad",
+            "visible": true
+          }
+        ],
+        "model": [
+          {
+            "path": "/name",
+            "value": "kept"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/name",
+          "value": "changed",
+          "revision": 6
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "name",
+            "visible": false
+          }
+        ],
+        "model": [
+          {
+            "path": "/name",
+            "value": "changed"
+          }
+        ]
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_data_model": {
+          "path": "/box",
+          "value": true,
+          "revision": 7
+        }
+      },
+      "expect": {
+        "component_visible": [
+          {
+            "component": "name",
+            "visible": true
+          }
+        ],
+        "text": [
+          {
+            "component": "name",
+            "text": "changed"
+          }
+        ]
+      }
+    }
+  ]
+}

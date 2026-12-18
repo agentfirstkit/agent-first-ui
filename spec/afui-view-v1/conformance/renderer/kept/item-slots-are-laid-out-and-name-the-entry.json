@@ -1,0 +1,211 @@
+{
+  "id": "item-slots-are-laid-out-and-name-the-entry",
+  "title": "An Item lays out media, title, description, trailing and child in their places, and is named by its title, or by its primary action when it has none.",
+  "wire": "afui-view",
+  "covers": [
+    "R-ITEM-1"
+  ],
+  "viewport": {
+    "width": 800,
+    "height": 600
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": [
+                      "clip",
+                      "bare"
+                    ]
+                  },
+                  {
+                    "id": "clip",
+                    "component": "Item",
+                    "media": "thumb",
+                    "title": "Alpha clip",
+                    "description": "Made today",
+                    "trailing": "state",
+                    "primary_action": "open",
+                    "actions": [
+                      "rename"
+                    ],
+                    "children": [
+                      "progress"
+                    ]
+                  },
+                  {
+                    "id": "thumb",
+                    "component": "Image",
+                    "url": "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+                    "description": "Picture"
+                  },
+                  {
+                    "id": "state",
+                    "component": "Badge",
+                    "text": "Done",
+                    "level": "success"
+                  },
+                  {
+                    "id": "progress",
+                    "component": "Progress",
+                    "value": 0.5,
+                    "label": "Rendering"
+                  },
+                  {
+                    "id": "open",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "a"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "rename",
+                    "component": "Button",
+                    "label": "Rename",
+                    "action": {
+                      "event": {
+                        "name": "rename",
+                        "context": {}
+                      }
+                    }
+                  },
+                  {
+                    "id": "bare",
+                    "component": "Item",
+                    "primary_action": "open_bare",
+                    "children": [
+                      "note"
+                    ]
+                  },
+                  {
+                    "id": "note",
+                    "component": "Text",
+                    "text": "A note with no title"
+                  },
+                  {
+                    "id": "open_bare",
+                    "component": "Button",
+                    "label": "Open the note",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": "n"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text_includes": [
+          "Alpha clip",
+          "Made today",
+          "Done",
+          "A note with no title"
+        ],
+        "accessible_names": [
+          {
+            "component": "clip",
+            "name": "Alpha clip"
+          },
+          {
+            "component": "bare",
+            "name": "Open the note"
+          }
+        ],
+        "geometry": [
+          {
+            "relation": "below",
+            "targets": [
+              {
+                "component": "clip",
+                "part": "title"
+              },
+              {
+                "component": "clip",
+                "part": "description"
+              }
+            ]
+          },
+          {
+            "relation": "below",
+            "targets": [
+              {
+                "component": "clip",
+                "part": "description"
+              },
+              {
+                "component": "clip",
+                "part": "children"
+              }
+            ]
+          },
+          {
+            "relation": "same-left",
+            "targets": [
+              {
+                "component": "clip",
+                "part": "title"
+              },
+              {
+                "component": "clip",
+                "part": "description"
+              },
+              {
+                "component": "clip",
+                "part": "children"
+              }
+            ]
+          },
+          {
+            "relation": "no-overlap",
+            "targets": [
+              {
+                "component": "clip",
+                "part": "media"
+              },
+              {
+                "component": "clip",
+                "part": "title"
+              },
+              {
+                "component": "clip",
+                "part": "trailing"
+              },
+              {
+                "component": "clip",
+                "part": "rail"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

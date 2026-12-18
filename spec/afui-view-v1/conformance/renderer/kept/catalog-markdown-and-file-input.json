@@ -1,0 +1,109 @@
+{
+  "id": "catalog-markdown-and-file-input",
+  "title": "Markdown and FileInput are drawn with every property the catalog gives them.",
+  "wire": "afui-view",
+  "covers": [
+    "R-CATALOG-1"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "files": []
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "md",
+                      "files"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "md",
+                    "component": "Markdown",
+                    "text": "Hello",
+                    "visible": true,
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "md",
+                      "description": "md described"
+                    }
+                  },
+                  {
+                    "id": "files",
+                    "component": "FileInput",
+                    "label": "Docs",
+                    "description": "Any document",
+                    "accept": [
+                      "application/pdf"
+                    ],
+                    "multiple": false,
+                    "value": {
+                      "@path": "/files"
+                    },
+                    "visible": true,
+                    "@checks": [
+                      {
+                        "condition": {
+                          "@call": "required",
+                          "args": {
+                            "value": {
+                              "@path": "/files"
+                            }
+                          }
+                        },
+                        "message": "Needed"
+                      }
+                    ],
+                    "@metadata": {
+                      "extensions": {}
+                    },
+                    "@accessibility": {
+                      "label": "docs",
+                      "description": "docs described"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "displayed": true,
+        "check_messages": [
+          {
+            "component": "files",
+            "messages": [
+              "Needed"
+            ],
+            "helper": "Any document"
+          }
+        ]
+      }
+    }
+  ]
+}

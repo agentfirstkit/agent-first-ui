@@ -1,0 +1,97 @@
+{
+  "id": "fault-follows-the-edits-before-it",
+  "title": "A fault is reported after every edit the person made before it, even an edit that had not been sent yet.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FAULT-6"
+  ],
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "form": {
+                    "name": ""
+                  }
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Section",
+                    "children": [
+                      "name"
+                    ],
+                    "title": "Content"
+                  },
+                  {
+                    "id": "name",
+                    "component": "TextInput",
+                    "label": "Name",
+                    "value": {
+                      "@path": "/form/name"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "path": "/form/name",
+      "value": "Ada",
+      "expect": {
+        "sent_in_order": []
+      }
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "update_components": {
+          "components": [
+            {
+              "id": "x",
+              "component": "Hologram"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "faulted": true,
+        "sent_in_order": [
+          {
+            "edit": "/form/name"
+          },
+          {
+            "fault": "fatal"
+          }
+        ],
+        "reports": [
+          {
+            "severity": "fatal",
+            "code": "view_validation_failed"
+          }
+        ]
+      }
+    }
+  ]
+}

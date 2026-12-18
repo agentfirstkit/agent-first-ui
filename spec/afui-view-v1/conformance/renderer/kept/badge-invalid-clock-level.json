@@ -1,0 +1,102 @@
+{
+  "id": "badge-invalid-clock-level",
+  "title": "A tick that yields an unknown level ends the view and releases its clock.",
+  "wire": "afui-view",
+  "covers": [
+    "R-BADGE-1",
+    "R-TIME-2"
+  ],
+  "steps": [
+    {
+      "op": "set-clock",
+      "at": "2026-01-01T00:00:00Z"
+    },
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "label": "Ready",
+                  "level": "info"
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Badge",
+                    "text": {
+                      "@path": "/label"
+                    },
+                    "level": {
+                      "@call": "if",
+                      "args": {
+                        "condition": {
+                          "@call": "eq",
+                          "args": {
+                            "left": {
+                              "@call": "format_elapsed",
+                              "args": {
+                                "since": "2026-01-01T00:00:00Z"
+                              }
+                            },
+                            "right": "0 sec"
+                          }
+                        },
+                        "then": "info",
+                        "else": "other"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "text": [
+          {
+            "component": "root",
+            "text": "Ready"
+          }
+        ],
+        "accessible_names": [
+          {
+            "component": "root",
+            "name": "Ready, info"
+          }
+        ]
+      }
+    },
+    {
+      "op": "advance-clock",
+      "seconds": 2,
+      "expect": {
+        "faulted": true,
+        "reports": [
+          {
+            "severity": "fatal",
+            "code": "view_validation_failed",
+            "path": "/messages/1/update_components/components/0/level"
+          }
+        ],
+        "clock_running": false
+      }
+    }
+  ]
+}

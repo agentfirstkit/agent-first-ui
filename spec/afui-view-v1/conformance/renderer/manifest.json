@@ -1,0 +1,630 @@
+{
+  "catalog_version": "1.0",
+  "wire": "afui-view",
+  "schema": {
+    "path": "schema.json",
+    "sha256": "a18a6b79062368beab32dd2bf6ba5920bc8236b28c6ab68c24728d93c34a8db6"
+  },
+  "cases": [
+    {
+      "path": "kept/accessibility-label-on-controls.json",
+      "sha256": "ff09c819b6d2ae3f5131661b5bde0bf5e749a33004cc9120199e2696f20bb91c"
+    },
+    {
+      "path": "kept/action-cancelled-shows-its-own-notice.json",
+      "sha256": "25edccd8707726d0d0552f42b11dab2f43d331ba2de7bae261b257e81ba3b7f0"
+    },
+    {
+      "path": "kept/action-failure-can-be-tried-again.json",
+      "sha256": "3e6819f8697d08505ab107c6865e9087bb1b34808db9cbc1934d790098e484e5"
+    },
+    {
+      "path": "kept/action-payload-shape.json",
+      "sha256": "e0ccad11189034c48fd40434ceda3e0e517dd116f9754864ae0fcccf40d44057"
+    },
+    {
+      "path": "kept/action-pending-exclusive.json",
+      "sha256": "ce8c4e016487c10ead5f582b440cb55d1df0a140417429483f0b29b860ad2d65"
+    },
+    {
+      "path": "kept/action-replies.json",
+      "sha256": "9fb600ee8ec315e5a9f9b95704b2fcf7f6559c60f2abc0f6884a0f481bdce53a"
+    },
+    {
+      "path": "kept/badge-invalid-clock-level.json",
+      "sha256": "72c4c4863f1199e894e2128a406950b916c34f5d6afad238665b50bd8cfeff73"
+    },
+    {
+      "path": "kept/badge-invalid-edited-level.json",
+      "sha256": "a29d4b549444916c41e904ccee57e6dfc1cd728506bd30f21b35ea31aa21e394"
+    },
+    {
+      "path": "kept/badge-invalid-level.json",
+      "sha256": "b9c60f2fc9879b29b03f04b32e0488b173d84adcd8c1a695bd870432f9057e19"
+    },
+    {
+      "path": "kept/badge-levels.json",
+      "sha256": "40562434bf4712078b78f8e475478d073ca0dfec34c0514a96f624e4a544f710"
+    },
+    {
+      "path": "kept/badge-missing-text.json",
+      "sha256": "af02c58bacdb18af18c5794e0d91fd2ebde865f82e2bc16ee35216f3b128c31d"
+    },
+    {
+      "path": "kept/button-busy-blocks-activation.json",
+      "sha256": "9170e3bb2702d28c3279036ef324b8f5b2b3b0163cca00011af2b9b956dfb3ab"
+    },
+    {
+      "path": "kept/button-confirmation-needs-a-message.json",
+      "sha256": "df18cf4f3f190455a145a9bee44134755b642a0d230e4ee1b98aa0d6bef78fef"
+    },
+    {
+      "path": "kept/button-confirmation.json",
+      "sha256": "78c910194a9a482f0da2e379cfcfc78d00f2397f4f5766240254aafa7a427394"
+    },
+    {
+      "path": "kept/button-icon-only-invalid-type.json",
+      "sha256": "7827088743e643a742ca55f108566d3ae60e3ac3015440bcb0761af9447910c8"
+    },
+    {
+      "path": "kept/button-icon-only-missing-icon.json",
+      "sha256": "55e9a39b2fdad82a2792b477a14988f95d92acf5924d1dbbc57593f559c005ba"
+    },
+    {
+      "path": "kept/button-icon-only.json",
+      "sha256": "7c6bf24d48a0d06f8db1070a162f8d3bbd2d46bb678785dfc9228552d5f38ee1"
+    },
+    {
+      "path": "kept/button-presentation-follows-where-it-is-mounted.json",
+      "sha256": "fb98063a7a290847aa4e9c7432ac742ce0dd449cff943f1a9c2a48360c4c4b1d"
+    },
+    {
+      "path": "kept/callout-invalid-level.json",
+      "sha256": "a79b512081f61fd637199283509908a871809918a6b27360f613c5c2081bc3d9"
+    },
+    {
+      "path": "kept/callout-levels.json",
+      "sha256": "5cd448e7f5128bb76d6e1396609a15924589241af28638b7c781c97d0bd5363a"
+    },
+    {
+      "path": "kept/callout-missing-text.json",
+      "sha256": "dbb81cd92c74dadee84f314e82c8269b2a1c8a3061aefc55bd343fa6958af975"
+    },
+    {
+      "path": "kept/catalog-actions-and-structure.json",
+      "sha256": "c19da5a9ac182ef445f77688d01217ae4f9355ace68f328a133ef994b595c355"
+    },
+    {
+      "path": "kept/catalog-controls.json",
+      "sha256": "3364e29591abfc7d1144d16d11eed02779c3f28d28068cfd9f52faef4cf7e7be"
+    },
+    {
+      "path": "kept/catalog-functions-formatting.json",
+      "sha256": "263a9c2e3c06da6ce4ec8b94ac962fdf45689d1470a9ee178a5b8882f8d5f14f"
+    },
+    {
+      "path": "kept/catalog-functions-logic.json",
+      "sha256": "260d7c4fde7598f05a8868ce3a91598e33a5ab0f1803843c2e4273a8a758db06"
+    },
+    {
+      "path": "kept/catalog-layout.json",
+      "sha256": "feb0cfb6722d3054fee49a94ef3dab4dc0e8af3035aef7c18aa4b600192626b5"
+    },
+    {
+      "path": "kept/catalog-markdown-and-file-input.json",
+      "sha256": "dd58f0b1e70d9413c2f81cf588dd9b16885c2931ce083f3508fdb9daa8b0e919"
+    },
+    {
+      "path": "kept/catalog-structured.json",
+      "sha256": "838f22f953d3775dc0360d82c06eb09da6c10eff54b88b9b0ad89e5a4e708ef7"
+    },
+    {
+      "path": "kept/catalog-text-and-media.json",
+      "sha256": "02af2c68a2bf081572474510226b240b06c122d705c10065e7092d8b14efee9b"
+    },
+    {
+      "path": "kept/checks-describe-their-own-field.json",
+      "sha256": "375a3e4de259bdfdcda06216e5c98368f3119f4d1bdeadecb18c0ec7f770ecad"
+    },
+    {
+      "path": "kept/choice-input-custom-entry.json",
+      "sha256": "378a404a022d22247bf4083d733866a0463a230b89fcdbc15e31d1f7f5fc4d9d"
+    },
+    {
+      "path": "kept/choice-input-keeps-selection-values.json",
+      "sha256": "6f3c57d3d10e1100e86ded6439fe06b4bd4c08c3fe641d136a985d2fa091e1a7"
+    },
+    {
+      "path": "kept/choice-option-descriptions.json",
+      "sha256": "c461b4d6c73561a58f00e6c07b949a2a910a8a0a78b207194629197262766fa6"
+    },
+    {
+      "path": "kept/code-block-literal.json",
+      "sha256": "2fbe0b77fcf01d6f9671d62c9f8bb1daa76c80737c13aebbd62e5b163c1b72b9"
+    },
+    {
+      "path": "kept/column-template-nests-list-scopes.json",
+      "sha256": "5cc91343abf696665d6461df932374b712309913d054fb2f843737e692a0e5ed"
+    },
+    {
+      "path": "kept/confirm-follows-its-row-across-refreshes.json",
+      "sha256": "9313b266258ed3fdbb7b9041f6b9d59da3669d745db992591b960b71ac6ec66f"
+    },
+    {
+      "path": "kept/confirm-sends-nothing-when-its-row-is-gone-or-the-action-changed.json",
+      "sha256": "a6d00adfa613883ab3cb94b9b9b95a94d1a7cc74bbd1d6d247ebcc77fabe0977"
+    },
+    {
+      "path": "kept/data-model-a-null-is-stored-and-a-removal-is-named.json",
+      "sha256": "42305c0bf3116b120fea1f3060cf7c597e509523a50298662d5f39140097e917"
+    },
+    {
+      "path": "kept/data-model-a-stream-drops-rows-without-a-replacement.json",
+      "sha256": "da63db98c0d88dbcda9ff88e7765c5899b1c7f8490b7a2e2f27961861f7d2f6b"
+    },
+    {
+      "path": "kept/data-model-updates.json",
+      "sha256": "48d5f03b90cf2dcecf4c2e95297d7e14a630670a839a20e552ade09478fda78b"
+    },
+    {
+      "path": "kept/declined-extension-draws-nothing.json",
+      "sha256": "0ddaf4fda5680a1b2f602790bec07ac3082b22e74fed38db33b240854c7ad48e"
+    },
+    {
+      "path": "kept/declined-implementation-required.json",
+      "sha256": "5acdce90c2194526de5bac65b4fec51476d70250700498938c46cd90290c2ce3"
+    },
+    {
+      "path": "kept/declined-lower-major.json",
+      "sha256": "431abfe47abc3cd8c03016af1e9ac73e091a9a1fb84cdb0b676db5e8da099503"
+    },
+    {
+      "path": "kept/declined-panel-draws-nothing.json",
+      "sha256": "fe10208d9abd6443746ba8ced5cb7ee7ce5af1b91a4b88bc44363c4af7784099"
+    },
+    {
+      "path": "kept/declined-version-and-extension.json",
+      "sha256": "8952b66a363409b2dafae9446dabd8e0762f7f9caefc74657cd2b4876a3b9d77"
+    },
+    {
+      "path": "kept/declined-version-draws-nothing.json",
+      "sha256": "1739bdfd4ee330de7d39a97974d5604220c0b0ac793d8dac0ae36408be4980d3"
+    },
+    {
+      "path": "kept/edits-a-replacement-of-the-provider-takes-every-edit.json",
+      "sha256": "8ff8957c88e941fc9578b3e6da0044db3dc47e0ff2951b1dc2d4fdd976aaa150"
+    },
+    {
+      "path": "kept/edits-a-sent-edit-stays-with-its-row-when-an-earlier-row-is-removed.json",
+      "sha256": "399e6167fa7acbfacdd118ea18c2e81e9573f52d98d65468a6e7bd75f15bcce9"
+    },
+    {
+      "path": "kept/edits-a-view-handed-again-after-a-row-was-removed-lays-the-edit-on-its-row.json",
+      "sha256": "3f5d57f7da5d084738771742355c7a4315ef479ba48bc18ca2bdc883f5b3125c"
+    },
+    {
+      "path": "kept/edits-a-view-handed-again-already-holds-the-edits-it-says-it-has.json",
+      "sha256": "81309aba4b8527b31b60ab5df302cd3e8bdb903893d9c03954979ee40cb99157"
+    },
+    {
+      "path": "kept/edits-a-view-handed-again-is-laid-over-with-the-edits-it-lacks.json",
+      "sha256": "a3f99291efd3e3a17d68cb9cb46195ac383bc5def2045e0f80f1b681e80000f1"
+    },
+    {
+      "path": "kept/edits-a-write-above-the-path-takes-the-edit.json",
+      "sha256": "7e336181ad167d9169c95a8695d7fb36d3c935cc933943db804de7cc5a5f0dea"
+    },
+    {
+      "path": "kept/edits-a-write-at-the-path-takes-the-edit.json",
+      "sha256": "25072c3553cfea5e23ffd7f55b49611a1e26abd0d5e7187d0afc785007a93ea8"
+    },
+    {
+      "path": "kept/edits-a-write-below-the-path-takes-only-that-part.json",
+      "sha256": "1963672206ffb8da0bb270a670fefba856ab0bf0b9c586587d87a777c516b9f7"
+    },
+    {
+      "path": "kept/edits-a-write-elsewhere-leaves-the-edit.json",
+      "sha256": "4de8baf902ef11240829544f0c236950c50743b0de18c97e126345ee1a6edbee"
+    },
+    {
+      "path": "kept/edits-an-action-does-not-go-while-an-edit-cannot-be-sent.json",
+      "sha256": "74e69ff3f9e54318e8fe0affd0cd3bf09d818064b19295fc20633224b92fe59a"
+    },
+    {
+      "path": "kept/edits-an-edit-not-yet-sent-stays-with-its-row-when-an-earlier-row-is-removed.json",
+      "sha256": "0b06334ea5f69daa9ec68f764e8b78c1950a34b2453979b27e6e50dfedb273a6"
+    },
+    {
+      "path": "kept/edits-an-edit-the-session-refused-is-shown-until-it-is-lifted.json",
+      "sha256": "5fd60394153fb7f6b1ef257f63989fd9affacf094dd69073a29fa4621217aca0"
+    },
+    {
+      "path": "kept/edits-go-out-before-the-action.json",
+      "sha256": "9b91a53b3fa6799a44ba2c87289da3ea52b944e932a8de5600d0d9c371724456"
+    },
+    {
+      "path": "kept/edits-go-out-when-focus-leaves.json",
+      "sha256": "0db010fff3a0c1426827e685b5dc47865c896d7c3d8134df86117b37499a6f19"
+    },
+    {
+      "path": "kept/edits-go-out-when-the-person-pauses.json",
+      "sha256": "d3c5013812ddfc66cd4c953943e6ad7caaad59df46280f768365e21cba341632"
+    },
+    {
+      "path": "kept/edits-go-out-within-a-second-of-typing-without-pause.json",
+      "sha256": "ecbae6723ff80fda57ae120487062becd5082d8ea4772685326486896ac42b93"
+    },
+    {
+      "path": "kept/edits-removing-the-row-being-edited-takes-its-edit.json",
+      "sha256": "d7cbf777ed2b72c2a75d035c30ffe4590ea070b3b632480639428d5880993a0f"
+    },
+    {
+      "path": "kept/edits-say-which-write-of-the-provider-they-were-made-after.json",
+      "sha256": "b5d65432372a2c7851841498c0c0cc4d775c051670cf5227a8bfe892cbdbe5f2"
+    },
+    {
+      "path": "kept/expression-error-reported-once.json",
+      "sha256": "162f5239d83bc64c5c3eca56b7ea192f973dc12f537c918592df2ca5192f07cb"
+    },
+    {
+      "path": "kept/expression-failure-keeps-view.json",
+      "sha256": "c6742fc75631cfbde158dd70fac5c774a738e981ead57e7f1833dab4a6de81c1"
+    },
+    {
+      "path": "kept/fact-list-input-is-not-an-array.json",
+      "sha256": "26db945d94e5e3f4a172f00d7232c48d48443265fac78ab1c7638073331329fe"
+    },
+    {
+      "path": "kept/fact-list-live-values.json",
+      "sha256": "cf7defe412d90baeb54ff4dbdbe1995b6392a37de091a56d7d89918e5e5a79ff"
+    },
+    {
+      "path": "kept/fact-list-missing-label.json",
+      "sha256": "f98ef60791f9ec9a39a9815a5083201cb359859dfa1c1da8808c5a1244995914"
+    },
+    {
+      "path": "kept/fact-list-stacks-on-narrow-view.json",
+      "sha256": "0807c9a01a5ba191faccd2c0814b81255ea5f34eebd02a729f262da9c4a1f286"
+    },
+    {
+      "path": "kept/fault-check-applies-nothing.json",
+      "sha256": "24ba085f7a3b89c3ad8c8eec04ebc983935d8dc2905fd627ee8157e21b4cbb3d"
+    },
+    {
+      "path": "kept/fault-dangling-reference.json",
+      "sha256": "09bc9488a77604cb9dc57508ff68492b69800c005a2fe3cdfeea345dda8b188b"
+    },
+    {
+      "path": "kept/fault-during-drawing-shows-only-the-notice.json",
+      "sha256": "531943014296bae902aecd3342af646445cc8b99199745b188fec15c44cbdd9a"
+    },
+    {
+      "path": "kept/fault-follows-the-edits-before-it.json",
+      "sha256": "cd7fc6731fa90736360f29878ec0c173b589f629b9876aadfeefec5df03967fb"
+    },
+    {
+      "path": "kept/fault-held-before-the-action.json",
+      "sha256": "e71708a543a30e3b298c15e7198d02e229b0bc9554b05e47a98571c498138338"
+    },
+    {
+      "path": "kept/fault-report-cycle.json",
+      "sha256": "b9dd7ed1b69f8dd8c26479add14cff9e29df911c863b70898e552e2901e8b115"
+    },
+    {
+      "path": "kept/fault-report-shape.json",
+      "sha256": "1fcc6c0f2377ad8a09269e340a7f3b55b65effb02d30dae29587d7af340d3cd5"
+    },
+    {
+      "path": "kept/fault-waits-for-room-and-keeps-its-place.json",
+      "sha256": "6ed9a2a22abb49cfdbf68f7ac9e7fc51ec7b5e44b29753b78bbd3c2a3966f935"
+    },
+    {
+      "path": "kept/file-input-shows-no-file-for-a-value-that-is-not-a-list.json",
+      "sha256": "0199f27ad7318920f459f42d03515d34524c8efe61574cce3c496c3beb79601b"
+    },
+    {
+      "path": "kept/file-input-takes-dropped-files-like-picked-ones-and-refuses-what-is-not-accepted.json",
+      "sha256": "72360788173662579f060cc9048ff80bdd9c4cbda9fa3ac27b57098e3d727436"
+    },
+    {
+      "path": "kept/file-input-takes-part-in-the-checks-of-its-form.json",
+      "sha256": "955e6494f924a3e283985bfed45ace60be89088eb8782c554374c4035e040a54"
+    },
+    {
+      "path": "kept/file-input-value-is-a-list-and-the-bytes-are-offered.json",
+      "sha256": "5161d6267e2eb38c81e1900b5d6911697511ccad966cd5caed6768f7d1c957d3"
+    },
+    {
+      "path": "kept/focus-action-asks-the-host.json",
+      "sha256": "77a7aa91d8fb70fd2162fd00a58f529d3ea60354bfa544ce8dad3bd982ee647b"
+    },
+    {
+      "path": "kept/focus-action-refusal-is-the-renderers-own-and-a-missing-value-disables.json",
+      "sha256": "5f1c8d3d9136d3d432c46ac6648c3faed7c9016c85b168a830d50babdf42dfcd"
+    },
+    {
+      "path": "kept/focus-current-entry-matches-a-subset-of-the-focus.json",
+      "sha256": "d4a4368698f19c80ef11244f006cca20497bb8c7c269866fcc8e325957356c52"
+    },
+    {
+      "path": "kept/focus-current-entry-needs-the-panel-to-read-every-key.json",
+      "sha256": "5a4da8bc42979f7ec9f1cf9b54f9785736cadd11be0bdbcfe6bd2751ef4efbf5"
+    },
+    {
+      "path": "kept/focus-gestures-leave-an-event-action-alone.json",
+      "sha256": "bfd4c0940100f50a2c64480549fbc58d80ff09b5ae96d06f082211d8af97bd12"
+    },
+    {
+      "path": "kept/form-enter-goes-to-the-nearest-primary-action-once.json",
+      "sha256": "f7b55ff827f7b5e22f9037bdb3a46b3de79ccb4fab2667d143237c36c4e2d72b"
+    },
+    {
+      "path": "kept/form-labels-are-narrow-by-the-room-of-the-form.json",
+      "sha256": "bf6d803c1ebf65d3743585ba21f33f67da8f3974cc1392c3066b7458e1461949"
+    },
+    {
+      "path": "kept/form-labels-are-wide-by-the-room-of-the-form.json",
+      "sha256": "7e462d1654aa7f164453c425c03309ae1d423808651ab5b79f6df3308a2173b0"
+    },
+    {
+      "path": "kept/form-reveals-a-failing-field-in-an-inactive-tab.json",
+      "sha256": "1d8db266dc81bca99ef78f8cc84972893bc20990872b5c1b2e92c81b7b5ff4f4"
+    },
+    {
+      "path": "kept/form-submits-only-when-every-visible-field-passes.json",
+      "sha256": "c144e1169990217a7c17adbeda76891f522cfcb57e9ad9e85a79a377b0faaf4d"
+    },
+    {
+      "path": "kept/image-and-video-have-entries-that-copy-and-save.json",
+      "sha256": "ab957efc2c699a072ee58fcd04188f17b22ecd2548d1f2cba81f7b11f44aa78a"
+    },
+    {
+      "path": "kept/image-variants.json",
+      "sha256": "84fa92440a09cb3d2c09c9737454593004e03fb65ced3c0497b98238d73185d9"
+    },
+    {
+      "path": "kept/index-gives-the-place-in-the-template.json",
+      "sha256": "2525025343051ed6ef216ef23ca3a064550cef672a7e683a2bff8e6f7f768db7"
+    },
+    {
+      "path": "kept/input-composition.json",
+      "sha256": "822cbe3d02baed237de2dcc9def390b93dbe199072051e7303ffb6f792f768ab"
+    },
+    {
+      "path": "kept/inputs-show-nothing-chosen-for-a-path-that-holds-nothing-or-a-null.json",
+      "sha256": "c4771d0265c125f89b0f220af6f8e38e96baebd161bc931062814f6dec2c659a"
+    },
+    {
+      "path": "kept/item-entries-line-up-whatever-state-they-are-in.json",
+      "sha256": "8044d36f01423bb2d124668080cf7435742a996ff1961d811996a808facd913c"
+    },
+    {
+      "path": "kept/item-menu-button-has-a-rail-of-its-own.json",
+      "sha256": "b455d72c7fdc45d928eba0420d08c6e07d51f87697b06f00a78be2b501dcfe4f"
+    },
+    {
+      "path": "kept/item-primary-action-makes-the-entry-a-target.json",
+      "sha256": "28633b5dfe9ab2ecee35d57ff40e12d3d1669729d8c4b47c4fa96c2cba4f5bd0"
+    },
+    {
+      "path": "kept/item-slots-are-laid-out-and-name-the-entry.json",
+      "sha256": "7aee3b8654d041c4bc7d76eecfffeb00b28e86a7920d1d9a1a4b0e6e270c8446"
+    },
+    {
+      "path": "kept/link-and-markdown-link-have-an-entry-that-copies-the-address.json",
+      "sha256": "8c88accf7da7d7a1a11d733b7072df4e5db66aaa507b9b81f740cc6a9c1bfcec"
+    },
+    {
+      "path": "kept/link-follows-only-web-and-mail-addresses.json",
+      "sha256": "8c8fe5c2d02949fd4de63d3c481d9c51ca6ffd35f0440ff64d1f33f438630317"
+    },
+    {
+      "path": "kept/list-arrow-keys-move-between-entries.json",
+      "sha256": "8489d2d68ae21a6cbd42eeae0ecc7ba119b01f55bd2306824ebe730b7248be8f"
+    },
+    {
+      "path": "kept/list-template-rows-follow-replacement.json",
+      "sha256": "af6a2785b5c8039d5c4ae5d58dcb96001409cf67be95eab08a26e70354d01c73"
+    },
+    {
+      "path": "kept/markdown-headings-nest-under-the-enclosing-heading.json",
+      "sha256": "7e4ce15ed5ca8fbe61bc72972721e18c266c644e9cf92a5d569c43e25a538937"
+    },
+    {
+      "path": "kept/markdown-leaves-what-is-outside-the-subset-as-written.json",
+      "sha256": "cd1e44d9bae2431db65ee87137de517ad8084be723809d485cd86b0bef474844"
+    },
+    {
+      "path": "kept/markdown-links-follow-the-rules-of-a-link.json",
+      "sha256": "9fb4de9a47782f0f136aab26ead1cbdb66177aa30d9a18c352384f922f6fa53b"
+    },
+    {
+      "path": "kept/markdown-subset-is-drawn-as-its-elements.json",
+      "sha256": "b3d245e3771ee2807615025060fd43afc3fe93e2e88a83e2f7778d21d296c223"
+    },
+    {
+      "path": "kept/menu-copy-takes-the-text-under-the-pointer-or-the-title.json",
+      "sha256": "eb993a2b770cf79286d9c8f0a214c6f56723c0da4569a1d3c203ac96185c2f7a"
+    },
+    {
+      "path": "kept/menu-hides-what-is-not-shown-and-the-dividers-it-leaves.json",
+      "sha256": "262ad0968ea7f30a3030cab8fdc5776cc46f8843ee4c2c9fbf0871cfab6bba10"
+    },
+    {
+      "path": "kept/menu-merges-the-primary-action-the-authors-actions-and-the-standard-items.json",
+      "sha256": "dc2361f8ed490d3d7c8e1d0e33a86d19e776661224635eae9800de27a6e14e62"
+    },
+    {
+      "path": "kept/null-and-absence-read-alike.json",
+      "sha256": "13c5bb2273e4abe746db9d3da1f5f23bed86585504cb5b90d2f95e414e06b3ec"
+    },
+    {
+      "path": "kept/observed-model-paths-follow-writes.json",
+      "sha256": "3ae6bd4c6af5b9a16117d4d4cf507902e29cef3d2eb3eb783bb0f799c72cc67f"
+    },
+    {
+      "path": "kept/panel-has-one-vertical-scroll-whatever-the-root-is.json",
+      "sha256": "d3f679c32b1d070b714d36e360a20cd4e668e296f87eb2dc1214bda30d86bfbc"
+    },
+    {
+      "path": "kept/progress-values.json",
+      "sha256": "d93abaca74143c82245ac3e89c6eddd9dabf95486f13c40cb7007021908f53a3"
+    },
+    {
+      "path": "kept/replace-in-one-message.json",
+      "sha256": "17e523df8520f92a3f01350d676f77191fdaf2beac43e583d23e9a299570e6a5"
+    },
+    {
+      "path": "kept/replay-framing-and-atomic-replacement.json",
+      "sha256": "e00020fd68b655a6dfd25f62bf93c1c19e3495d365d0813f93d90b637a913d09"
+    },
+    {
+      "path": "kept/replay-restart-discards-staged.json",
+      "sha256": "ed0b12ec91664a3ed90968173ac6585020ab51357a55a92276253ea89cf528f6"
+    },
+    {
+      "path": "kept/replay-resume-keeps-view.json",
+      "sha256": "4c771e52d8fd41feab92849ae5bffb19a863a572de0cd90e4a99c6d963264ca5"
+    },
+    {
+      "path": "kept/resume-keeps-the-view.json",
+      "sha256": "7471f8f367da8a6dc1c3bd96b3121d76548005a43a211e439ad2320b74c40023"
+    },
+    {
+      "path": "kept/search-field-has-a-clear-button-and-reaches-no-form-it-is-not-in.json",
+      "sha256": "7aaa3d0c5a9860b6caca137edf69e890484388235d0b67187b27238367f5db06"
+    },
+    {
+      "path": "kept/section-draws-its-title-and-the-actions-of-its-header.json",
+      "sha256": "f84425b2ed316e93822274e3deec1762c48a39c022f5104e549a755a643de99b"
+    },
+    {
+      "path": "kept/stamps-a-replacement-without-its-revision-is-refused.json",
+      "sha256": "619513734a6c9da761dcc0a6903476062185c13feb33ff58a60865b6dda3c91f"
+    },
+    {
+      "path": "kept/stamps-an-update-without-its-revision-is-refused.json",
+      "sha256": "3b9e99b127069f444826bbaeae1e72a9daf3a1a693c7cebccc8b593c3015042d"
+    },
+    {
+      "path": "kept/table-level-cells.json",
+      "sha256": "fa9ac6d17c302df46fcc2bc8d4bb502af13e123ca59ff9f84b0042ea052d9999"
+    },
+    {
+      "path": "kept/table-level-invalid-clock.json",
+      "sha256": "ed484ff526d84b7909a6b87aeadd3c3c4d562ab6b5d817f8e98666a7ec89448b"
+    },
+    {
+      "path": "kept/table-level-invalid.json",
+      "sha256": "728e32ff9b7dfa51c3be8cf2b400835c197a16b65acfa0170356740f62dd5c8d"
+    },
+    {
+      "path": "kept/table-selection-click-selects-and-the-primary-action-goes-by-key-or-menu.json",
+      "sha256": "cd85b32696e114482db8a3716e2dd745befd05593308485142a7fdb56dd72440"
+    },
+    {
+      "path": "kept/table-sorts-raw-values.json",
+      "sha256": "511728bfabe623d78585adaf4ff5663945acfa41eaebe1c593e498af7e73b8a4"
+    },
+    {
+      "path": "kept/table-without-a-selection-a-click-is-the-primary-action.json",
+      "sha256": "62461749717863bd152101cb786dfa10ba28aab27db67ce953f1a6a764129baa"
+    },
+    {
+      "path": "kept/tabs-keep-the-selected-child-on-reorder.json",
+      "sha256": "9592fb4b84113c6b5668d29ab9cc59aafbc9cbe03bebac6e722cf2460dab91a0"
+    },
+    {
+      "path": "kept/tabs-offer-only-visible-tabs.json",
+      "sha256": "7b3f2d12d8efc3dac8fd7a5b2d54935dc2c68d4912edebe8866706d439242022"
+    },
+    {
+      "path": "kept/targets-answer-the-pointer-and-keep-their-text-for-the-primary-action.json",
+      "sha256": "424f88ed5346bc1ea3ed6a15f6856b768e2ac88eca50019a43677292746ab2df"
+    },
+    {
+      "path": "kept/text-field-content-types-hint-the-device-and-validate-nothing.json",
+      "sha256": "6e64bd62387a96363a5230dd3215fa9f68cf737717949b42bdbeb4f5631f0ed5"
+    },
+    {
+      "path": "kept/text-is-selectable-and-a-code-block-copies-all-of-its-code.json",
+      "sha256": "59324f75d189c02f514702cdbb6af7970cba958fae15cc8032dce81d47e5ddad"
+    },
+    {
+      "path": "kept/time-elapsed-follows-the-clock-until-it-has-an-end.json",
+      "sha256": "a482049c062222d04932e103352d54e57db471d117382cd28305784b2536e7a0"
+    },
+    {
+      "path": "kept/time-relative-dates-follow-the-clock.json",
+      "sha256": "aaa216537dacd36bb5ef06f881e3ca1ed260e4bd1b31fa3ce14f993460f330b7"
+    },
+    {
+      "path": "kept/toolbar-folds-what-does-not-fit-from-the-end.json",
+      "sha256": "9cf43ce2ceb85366b43b666384938fbe2a9b82770092ba118bfafee9cf27920c"
+    },
+    {
+      "path": "kept/toolbar-keeps-its-order-and-collapses-the-dividers-it-is-left-with.json",
+      "sha256": "602ed30a13225033f8bf8bcb2777b3bd9b456a5815dd4ee590b6bc2d457f61ab"
+    },
+    {
+      "path": "kept/ui-state-bound-is-data.json",
+      "sha256": "883df543b488009837f2deb0d26164aac8a0581b2b24e4d1f8c7fb2eeda494b7"
+    },
+    {
+      "path": "kept/ui-state-focus-and-scroll.json",
+      "sha256": "b096709937e57b9c11d6de0fa777126f45778a4f9533f21d0efc14faf552a170"
+    },
+    {
+      "path": "kept/ui-state-kept-across-replacement.json",
+      "sha256": "2050d1698619435b122fb2600cbc578d26fad97ce1da587800819404b26e1ece"
+    },
+    {
+      "path": "kept/ui-state-kept-across-updates.json",
+      "sha256": "6bdd8dfe4b53fd47ddf8f710c1a7263777a4e4ab1ca1e11e5f30e2d854cc3b93"
+    },
+    {
+      "path": "kept/ui-state-per-instance-survives-redraw.json",
+      "sha256": "3b5a9dea462637241304da34bf55c656ec918c8f5c3e0c65e835bf538fa9b089"
+    },
+    {
+      "path": "kept/ui-state-per-template-instance.json",
+      "sha256": "9c59b35283b89e93f893ba8b95d6065c2b352de0ec64e91062acb5ec21a6a290"
+    },
+    {
+      "path": "kept/unknown-transport-field-ignored.json",
+      "sha256": "746a04255323a345f2c197b42103190c0c3730535a942be642a1c8c8341739cc"
+    },
+    {
+      "path": "kept/unknown-variant-is-drawn-as-the-default.json",
+      "sha256": "2a0e38288e38dd41e51e937d10c7d9e1d71b9dd31aa6f7b1067f3a0603055584"
+    },
+    {
+      "path": "kept/unrecognised-component.json",
+      "sha256": "e31d245e41a775def07a42748aba7f30828a463ba0270dcf6a34a4b8610f911a"
+    },
+    {
+      "path": "kept/unrecognised-enum.json",
+      "sha256": "63afd3602227326c84671e0746bb909c2512695247f5e51abbbb1dbe91650ef5"
+    },
+    {
+      "path": "kept/unrecognised-function.json",
+      "sha256": "78cb2522e3b664dab984025bbb1799208c02800db1a71b5892324afa48133458"
+    },
+    {
+      "path": "kept/unrecognised-icon-name.json",
+      "sha256": "9b9fc30122ae5940646207a88080976181d648813c2a1f8067075833b4b805fb"
+    },
+    {
+      "path": "kept/unrecognised-property.json",
+      "sha256": "00b282260fbd2b92d8e3db367849eee6b1ab45cf856a355c4da2a2ac80d9215d"
+    },
+    {
+      "path": "kept/updates-change-what-they-give-and-remove-what-they-name.json",
+      "sha256": "0d2686d317ab06b4f55acd2559b8c8ea4724fb0270e54b1e0f974037e757b209"
+    },
+    {
+      "path": "kept/visible-presentation-only.json",
+      "sha256": "ef1046c1279a70ff38f99e96e1d27474194d32f8438d0678dd53dd1f1d32c274"
+    }
+  ]
+}

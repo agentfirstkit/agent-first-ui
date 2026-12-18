@@ -1,0 +1,300 @@
+{
+  "description": "Every error code AFUI's own runtime, page kernel and clients report: the class of failure each is and whether the same thing may succeed when tried again.",
+  "errors": {
+    "ui_action_encode_failed": {
+      "class": "invalid",
+      "retryable": false,
+      "description": "The action payload could not be encoded as JSON."
+    },
+    "ui_backlog_full": {
+      "class": "unavailable",
+      "retryable": true,
+      "description": "The Provider inbox cannot accept another message yet."
+    },
+    "ui_bytes_connection_lost": {
+      "class": "unavailable",
+      "retryable": true,
+      "description": "The byte connection ended before the read was answered."
+    },
+    "ui_bytes_media_type_denied": {
+      "class": "denied",
+      "retryable": false,
+      "description": "The byte policy does not admit the offered media type."
+    },
+    "ui_bytes_not_found": {
+      "class": "not_found",
+      "retryable": false,
+      "description": "The requested byte offer is unknown."
+    },
+    "ui_bytes_offset_expired": {
+      "class": "not_found",
+      "retryable": false,
+      "description": "The requested offset is no longer retained by the source."
+    },
+    "ui_bytes_range_invalid": {
+      "class": "invalid",
+      "retryable": false,
+      "description": "The requested byte range is invalid."
+    },
+    "ui_bytes_reference_invalid": {
+      "class": "invalid",
+      "retryable": false,
+      "description": "The byte reference is invalid."
+    },
+    "ui_bytes_source_gone": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The source stopped serving the offered bytes."
+    },
+    "ui_client_id_invalid": {
+      "class": "invalid",
+      "retryable": false,
+      "description": "The client identity is invalid."
+    },
+    "ui_control_no_lapse": {
+      "class": "conflict",
+      "retryable": false,
+      "description": "The control operation requires a lapsed session."
+    },
+    "ui_control_reply_invalid": {
+      "class": "internal",
+      "retryable": false,
+      "description": "The upstream control reply could not be decoded."
+    },
+    "ui_control_session_unknown": {
+      "class": "not_found",
+      "retryable": false,
+      "description": "The control endpoint could not find the session."
+    },
+    "ui_control_timeout": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The control request did not complete in time."
+    },
+    "ui_control_upstream_failed": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The upstream control endpoint could not be reached or failed."
+    },
+    "ui_decision_undeclared": {
+      "class": "invalid",
+      "retryable": false,
+      "description": "The requested decision is absent from the declaration."
+    },
+    "ui_decisions_invalid": {
+      "class": "invalid",
+      "retryable": false,
+      "description": "The decision binding is invalid."
+    },
+    "ui_edit_unsendable": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The client could not send the edit."
+    },
+    "ui_contract_unsupported": {
+      "class": "unsupported",
+      "retryable": false,
+      "description": "The renderer does not implement the surface declaration’s requirements."
+    },
+    "ui_focus_invalid": {
+      "class": "invalid",
+      "retryable": false,
+      "description": "The focus names an undeclared key or supplies an invalid value."
+    },
+    "ui_implements_required": {
+      "class": "invalid",
+      "retryable": false,
+      "description": "A View viewer did not declare its renderer contract."
+    },
+    "ui_instance_mismatch": {
+      "class": "invalid",
+      "retryable": false,
+      "description": "The frame refers to a different session instance."
+    },
+    "ui_keepalive_timeout": {
+      "class": "unavailable",
+      "retryable": true,
+      "description": "The peer did not answer the keepalive in time."
+    },
+    "ui_key_audience": {
+      "class": "conflict",
+      "retryable": false,
+      "description": "The value key is already bound to a different audience."
+    },
+    "ui_limit_exceeded": {
+      "class": "too_large",
+      "retryable": false,
+      "description": "The operation exceeds a fixed session limit."
+    },
+    "ui_open_external_failed": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The client could not open the link."
+    },
+    "ui_open_external_url_invalid": {
+      "class": "invalid",
+      "retryable": false,
+      "description": "The link is invalid for external opening."
+    },
+    "ui_panel_undeclared": {
+      "class": "not_found",
+      "retryable": false,
+      "description": "The viewer named a panel absent from the surface declaration."
+    },
+    "ui_payload_invalid": {
+      "class": "invalid",
+      "retryable": false,
+      "description": "The payload could not be decoded or did not have the expected shape."
+    },
+    "ui_frame_too_large": {
+      "class": "too_large",
+      "retryable": false,
+      "description": "The encoded frame exceeds the session frame limit."
+    },
+    "ui_protocol_invalid": {
+      "class": "invalid",
+      "retryable": false,
+      "description": "The frame violates the session protocol."
+    },
+    "ui_protocol_unrecognized": {
+      "class": "unsupported",
+      "retryable": false,
+      "description": "The connected peer did not speak the expected session protocol."
+    },
+    "ui_protocol_unsupported": {
+      "class": "unsupported",
+      "retryable": false,
+      "description": "The peer does not support the requested session protocol."
+    },
+    "ui_random_unavailable": {
+      "class": "internal",
+      "retryable": false,
+      "description": "The runtime could not obtain random bytes."
+    },
+    "ui_reads_full": {
+      "class": "unavailable",
+      "retryable": true,
+      "description": "Too many byte reads are open on this connection."
+    },
+    "ui_request_abandoned": {
+      "class": "internal",
+      "retryable": false,
+      "description": "The handler dropped the request without settling it."
+    },
+    "ui_request_cancelled": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The caller cancelled the operation."
+    },
+    "ui_request_failed": {
+      "class": "internal",
+      "retryable": false,
+      "description": "The request ended in a failure."
+    },
+    "ui_request_interrupted": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The session restarted before answering the request."
+    },
+    "ui_request_timeout": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The request did not complete in time."
+    },
+    "ui_request_unhandled": {
+      "class": "unsupported",
+      "retryable": false,
+      "description": "The recipient has no handler for the request."
+    },
+    "ui_request_unsupported": {
+      "class": "unsupported",
+      "retryable": false,
+      "description": "The runtime does not recognize the requested method."
+    },
+    "ui_requests_full": {
+      "class": "unavailable",
+      "retryable": true,
+      "description": "Too many requests are open on this connection."
+    },
+    "ui_runtime_closed": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The runtime connection is closed."
+    },
+    "ui_runtime_missing": {
+      "class": "internal",
+      "retryable": false,
+      "description": "The runtime is missing."
+    },
+    "ui_runtime_url_invalid": {
+      "class": "invalid",
+      "retryable": false,
+      "description": "The runtime URL is invalid."
+    },
+    "ui_session_already_settled": {
+      "class": "conflict",
+      "retryable": false,
+      "description": "The session's outcome has already been settled."
+    },
+    "ui_session_end_failed": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The session could not be ended."
+    },
+    "ui_session_ended": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The session has ended."
+    },
+    "ui_session_hello_failed": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The client could not complete the session hello."
+    },
+    "ui_session_sync_failed": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The client could not complete session synchronization."
+    },
+    "ui_tcp_connect_failed": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The TCP connection could not be established."
+    },
+    "ui_tcp_connect_timeout": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The TCP connection attempt timed out."
+    },
+    "ui_value_key_invalid": {
+      "class": "invalid",
+      "retryable": false,
+      "description": "The value key does not satisfy the value key contract."
+    },
+    "ui_participant_left": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The participant left the session."
+    },
+    "ui_participant_replaced": {
+      "class": "conflict",
+      "retryable": false,
+      "description": "Another connection replaced the participant."
+    },
+    "ui_participant_unknown": {
+      "class": "not_found",
+      "retryable": false,
+      "description": "The requested participant is absent from the session."
+    },
+    "ui_websocket_upgrade_failed": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The WebSocket upgrade failed."
+    },
+    "ui_websocket_upgrade_timeout": {
+      "class": "unavailable",
+      "retryable": false,
+      "description": "The WebSocket upgrade timed out."
+    }
+  }
+}

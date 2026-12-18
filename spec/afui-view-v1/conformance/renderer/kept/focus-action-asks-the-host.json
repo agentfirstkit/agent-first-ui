@@ -1,0 +1,326 @@
+{
+  "id": "focus-action-asks-the-host",
+  "title": "A focus action is sent to the host for the panel, with the way the person opened it, and never to the provider.",
+  "wire": "afui-view",
+  "covers": [
+    "R-FOCUS-1",
+    "R-FOCUS-2"
+  ],
+  "host": {
+    "panel": "main",
+    "reads_focus": [
+      "inspector:item"
+    ],
+    "requests_focus": [
+      "inspector:item"
+    ],
+    "dispositions": {
+      "inspector:item": [
+        "new",
+        "background"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "op": "receive",
+      "payload": {
+        "replace": {
+          "revision": 0,
+          "edits": 0,
+          "messages": [
+            {
+              "update_data_model": {
+                "value": {
+                  "items": [
+                    {
+                      "id": "a",
+                      "name": "Alpha",
+                      "note": "First"
+                    },
+                    {
+                      "id": "b",
+                      "name": "Beta"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "update_components": {
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "List",
+                    "children": {
+                      "each": {
+                        "@path": "/items"
+                      },
+                      "component": "row"
+                    }
+                  },
+                  {
+                    "id": "row",
+                    "component": "Item",
+                    "title": {
+                      "@item": "/name"
+                    },
+                    "description": {
+                      "@item": "/note"
+                    },
+                    "primary_action": "open",
+                    "actions": [
+                      "rename"
+                    ]
+                  },
+                  {
+                    "id": "open",
+                    "component": "Button",
+                    "label": "Open",
+                    "action": {
+                      "focus": {
+                        "values": {
+                          "inspector:item": {
+                            "@item": "/id"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "id": "rename",
+                    "component": "Button",
+                    "label": "Rename",
+                    "action": {
+                      "event": {
+                        "name": "rename",
+                        "context": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "update_view": {
+                "content": [
+                  "root"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "actions_sent": 0
+      }
+    },
+    {
+      "op": "activate",
+      "component": "row",
+      "instance": "/items/0",
+      "expect": {
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          }
+        ],
+        "actions_sent": 0,
+        "action_state": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "state": "pending"
+          }
+        ]
+      }
+    },
+    {
+      "op": "answer-focus",
+      "accepted": true,
+      "expect": {
+        "action_state": [
+          {
+            "component": "row",
+            "instance": "/items/0",
+            "state": "succeeded"
+          }
+        ],
+        "notice": null
+      }
+    },
+    {
+      "op": "activate",
+      "component": "row",
+      "instance": "/items/1",
+      "gesture": "new"
+    },
+    {
+      "op": "answer-focus",
+      "accepted": true
+    },
+    {
+      "op": "activate",
+      "component": "row",
+      "instance": "/items/1",
+      "gesture": "background"
+    },
+    {
+      "op": "answer-focus",
+      "accepted": true
+    },
+    {
+      "op": "activate",
+      "component": "row",
+      "instance": "/items/0",
+      "gesture": "background-middle",
+      "expect": {
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          },
+          {
+            "values": {
+              "inspector:item": "b"
+            },
+            "panel": "main",
+            "disposition": "new"
+          },
+          {
+            "values": {
+              "inspector:item": "b"
+            },
+            "panel": "main",
+            "disposition": "background"
+          },
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main",
+            "disposition": "background"
+          }
+        ],
+        "actions_sent": 0
+      }
+    },
+    {
+      "op": "answer-focus",
+      "accepted": true
+    },
+    {
+      "op": "host",
+      "dispositions": {
+        "inspector:item": [
+          "new"
+        ]
+      }
+    },
+    {
+      "op": "activate",
+      "component": "row",
+      "instance": "/items/0",
+      "gesture": "background",
+      "expect": {
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          },
+          {
+            "values": {
+              "inspector:item": "b"
+            },
+            "panel": "main",
+            "disposition": "new"
+          },
+          {
+            "values": {
+              "inspector:item": "b"
+            },
+            "panel": "main",
+            "disposition": "background"
+          },
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main",
+            "disposition": "background"
+          },
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          }
+        ]
+      }
+    },
+    {
+      "op": "answer-focus",
+      "accepted": true
+    },
+    {
+      "op": "host",
+      "dispositions": {}
+    },
+    {
+      "op": "activate",
+      "component": "row",
+      "instance": "/items/1",
+      "gesture": "new",
+      "expect": {
+        "focus_requests": [
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          },
+          {
+            "values": {
+              "inspector:item": "b"
+            },
+            "panel": "main",
+            "disposition": "new"
+          },
+          {
+            "values": {
+              "inspector:item": "b"
+            },
+            "panel": "main",
+            "disposition": "background"
+          },
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main",
+            "disposition": "background"
+          },
+          {
+            "values": {
+              "inspector:item": "a"
+            },
+            "panel": "main"
+          },
+          {
+            "values": {
+              "inspector:item": "b"
+            },
+            "panel": "main"
+          }
+        ]
+      }
+    }
+  ]
+}

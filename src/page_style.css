@@ -1,0 +1,294 @@
+/* The floor every AFUI page stands on, served at AFUI's own reserved route.
+ *
+ * These kinds of rule live here and nothing else:
+ *
+ *   1. rules AFUI's own behaviour decides — the runtime marks a control
+ *      `aria-disabled` while a call is in flight, and hides an element with
+ *      `hidden`, so what those look like is AFUI's answer to give;
+ *   2. rules that are wrong rather than plain when they are missing — a
+ *      focus ring, a `[hidden]` that actually hides, a page whose content
+ *      clears the notch on the phone this session was opened on.
+ *
+ * Everything above that floor belongs to the page. There are no components
+ * here: no button variants, no grid, no utility classes. The one vocabulary
+ * that names states rather than elements is the runtime's own connection
+ * state, for the same reason as (1); a Provider's word on `data-state` is
+ * styled nowhere here, because it is not this file's word to interpret.
+ * A Provider's own stylesheet loads after this one and outranks it at equal
+ * specificity, and the selectors below are deliberately weak — most are
+ * wrapped in `:where()` — so overriding never requires a specificity fight.
+ *
+ * Every value below is a custom property on `:root`, so a page that wants a
+ * different palette redeclares the ones it disagrees with in its own
+ * stylesheet and inherits the rest. They are generated from the color
+ * resolver and the theme parameter table, and this file writes no
+ * presentation value of its own.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* A host's theme replaces these through `afui.setTheme`; a group the
+   * theme leaves to the platform falls back to them. */
+  /* BEGIN GENERATED theme-baseline: scripts/test.sh generate */
+  --afui-accent: #08745f;
+  --afui-accent-bg: #caf2e5;
+  --afui-accent-fill: #08745f1e;
+  --afui-accent-fill-strong: #08745f36;
+  --afui-accent-ink: #08745f;
+  --afui-danger: #c2364a;
+  --afui-danger-bg: #ffdedf;
+  --afui-danger-ink: #bd3146;
+  --afui-fill: #484b4f12;
+  --afui-fill-strong: #484b4f23;
+  --afui-focus: #08745f;
+  --afui-info: #1769d2;
+  --afui-info-bg: #d9e9ff;
+  --afui-info-ink: #1165ce;
+  --afui-ink: #484b4f;
+  --afui-line: #d9dee3;
+  --afui-line-strong: #818589;
+  --afui-muted: #606468;
+  --afui-ok: #1a7f45;
+  --afui-ok-bg: #d2f1da;
+  --afui-ok-ink: #0d783f;
+  --afui-on-accent: #ffffff;
+  --afui-on-danger: #ffffff;
+  --afui-on-info: #ffffff;
+  --afui-on-ok: #ffffff;
+  --afui-on-warn: #ffffff;
+  --afui-page: #f3f7fc;
+  --afui-panel: #feffff;
+  --afui-panel-strong: #e4e8ed;
+  --afui-warn: #ac6500;
+  --afui-warn-bg: #fee2c9;
+  --afui-warn-ink: #975800;
+  --afui-font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, ui-sans-serif, sans-serif;
+  --afui-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --afui-text-scale: 1;
+  --afui-text-title-size: 1.75rem;
+  --afui-text-title-weight: 700;
+  --afui-text-title-line-height: 1.25;
+  --afui-text-title2-size: 1.375rem;
+  --afui-text-title2-weight: 700;
+  --afui-text-title2-line-height: 1.25;
+  --afui-text-title3-size: 1.125rem;
+  --afui-text-title3-weight: 600;
+  --afui-text-title3-line-height: 1.3;
+  --afui-text-headline-size: 0.9375rem;
+  --afui-text-headline-weight: 600;
+  --afui-text-headline-line-height: 1.5;
+  --afui-text-body-size: 0.9375rem;
+  --afui-text-body-weight: 400;
+  --afui-text-body-line-height: 1.5;
+  --afui-text-callout-size: 0.875rem;
+  --afui-text-callout-weight: 400;
+  --afui-text-callout-line-height: 1.5;
+  --afui-text-caption-size: 0.8rem;
+  --afui-text-caption-weight: 400;
+  --afui-text-caption-line-height: 1.4;
+  --afui-text-label-size: 0.9rem;
+  --afui-text-label-weight: 600;
+  --afui-text-label-line-height: 1.5;
+  --afui-text-mono-size: 0.9375rem;
+  --afui-text-mono-weight: 400;
+  --afui-text-mono-line-height: 1.5;
+  --afui-space-page: 1rem;
+  --afui-space-segment: 1.5rem;
+  --afui-space-section: 1rem;
+  --afui-space-field: 0.75rem;
+  --afui-space-grid: 0.75rem;
+  --afui-space-row: 0.75rem;
+  --afui-space-inline: 0.5rem;
+  --afui-space-stack: 0.25rem;
+  --afui-space-label: 0.4rem;
+  --afui-space-inset: 0.75rem;
+  --afui-space-page-max-width: 66rem;
+  --afui-radius-control: 0.5rem;
+  --afui-radius-field: 0.75rem;
+  --afui-radius-tile: 0.75rem;
+  --afui-radius-group: 1rem;
+  --afui-radius-icon: 0.5rem;
+  --afui-shape-control: 999px;
+  --afui-border-width: 1px;
+  --afui-border-strong-width: 3px;
+  --afui-focus-width: 3px;
+  --afui-focus-offset: 2px;
+  --afui-elevation-1-y: 8px;
+  --afui-elevation-1-blur: 24px;
+  --afui-elevation-1-opacity: 8%;
+  --afui-elevation-2-y: 10px;
+  --afui-elevation-2-blur: 32px;
+  --afui-elevation-2-opacity: 22%;
+  --afui-control-small-height: 2.25rem;
+  --afui-control-small-padding-x: 0.8rem;
+  --afui-control-small-min-width: 2.25rem;
+  --afui-control-small-icon: 1rem;
+  --afui-control-small-text: var(--afui-text-headline-weight) calc(var(--afui-text-headline-size) * var(--afui-text-scale))/var(--afui-text-headline-line-height) var(--afui-font-ui);
+  --afui-control-regular-height: 2.75rem;
+  --afui-control-regular-padding-x: 1rem;
+  --afui-control-regular-min-width: 2.75rem;
+  --afui-control-regular-icon: 1.25rem;
+  --afui-control-regular-text: var(--afui-text-headline-weight) calc(var(--afui-text-headline-size) * var(--afui-text-scale))/var(--afui-text-headline-line-height) var(--afui-font-ui);
+  --afui-control-large-height: 3.25rem;
+  --afui-control-large-padding-x: 1.5rem;
+  --afui-control-large-min-width: 3.25rem;
+  --afui-control-large-icon: 1.5rem;
+  --afui-control-large-text: var(--afui-text-headline-weight) calc(var(--afui-text-headline-size) * var(--afui-text-scale))/var(--afui-text-headline-line-height) var(--afui-font-ui);
+  --afui-control-number-width: 6rem;
+  --afui-control-disabled-opacity: 55%;
+  --afui-control-menu-min-width: 11rem;
+  --afui-control-menu-max-width: 22rem;
+  --afui-collection-row-min-height: 3.25rem;
+  --afui-collection-media-column: 3rem;
+  --afui-collection-rail: 2.5rem;
+  --afui-collection-avatar: 2.5rem;
+  --afui-collection-media-min-height: 9rem;
+  --afui-collection-media-max-height: 12rem;
+  --afui-collection-trailing-max-width: 10rem;
+  --afui-collection-cell-max-width: 21rem;
+  --afui-collection-bar-height: 3rem;
+  --afui-collection-bar-threshold: 34rem;
+  --afui-collection-narrow-threshold: 40rem;
+  --afui-form-label-min-width: 8rem;
+  --afui-form-label-max-width: 14rem;
+  --afui-form-label-width: 30%;
+  --afui-form-wide-threshold: 34rem;
+  --afui-form-dialog-width: 36rem;
+  --afui-hit-target: 2.75rem;
+  /* END GENERATED theme-baseline */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* BEGIN GENERATED theme-baseline-dark: scripts/test.sh generate */
+    --afui-accent: #08745f;
+    --afui-accent-bg: #001d16;
+    --afui-accent-fill: #6dc6ae16;
+    --afui-accent-fill-strong: #6dc6ae28;
+    --afui-accent-ink: #6dc6ae;
+    --afui-danger: #c2364a;
+    --afui-danger-bg: #290e10;
+    --afui-danger-ink: #ff999e;
+    --afui-fill: #ccd0d40c;
+    --afui-fill-strong: #ccd0d417;
+    --afui-focus: #6dc6ae;
+    --afui-info: #1769d2;
+    --afui-info-bg: #09182c;
+    --afui-info-ink: #86b8ff;
+    --afui-ink: #ccd0d4;
+    --afui-line: #4a4e52;
+    --afui-line-strong: #787d81;
+    --afui-muted: #b3b7bb;
+    --afui-ok: #1a7f45;
+    --afui-ok-bg: #051d0d;
+    --afui-ok-ink: #6dc98a;
+    --afui-on-accent: #ffffff;
+    --afui-on-danger: #ffffff;
+    --afui-on-info: #ffffff;
+    --afui-on-ok: #ffffff;
+    --afui-on-warn: #ffffff;
+    --afui-page: #0b0e11;
+    --afui-panel: #16191c;
+    --afui-panel-strong: #212428;
+    --afui-warn: #ac6500;
+    --afui-warn-bg: #251301;
+    --afui-warn-ink: #f2a555;
+    --afui-elevation-1-opacity: 0%;
+    --afui-elevation-2-opacity: 0%;
+    /* END GENERATED theme-baseline-dark */
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  /* The page's inset is the theme's `space.page_pt`; each edge takes the
+   * larger of that and the area the hardware actually leaves reachable. A
+   * session delivered as a link or a served page is opened on a phone as
+   * often as not, and a notch eats the first line of a heading exactly once
+   * before someone notices. */
+  padding-top: max(var(--afui-space-page), env(safe-area-inset-top));
+  padding-right: max(var(--afui-space-page), env(safe-area-inset-right));
+  padding-bottom: max(var(--afui-space-page), env(safe-area-inset-bottom));
+  padding-left: max(var(--afui-space-page), env(safe-area-inset-left));
+  background: var(--afui-page);
+  color: var(--afui-ink);
+  font: var(--afui-text-body-weight) calc(var(--afui-text-body-size) * var(--afui-text-scale))/var(--afui-text-body-line-height) var(--afui-font-ui);
+  /* A phone in landscape must not silently enlarge the text a layout was
+   * measured with. */
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Form controls do not inherit the page's typeface anywhere. */
+:where(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+}
+
+/* The browser's own `[hidden]` rule loses to any author `display`, so an
+ * element a runtime believes it removed can still be laid out — pushing the
+ * rest of the page down while nothing on screen explains why. This is the one
+ * declaration here that has to win outright. */
+[hidden] {
+  display: none !important;
+}
+
+/* Keyboard focus, on everything that takes it. `:where()` keeps this at zero
+ * specificity: a page restyles the ring by writing the same selector. */
+:where(a, button, summary, input, select, textarea, [tabindex], [role="button"]):focus-visible {
+  outline: var(--afui-focus-width) solid var(--afui-focus);
+  outline-offset: var(--afui-focus-offset);
+}
+
+/* What a control looks like while the runtime has it in flight, or while the
+ * page has taken it out of service. `aria-disabled` is included because the
+ * runtime sets both, and a control that is not a `<button>` takes only that
+ * one. The opacity is the theme's `control.disabled_opacity_percent`, which
+ * native hosts use for the same state. */
+:where(button, input, select, textarea):disabled,
+:where([aria-disabled="true"]) {
+  opacity: var(--afui-control-disabled-opacity);
+  cursor: default;
+}
+
+/* Whether the page is still hearing from its session. `afui.connection()`
+ * writes the runtime's own word here, and these two are the ones that mean
+ * what is on screen may already be wrong — a fact AFUI is the only one who
+ * has, so saying how it looks is the same kind of rule as the one above.
+ * `live` and `connecting` get no colour: being connected is the ordinary
+ * case, and a page that painted it green would be decorating a non-event.
+ *
+ * The attribute is written twice on purpose, and these are the only rules
+ * here that reach for specificity at all. Every element this lands on is a
+ * status line the page already gave a colour, and a single `.status { color }`
+ * at one class would quietly outrank one attribute — leaving the ordinary
+ * colour on a page that has stopped being current, which is the whole failure
+ * this rule exists to prevent. Two attributes still lose to a page that names
+ * the state itself, so disagreeing stays one selector rather than an
+ * `!important` nobody can get back out from under. */
+[data-afui-connection="reconnecting"][data-afui-connection] {
+  color: var(--afui-warn-ink);
+}
+
+[data-afui-connection="closed"][data-afui-connection] {
+  color: var(--afui-danger-ink);
+}
+
+/* Nothing on a page AFUI serves is decorative enough to be worth overriding
+ * this. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

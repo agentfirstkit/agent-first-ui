@@ -1,20 +1,28 @@
 //! A live session announces itself, so another process can find it.
 //!
-//! In its own test binary because it sets `AFUI_CONFIG_DIR`, which is process
+//! In its own test binary because it sets `AFUI_LAUNCH_FILE`, which is process
 //! global — sharing a binary with other tests would let them race over it.
 
 // Every session affordance this drives is behind `session`, so a guard-tier
 // build has nothing here to compile.
-#![cfg(feature = "session")]
+#![cfg(feature = "web")]
+
+#[path = "support/launch.rs"]
+mod launch;
 
 use agent_first_ui::{UiExpiry, UiHost, UiSession, list_sessions};
 use axum::Router;
+
+/// Session files use the BLAKE3 hash of the opaque ID as their filename stem.
+fn file_key(session_id: &str) -> String {
+    blake3::hash(session_id.as_bytes()).to_hex().to_string()
+}
 
 #[tokio::test]
 async fn a_session_is_announced_while_it_runs_and_withdrawn_when_it_ends() {
     let root = tempfile::tempdir().unwrap();
     // SAFETY: this binary contains exactly one test, so nothing races here.
-    unsafe { std::env::set_var("AFUI_CONFIG_DIR", root.path()) };
+    unsafe { std::env::set_var("AFUI_LAUNCH_FILE", launch::configuration(root.path())) };
 
     assert!(list_sessions().unwrap().is_empty());
 
@@ -41,16 +49,16 @@ async fn a_session_is_announced_while_it_runs_and_withdrawn_when_it_ends() {
     let listed = list_sessions().unwrap();
     assert_eq!(listed.len(), 2, "{listed:#?}");
     // Announcing is automatic. A Provider that had to opt in would be a
-    // Provider that could forget, and `afui session list` would quietly
+    // Provider that could forget, and `afui host list` would quietly
     // under-report rather than fail.
     let review_entry = listed
         .iter()
-        .find(|entry| entry.provider_id == "reviewer")
+        .find(|entry| entry.provider_slug == "reviewer")
         .unwrap();
-    assert_eq!(review_entry.ui_kind, "case_review");
+    assert_eq!(review_entry.ui_kind_slug, "case_review");
     assert_eq!(review_entry.subject.as_deref(), Some("case-42"));
     assert_eq!(
-        review_entry.access_url_secret,
+        review_entry.endpoint.logical_url_secret().unwrap(),
         review.access_url(),
         "the announced URL must be the one that actually serves the session"
     );
@@ -61,7 +69,9 @@ async fn a_session_is_announced_while_it_runs_and_withdrawn_when_it_ends() {
         .iter()
         .map(|entry| {
             entry
-                .access_url_secret
+                .endpoint
+                .logical_url_secret()
+                .unwrap()
                 .rsplit_once(':')
                 .and_then(|(_, tail)| tail.split('/').next().map(str::to_owned))
         })
@@ -92,7 +102,7 @@ async fn a_session_is_announced_while_it_runs_and_withdrawn_when_it_ends() {
     let ordered: Vec<&str> = list_sessions()
         .unwrap()
         .iter()
-        .map(|entry| entry.provider_id.as_str())
+        .map(|entry| entry.provider_slug.as_str())
         .map(|name| Box::leak(name.to_owned().into_boxed_str()) as &str)
         .collect();
     assert_eq!(
@@ -101,20 +111,17 @@ async fn a_session_is_announced_while_it_runs_and_withdrawn_when_it_ends() {
         "sessions must be listed in the order they were announced"
     );
 
-    // And that order does not depend on which build of this crate wrote the
-    // entry. Nothing about the time is in the file — it is the file's own
-    // modification time — so a Provider pinned to an older version announces
-    // an entry that sorts exactly like everyone else's rather than sorting
-    // first forever.
-    let written = std::fs::read_to_string(
+    // Readers in other processes see the announcement time stored in the entry.
+    let written = std::fs::read(
         agent_first_ui::sessions_directory()
             .unwrap()
-            .join(format!("{}.json", listed[0].session_id)),
+            .join(format!("{}.json", file_key(&listed[0].session_id))),
     )
     .unwrap();
-    assert!(
-        !written.contains("announced_at"),
-        "the announcement time must not be a stored field: {written}"
+    let stored: serde_json::Value = serde_json::from_slice(&written).unwrap();
+    assert_eq!(
+        stored["announced_at_epoch_ms"].as_u64(),
+        Some(listed[0].announced_at_epoch_ms)
     );
     assert!(
         list_sessions()
@@ -128,7 +135,7 @@ async fn a_session_is_announced_while_it_runs_and_withdrawn_when_it_ends() {
     drop(orders);
     let remaining = list_sessions().unwrap();
     assert_eq!(remaining.len(), 1);
-    assert_eq!(remaining[0].provider_id, "reviewer");
+    assert_eq!(remaining[0].provider_slug, "reviewer");
 
     drop(review);
     assert!(list_sessions().unwrap().is_empty());
