@@ -649,6 +649,42 @@ async fn a_reconnecting_instance_is_not_delivered_the_same_uplink_frame_twice() 
     assert!(!ack.is_empty());
 }
 
+/// A Provider that is not reading makes the sender wait, never lose: what the
+/// inbox cannot take is held unacknowledged, the sender's own backlog fills and
+/// refuses new work as retryable, and every message arrives once, in order.
+#[tokio::test]
+async fn a_provider_that_falls_behind_slows_the_sender_and_loses_nothing() {
+    let mut rig = rig_with(config(|config| config.provider_inbox = 4)).await;
+    let client = connected(&rig, "pa").await;
+    let mut events = client.subscribe_events();
+    let mut waited = false;
+    let sender = tokio::spawn(async move {
+        for index in 0..300 {
+            loop {
+                match client.send_message(json(&index.to_string())).await {
+                    Ok(()) => break,
+                    Err(error) if error.is_retryable() => {
+                        waited = true;
+                        tokio::time::sleep(Duration::from_millis(5)).await;
+                    }
+                    Err(error) => panic!("{error}"),
+                }
+            }
+        }
+        (client, waited)
+    });
+    // Read nothing until the sender has had to wait.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    for index in 0..300 {
+        assert_eq!(rig.message().await, ("pa".to_owned(), index.to_string()));
+    }
+    let (_client, waited) = sender.await.unwrap();
+    assert!(waited, "the sender never had to wait");
+    while let Ok(event) = events.try_recv() {
+        assert!(!matches!(event, ClientEvent::Rejected { .. }), "{event:?}");
+    }
+}
+
 #[tokio::test]
 async fn a_full_client_buffer_refuses_new_work_but_still_sends_an_answer() {
     let mut rig = rig().await;

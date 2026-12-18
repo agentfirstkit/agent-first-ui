@@ -281,8 +281,20 @@ another droppable frame is due, the runtime discards every droppable frame
 still unacknowledged, including the new one, and queues a `Restart` frame
 (`Frame.kind` 13) on the ordered path in its place. Reliable frames stay queued
 and are delivered, in order, ahead of the `Restart`. The Provider receives one
-`ParticipantFellBehind` event. The uplink never restarts: a full uplink backlog
-refuses new messages and requests with `ui_backlog_full`.
+`ParticipantFellBehind` event.
+
+The uplink never restarts and never drops. A message or request the Provider's
+inbox has no room for is held by the runtime, unacknowledged, and handed to the
+Provider once it has read what came before, in the order every participant
+sent. The runtime acknowledges a participant's frames only up to the one before
+its first held frame, and welcomes a reconnect with that same sequence, so a
+held frame stays in the sender's backlog. That backlog is what slows a sender
+down: when it is full, the sender refuses new messages and requests with the
+retryable `ui_backlog_full` and sends nothing. Answers, progress and
+cancellations still pass a held frame, so a Provider waiting on an answer is
+never stuck behind the messages it has not read; a cancellation withdraws a
+held request before the Provider sees it. A sender that sends past its backlog
+is refused frame by frame with `ui_backlog_full`.
 
 A viewer that receives `Restart` must treat its view as stale: it keeps showing
 what it showed and applies nothing until the Provider sends a replacement

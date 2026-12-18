@@ -4,7 +4,7 @@
 //! participant, and the events for the Provider. Nothing here sends, waits or
 //! reads a clock; time arrives as an argument.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::Instant;
 
 use serde_json::Value;
@@ -227,6 +227,18 @@ pub(crate) struct SessionCore {
     /// opened, for a connection that is that window.
     window_host: UiHostOffer,
     gate: Gate,
+    /// Messages and requests that arrived while the Provider's inbox was full,
+    /// in the order they arrived, from every participant. Each participant's
+    /// acknowledgement stops short of its first one, so its uplink backlog
+    /// fills and its sender waits instead of losing what it sends.
+    held: VecDeque<Held>,
+}
+
+/// A message or request waiting for room in the Provider's inbox.
+struct Held {
+    participant: String,
+    sequence: u64,
+    event: ProviderEvent,
 }
 
 fn not_a_host() -> UiFailure {
@@ -258,6 +270,7 @@ impl SessionCore {
             provider_requests: ProviderRequests::new(limits.max_provider_requests),
             host_requests: HostRequests::new(limits.max_host_requests),
             gate: Gate::new(gated),
+            held: VecDeque::new(),
             window_host,
             limits,
         }
@@ -434,7 +447,7 @@ impl SessionCore {
         out.send(
             id,
             unordered(frame::Kind::Welcome(wire::Welcome {
-                last_received: self.up.get(id).map_or(0, OrderedReceiver::last_received),
+                last_received: self.acknowledged(id),
                 restarted,
                 remote: input.remote,
                 metadata: None,
@@ -617,14 +630,103 @@ impl SessionCore {
             ),
         }
         // Acknowledge in either case: a repeat means the first ack was lost.
-        let last = self
-            .up
-            .get(participant)
-            .map_or(0, OrderedReceiver::last_received);
+        let last = self.acknowledged(participant);
         out.send(
             participant,
             unordered(frame::Kind::Ack(wire::Ack { sequence: last })),
         );
+    }
+
+    /// The last ordered frame of a participant that is acknowledged: the last
+    /// received, or the one before its first frame still held for the
+    /// Provider's inbox. A held frame stays in the sender's backlog, which is
+    /// what keeps a participant from sending faster than the Provider reads.
+    fn acknowledged(&self, participant: &str) -> u64 {
+        self.held
+            .iter()
+            .find(|held| held.participant == participant)
+            .map_or_else(
+                || {
+                    self.up
+                        .get(participant)
+                        .map_or(0, OrderedReceiver::last_received)
+                },
+                |held| held.sequence - 1,
+            )
+    }
+
+    /// Hand the Provider a message or request, or hold it while the inbox is
+    /// full or others are already waiting, so what was sent first is read
+    /// first. Returns `false` when the participant has already sent more than
+    /// its uplink backlog allows, which a conforming sender never does.
+    fn offer(
+        &mut self,
+        participant: &str,
+        sequence: u64,
+        event: ProviderEvent,
+        queue_full: bool,
+        out: &mut Output,
+    ) -> bool {
+        if !queue_full && self.held.is_empty() {
+            out.events.push(event);
+            return true;
+        }
+        let waiting = self
+            .held
+            .iter()
+            .filter(|held| held.participant == participant)
+            .count();
+        if waiting >= self.limits.max_ordered_backlog {
+            return false;
+        }
+        self.held.push_back(Held {
+            participant: participant.to_owned(),
+            sequence,
+            event,
+        });
+        true
+    }
+
+    /// Whether anything waits for room in the Provider's inbox.
+    pub(crate) fn has_held(&self) -> bool {
+        !self.held.is_empty()
+    }
+
+    /// The Provider's inbox has `room` free places: hand it that many of the
+    /// held messages and requests, oldest first, and acknowledge what that
+    /// frees.
+    pub(crate) fn release_held(&mut self, room: usize) -> Output {
+        let mut out = Output::default();
+        let mut released = BTreeSet::new();
+        for _ in 0..room {
+            let Some(held) = self.held.pop_front() else {
+                break;
+            };
+            out.events.push(held.event);
+            released.insert(held.participant);
+        }
+        for participant in released {
+            let sequence = self.acknowledged(&participant);
+            out.send(
+                &participant,
+                unordered(frame::Kind::Ack(wire::Ack { sequence })),
+            );
+        }
+        out
+    }
+
+    /// Drop what a participant has held: its instance is gone, and the
+    /// Provider never saw any of it.
+    fn drop_held(&mut self, participant: &str) {
+        let mut kept = VecDeque::with_capacity(self.held.len());
+        for held in self.held.drain(..) {
+            if held.participant != participant {
+                kept.push_back(held);
+            } else if let ProviderEvent::Request { request_id, .. } = &held.event {
+                self.participant_requests.close(participant, request_id);
+            }
+        }
+        self.held = kept;
     }
 
     fn reject_duplicate(
@@ -666,16 +768,15 @@ impl SessionCore {
         queue_full: bool,
         out: &mut Output,
     ) {
-        let backlog_full = || codes::BACKLOG_FULL.error("the provider's inbox is full");
+        let backlog_full = || codes::BACKLOG_FULL.error("the sender exceeded its uplink backlog");
         match body {
             frame::Kind::Message(message) => {
-                if queue_full {
+                let event = ProviderEvent::Message {
+                    participant_id: participant.to_string(),
+                    payload: message.payload.unwrap_or_default(),
+                };
+                if !self.offer(participant, sequence, event, queue_full, out) {
                     out.reject(participant, backlog_full(), sequence);
-                } else {
-                    out.events.push(ProviderEvent::Message {
-                        participant_id: participant.to_string(),
-                        payload: message.payload.unwrap_or_default(),
-                    });
                 }
             }
             frame::Kind::Request(request) => {
@@ -685,18 +786,18 @@ impl SessionCore {
                 }
                 match request.method {
                     Some(wire::request::Method::Provider(provider)) => {
-                        if queue_full {
-                            self.refuse_request(participant, &id, backlog_full(), out);
-                        } else if let Err(error) =
-                            self.participant_requests.register(participant, &id)
-                        {
+                        if let Err(error) = self.participant_requests.register(participant, &id) {
                             self.refuse_request(participant, &id, error, out);
-                        } else {
-                            out.events.push(ProviderEvent::Request {
-                                participant_id: participant.to_string(),
-                                request_id: id,
-                                payload: provider.payload.unwrap_or_default(),
-                            });
+                            return;
+                        }
+                        let event = ProviderEvent::Request {
+                            participant_id: participant.to_string(),
+                            request_id: id.clone(),
+                            payload: provider.payload.unwrap_or_default(),
+                        };
+                        if !self.offer(participant, sequence, event, queue_full, out) {
+                            self.participant_requests.close(participant, &id);
+                            self.refuse_request(participant, &id, backlog_full(), out);
                         }
                     }
                     Some(wire::request::Method::Host(method)) if method.method.is_some() => {
@@ -720,7 +821,17 @@ impl SessionCore {
                 }
             }
             frame::Kind::RequestCancel(cancel) => {
-                if self
+                // A request still held never reached the Provider: it is withdrawn here.
+                let held = self.held.iter().position(|held| {
+                    held.participant == participant
+                        && matches!(&held.event, ProviderEvent::Request { request_id, .. }
+                            if *request_id == cancel.request_id)
+                });
+                if let Some(index) = held {
+                    self.held.remove(index);
+                    self.participant_requests
+                        .close(participant, &cancel.request_id);
+                } else if self
                     .participant_requests
                     .close(participant, &cancel.request_id)
                 {
@@ -824,6 +935,7 @@ impl SessionCore {
         failure: impl Fn() -> UiFailure,
         out: &mut Output,
     ) {
+        self.drop_held(participant);
         for request_id in self.participant_requests.close_all(participant) {
             out.events.push(ProviderEvent::RequestCancelled {
                 participant_id: participant.to_string(),
@@ -1486,24 +1598,108 @@ mod tests {
         ));
     }
 
+    fn acks(out: &Output, participant: &str) -> Vec<u64> {
+        out.frames_for(participant)
+            .iter()
+            .filter_map(|frame| match &frame.kind {
+                Some(frame::Kind::Ack(ack)) => Some(ack.sequence),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn messages(out: &Output) -> usize {
+        out.events
+            .iter()
+            .filter(|event| matches!(event, ProviderEvent::Message { .. }))
+            .count()
+    }
+
     #[test]
-    fn a_full_provider_inbox_rejects_with_the_sequence_and_still_acknowledges() {
+    fn a_full_provider_inbox_holds_messages_and_acknowledges_short_of_them() {
         let mut core = core();
         core.hello(input("pa", "i1", 0), 1).unwrap();
-        let out = core.frame_from_participant("pa", message_frame(1), true);
-        assert!(out.events.is_empty());
-        let frames = out.frames_for("pa");
-        let Some(frame::Kind::Rejected(rejected)) = &frames[0].kind else {
+        let first = core.frame_from_participant("pa", message_frame(1), false);
+        assert_eq!(messages(&first), 1);
+        assert_eq!(acks(&first, "pa"), [1]);
+        // The inbox is full: nothing is refused, and nothing past 1 is acknowledged.
+        for sequence in 2..=4 {
+            let out = core.frame_from_participant("pa", message_frame(sequence), true);
+            assert!(out.events.is_empty());
+            assert_eq!(acks(&out, "pa"), [1]);
+            assert!(
+                !out.frames_for("pa")
+                    .iter()
+                    .any(|frame| matches!(frame.kind, Some(frame::Kind::Rejected(_))))
+            );
+        }
+        // While anything is held, a later message waits behind it even with room.
+        let behind = core.frame_from_participant("pa", message_frame(5), false);
+        assert!(behind.events.is_empty());
+        // A reconnect is welcomed with the same acknowledgement, so the sender keeps them.
+        let again = core.hello(input("pa", "i1", 0), 2).unwrap();
+        let welcome = again
+            .frames_for("pa")
+            .into_iter()
+            .find_map(|frame| match &frame.kind {
+                Some(frame::Kind::Welcome(welcome)) => Some(welcome.last_received),
+                _ => None,
+            });
+        assert_eq!(welcome, Some(1));
+        // Room for two: the two oldest reach the Provider, in order, and are acknowledged.
+        let released = core.release_held(2);
+        assert_eq!(messages(&released), 2);
+        assert_eq!(acks(&released, "pa"), [3]);
+        let rest = core.release_held(64);
+        assert_eq!(messages(&rest), 2);
+        assert_eq!(acks(&rest, "pa"), [5]);
+        assert!(!core.has_held());
+    }
+
+    #[test]
+    fn a_held_request_cancelled_or_left_behind_never_reaches_the_provider() {
+        let mut core = core();
+        core.hello(input("pa", "i1", 0), 1).unwrap();
+        core.frame_from_participant("pa", provider_open(1, "r1"), true);
+        core.frame_from_participant("pa", provider_open(2, "r2"), true);
+        let cancel = uplink(
+            3,
+            frame::Kind::RequestCancel(wire::RequestCancel {
+                request_id: "r1".into(),
+            }),
+        );
+        let out = core.frame_from_participant("pa", cancel, true);
+        assert!(out.events.is_empty(), "{:?}", out.events);
+        let (ticket, _) = core.disconnect("pa", 1, Instant::now());
+        let gone = core.expire("pa", ticket.unwrap());
+        assert!(
+            !gone
+                .events
+                .iter()
+                .any(|event| matches!(event, ProviderEvent::RequestCancelled { .. })),
+            "{:?}",
+            gone.events
+        );
+        assert!(!core.has_held());
+    }
+
+    #[test]
+    fn a_sender_past_its_uplink_backlog_is_refused() {
+        let mut core = core();
+        core.hello(input("pa", "i1", 0), 1).unwrap();
+        let backlog = SessionLimits::default().max_ordered_backlog as u64;
+        for sequence in 1..=backlog {
+            core.frame_from_participant("pa", message_frame(sequence), true);
+        }
+        let out = core.frame_from_participant("pa", message_frame(backlog + 1), true);
+        let Some(frame::Kind::Rejected(rejected)) = &out.frames_for("pa")[0].kind else {
             panic!("rejection first");
         };
-        let error = rejected.error.clone().unwrap_or_default();
-        assert_eq!(error.code, codes::BACKLOG_FULL.code);
-        assert_eq!(rejected.sequence, 1);
-        assert!(error.retryable);
-        assert!(matches!(
-            frames[1].kind,
-            Some(frame::Kind::Ack(wire::Ack { sequence: 1 }))
-        ));
+        assert_eq!(
+            rejected.error.clone().unwrap_or_default().code,
+            codes::BACKLOG_FULL.code
+        );
+        assert_eq!(rejected.sequence, backlog + 1);
     }
 
     #[test]

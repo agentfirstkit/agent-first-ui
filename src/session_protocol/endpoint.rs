@@ -14,7 +14,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 use axum::response::Response;
@@ -122,14 +122,18 @@ fn counts_toward_inbox(event: &ProviderEvent) -> bool {
 /// What the Provider reads.
 pub(crate) struct ProviderEvents {
     receiver: mpsc::UnboundedReceiver<ProviderEvent>,
-    pending: Arc<AtomicUsize>,
+    /// Weak, so the Provider's reader does not keep the endpoint, and with it
+    /// the sending half of `receiver`, alive.
+    endpoint: Weak<Inner>,
 }
 
 impl ProviderEvents {
     pub(crate) async fn recv(&mut self) -> Option<ProviderEvent> {
         let event = self.recv_uncounted().await?;
-        if counts_toward_inbox(&event) {
-            self.pending.fetch_sub(1, Ordering::SeqCst);
+        if counts_toward_inbox(&event)
+            && let Some(inner) = self.endpoint.upgrade()
+        {
+            inner.inbox_taken();
         }
         Some(event)
     }
@@ -173,7 +177,11 @@ impl SessionEndpoint {
                 bytes: BytesHub::default(),
             }),
         };
-        (endpoint, ProviderEvents { receiver, pending })
+        let events = ProviderEvents {
+            receiver,
+            endpoint: Arc::downgrade(&endpoint.inner),
+        };
+        (endpoint, events)
     }
 
     /// Accept an upgraded connection. `proxied` says it came through a proxy
@@ -190,10 +198,7 @@ impl SessionEndpoint {
 
     /// An event counted toward the inbox was taken by the Provider.
     pub(crate) fn inbox_taken(&self) {
-        let _ = self
-            .inner
-            .pending
-            .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1));
+        self.inner.inbox_taken();
     }
 
     /// How long a participant that dropped may stay away, from now on.
@@ -499,6 +504,26 @@ impl SessionEndpoint {
 }
 
 impl Inner {
+    /// The Provider took a message or request: its place goes to the oldest
+    /// one held while the inbox was full.
+    fn inbox_taken(&self) {
+        let _ = self
+            .pending
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1));
+        let mut core = lock(&self.core);
+        if !core.has_held() {
+            return;
+        }
+        let room = self
+            .config
+            .provider_inbox
+            .saturating_sub(self.pending.load(Ordering::SeqCst));
+        if room > 0 {
+            let out = core.release_held(room);
+            self.dispatch(out);
+        }
+    }
+
     /// Queue what the core produced. Called with the core locked, so the
     /// order the core decided is the order of each connection's queue.
     fn dispatch(&self, out: Output) {
