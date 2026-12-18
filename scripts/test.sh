@@ -520,14 +520,26 @@ run_window_shortcuts() {
   esac
 }
 
+# The Python SDK's AFDATA dependency. Beside the agent-first-data checkout it is
+# that tree's own package. Standing alone, it is the published package the SDK
+# declares, installed into python/.venv, whose python3 goes first on PATH so the
+# unittest run and the Rust conformance tests that start `python3` both find it.
 run_python_provider_sdk() {
   local sdk_path="$ROOT_PATH/python"
   local data_path="$ROOT_PATH/../agent-first-data/python"
+  local search_path="$PATH"
   if [ -d "$data_path/agent_first_data" ]; then
     sdk_path="$sdk_path:$data_path"
+  elif ! python3 -c 'import agent_first_data' >/dev/null 2>&1; then
+    local venv="$ROOT_PATH/python/.venv" requirement bin
+    requirement="$(afdata value "$ROOT_PATH/python/pyproject.toml" /project/dependencies/0)"
+    afdata_run --quiet python3 -m venv "$venv"
+    if [ -d "$venv/bin" ]; then bin="$venv/bin"; else bin="$venv/Scripts"; fi
+    afdata_run --quiet "$bin/python" -m pip install -q "$requirement"
+    search_path="$bin:$PATH"
   fi
-  PYTHONPATH="$sdk_path" afdata_run --quiet python3 -B -m unittest discover -s python/tests
-  afdata_run --quiet cargo test --all-features --test script_sdk_conformance -- --ignored python_provider_sdk
+  PATH="$search_path" PYTHONPATH="$sdk_path" afdata_run --quiet python3 -B -m unittest discover -s python/tests
+  PATH="$search_path" afdata_run --quiet cargo test --all-features --test script_sdk_conformance -- --ignored python_provider_sdk
 }
 
 run_go_provider_sdk() {
